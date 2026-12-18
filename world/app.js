@@ -8,7 +8,6 @@ import {life, shortlist} from './lib/life.js'
 import { $, $$, names as n, t, lang, icon, esc, button, row, tile, mark, parent, kind, field, number, byValue, db, places, countries, cities, saved, store, normalize, seed, dayKey, load, fmt, usd, clock } from './lib/catalog.js'
 import { Planet, arc, distance } from './lib/planet.js'
 import { fetchJSON, source, photo } from './lib/catalog.js'
-import { sky } from './lib/space.js'
 
 const stage=$('#stage'), modal=$('#modal'), head=$('#head'), hint=$('#hint')
 let flight=[],target,loading
@@ -315,7 +314,6 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&view!=='home')go('home')
 })
 document.documentElement.lang=lang
-sky($('#sky'))
 function loadPlanet(){
   if(!loading)loading=earth.load().catch(err=>{
     console.error(err)

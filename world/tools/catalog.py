@@ -30,6 +30,11 @@ atlas={}
 # Each texel stores a catalog index. Zero = sea, 255 = other land.
 raster=Image.new('L',(4096,2048))
 pen=ImageDraw.Draw(raster)
+# Paint large polygons first so the last boundary pixel of an enclave
+# cannot be overwritten by its neighbor. Respect interior rings.
+shapes=[]
+def ring(points):
+    return [((x+180)*4096/360,(90-y)*2048/180) for x,y in points]
 for feature in read(sys.argv[1])['features']:
     props=feature['properties']
     iso=props['ISO_A2_EH']
@@ -39,21 +44,14 @@ for feature in read(sys.argv[1])['features']:
                          value=countries.index(slug)+1)
     g=feature['geometry']
     for poly in ([g['coordinates']] if g['type']=='Polygon' else g['coordinates']):
-        pen.polygon([((x+180)*4096/360,(90-y)*2048/180) for x,y in poly[0]],
-                    fill=atlas[slug]['value'] if slug else 255)
+        outline=ring(poly[0])
+        x,y=zip(*outline)
+        area=(max(x)-min(x))*(max(y)-min(y))
+        shapes.append((area,outline,poly[1:],atlas[slug]['value'] if slug else 255))
+for _,outline,holes,ink in sorted(shapes,key=lambda row:-row[0]):
+    pen.polygon(outline,fill=ink)
+    for hole in holes:pen.polygon(ring(hole),fill=0)
 assert set(atlas)==set(countries),set(countries)-set(atlas)
-# Run-length encoding (value + u16 LE). No image profile/gamma conversion.
-ids=np.asarray(raster).flatten()
-offsets=np.r_[0,np.flatnonzero(np.diff(ids))+1,len(ids)]
-stream=bytearray()
-for start,end in zip(offsets,offsets[1:]):
-    while start<end:
-        count=min(65535,int(end-start))
-        stream.append(ids[start])
-        stream.extend(count.to_bytes(2,'little'))
-        start+=count
-Path('world/lib/land.rle').write_bytes(stream)
-
 cities={}
 for row in GeonamesCache(min_city_population=1000).get_cities().values():
     i=row['countrycode'],key(row['name'])
@@ -86,3 +84,25 @@ for lang,group in catalog.items():
     assert len(derived)==76
     save('cities-'+lang,derived)
 save('locations',atlas)
+
+# At this resolution one texel can straddle two coasts (Johor Bahru and
+# Singapore). Prefer the recorded country at the exact city pick cell.
+points={}
+for slug,item in atlas.items():
+    if 'parent' not in item:continue
+    pt=(int((item['lon']+180)*4096/360),int((90-item['lat'])*2048/180))
+    value=atlas[item['parent']]['value']
+    assert points.setdefault(pt,value)==value,slug
+    raster.putpixel(pt,value)
+# Run-length encoding (value + u16 LE). No image profile/gamma conversion.
+ids=np.asarray(raster).flatten()
+assert set(range(1,len(countries)+1)) <= set(np.unique(ids))
+offsets=np.r_[0,np.flatnonzero(np.diff(ids))+1,len(ids)]
+stream=bytearray()
+for start,end in zip(offsets,offsets[1:]):
+    while start<end:
+        count=min(65535,int(end-start))
+        stream.append(ids[start])
+        stream.extend(count.to_bytes(2,'little'))
+        start+=count
+Path('world/lib/land.rle').write_bytes(stream)
