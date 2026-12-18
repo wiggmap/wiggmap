@@ -49,7 +49,7 @@ function fit(a,b){
 export function connect({stage,current,search,notify,popup,go}){
   let to=current?.id||'kyoto',from=parent(db[to]).id==='france'?'tokyo':'paris'
   let session,ready=false,busy=false,expiry
-  const prefs={ask:db[to].parent?'home':'paper',offer:'social',sector:'',langs:[lang]}
+  const prefs={ask:new URL(location.href).searchParams.get('topic')==='work'?'work':db[to].parent?'home':'paper',offer:'social',sector:'',langs:[lang]}
   stage.innerHTML=`<section class="page-heading spread">
     <div><div class="eyebrow">WiggMap Connect</div><h1>${t('Trajets <em>miroirs.</em>','Mirror <em>routes.</em>','Rutas <em>espejo.</em>')}</h1></div>
     <p>${t('Et si quelqu’un préparait le trajet inverse ? Ta routine pourrait répondre à sa première question.','What feels routine to you might answer the first question of someone heading the other way.','Lo que para ti es cotidiano puede resolver la primera duda de alguien que hace el viaje inverso.')}</p>

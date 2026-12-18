@@ -1,4 +1,5 @@
 import { $, $$, names as n, t, icon, esc, button, mark, parent, number, field, db, cities, clock, photo, fmt, usd } from './catalog.js'
+import {matchesSector,sectorQuery,workTitle} from './work.js'
 import {distance} from './planet.js'
 const originTitle=t('Mes proches vivent à','My loved ones live in','Mis seres queridos viven en')
 const choose=t('Choisir la ville de départ','Choose your starting city','Elige la ciudad de origen')
@@ -46,6 +47,7 @@ function calc(p,origin,dates){
   return {p,at,ok,length,km:distance(origin,p),rent:number(p,'rent')}
 }
 export function compass({stage,search,go,popup}){
+  let apply=!!sectorQuery()
   stage.innerHTML=`<section class="page-heading spread">
     <div><div class="eyebrow">WiggMatch</div><h1>${t('Garder <em>le lien.</em>','Stay <em>close.</em>','Seguir <em>cerca.</em>')}</h1></div>
     <p>${text}</p></section>
@@ -55,6 +57,8 @@ export function compass({stage,search,go,popup}){
       <label class="flex"><input type="checkbox" id="every" ${state.all?'checked':''}>${check}</label><small>${after}</small>
       <label>${cap}<input id="ceiling" type="number" min="0" max="9999999" step="1" value="${state.max}"></label>
       <label>${light} · <output id="day"></output><input id="winter" type="range" min="6" max="12" value="${state.light}" step=".5"></label>
+      ${apply?`<label class="flex"><input type="checkbox" id="industry" checked>${workTitle} · ${esc(sectorQuery())}</label>`:''}
+      <button class="text accent" data-nav="work">${icon('briefcase-business',17)}${workTitle} →</button>
       <button class="text accent" id="method">${icon('info',17)}${method}</button>
     </aside>
     <section class="life-right stack">
@@ -72,7 +76,7 @@ export function compass({stage,search,go,popup}){
   }
   function display(){
     $('#day').textContent=h(state.light*60)
-    const result=all.filter(r=>r.rent<=state.max&&r.length>=60*state.light&&(!state.all||r.ok===12))
+    const result=all.filter(r=>(!apply||matchesSector(r.p))&&r.rent<=state.max&&r.length>=60*state.light&&(!state.all||r.ok===12))
     result.sort((a,b)=>(state.order==='light'?b.length-a.length:state.order==='near'?a.km-b.km:a.rent-b.rent)||a.km-b.km)
     $('#match-count').textContent=result.length+' / '+all.length+' · '+count
     $('#matches').innerHTML=result.map(({p,at,ok,km,length,rent})=>`
@@ -86,6 +90,7 @@ export function compass({stage,search,go,popup}){
     $$('[data-duo]').forEach(b=>b.onclick=()=>go('parallel',state.city,false,{to:b.dataset.duo}))
     $$('[data-pair]').forEach(b=>b.onclick=()=>go('compare',state.city,false,{to:b.dataset.pair}))
   }
+  if(apply)$('#industry').onchange=e=>{apply=e.target.checked;display()}
   $('#hour').oninput=e=>{state.time=Number(e.target.value);evaluate()}
   $('#ceiling').oninput=e=>{state.max=e.target.validity.valid?Number(e.target.value):0;display()}
   $('#winter').oninput=e=>{state.light=Number(e.target.value);display()}

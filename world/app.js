@@ -1,3 +1,5 @@
+import {work,workTitle} from './lib/work.js'
+import {stories,storiesTitle} from './lib/stories.js'
 import {compass} from './lib/compass.js'
 import {connect} from './lib/connect.js'
 import {game, guess, drawGuesses, stamps} from './lib/game.js'
@@ -81,12 +83,24 @@ function search(callback,options={}){
   }
   update();input.focus()
 }
+const more=t('Plus','More','Más')
+const shared=t('Vies parallèles','Parallel lives','Vidas paralelas')
+function menu(){
+  const pages=[
+    ['globe','earth',n.globe],['stories','book-open',storiesTitle],['match','sparkles','WiggMatch'],
+    ['parallel','panels-top-left',shared],['work','briefcase-business',workTitle],['saved','bookmark',n.saved]
+  ]
+  popup('WiggMap',`<div class="page-menu">${pages.map(([key,glyph,label])=>
+    `<button data-nav="${key}">${icon(glyph,24)}${label}</button>`).join('')}</div>
+    <div class="spread wrap"><button class="text" data-action="about">${icon('info',16)}${n.source}</button>
+    <a class="text" href="/${lang}/privacy.html">${t('Confidentialité','Privacy','Privacidad')} ↗</a></div>`)
+}
 function heading(){
   head.innerHTML=`<button class="brand" data-nav="home"><img src="media/brand.svg" alt="">WiggMap</button>
     <nav aria-label="WiggMap">${[['home','compass'],['compare','scale'],['connect','users-round'],['game','gamepad-2']].map(([key,glyph])=>{
-      const active=key===view||key==='home'&&['place','globe','parallel','match'].includes(view)
+      const active=key===view||key==='home'&&['place','globe'].includes(view)
       return `<button data-nav="${key}" ${active?'class="active" aria-current="page"':''}>${icon(glyph,19)}${n[key]}</button>`
-    }).join('')}</nav>
+    }).join('')}<button data-action="menu" aria-haspopup="dialog" class="${['stories','match','work','parallel'].includes(view)?'active':''}">${icon('layout-grid',19)}<span>${more}</span></button></nav>
     <div class="flex"><button data-action="lang" class="lang" aria-label="Language">${icon('globe',18)}${lang.toUpperCase()}${icon('chevron-down',14)}</button>
     <button class="pill" id="journal" data-nav="saved" aria-label="${n.saved}">${icon('bookmark',18)}<span>${n.saved}</span>${saved.size?'<i></i>':''}</button></div>`
 }
@@ -211,7 +225,7 @@ function manual(text){
 function go(mode,id='',replace=false,params={}){
   const url=new URL(location.href)
   url.hash=''
-  for(const key of ['to','challenge','resume'])url.searchParams.delete(key)
+  for(const key of ['to','challenge','resume','topic'])url.searchParams.delete(key)
   for(const [key,value] of Object.entries(params))url.searchParams.set(key,value)
   if(mode==='home')url.searchParams.delete('view')
   else url.searchParams.set('view',mode)
@@ -223,7 +237,7 @@ function go(mode,id='',replace=false,params={}){
 function render(){
   const url=new URL(location.href)
   const next=url.searchParams.get('view')
-  view=['match','parallel','compare','game','saved','place','globe','connect'].includes(next)?next:'home'
+  view=['stories','work','match','parallel','compare','game','saved','place','globe','connect'].includes(next)?next:'home'
   current=db[url.searchParams.get('id')]
   target=db[url.searchParams.get('to')]
   flight=view==='globe'&&current&&target&&current!==target?arc(current,target):[]
@@ -231,7 +245,7 @@ function render(){
   $('#planet').ariaLabel=n.globe+' · '+t('Flèches pour tourner, entrée pour sélectionner','Arrows to rotate, enter to select','Flechas para girar, intro para elegir')
   if(view==='place'&&!current)view='home'
   document.body.dataset.view=view
-  document.title=(current?.name||n[view]||'WiggMap')+' · WiggMap'
+  document.title=({match:'WiggMatch',work:workTitle,stories:storiesTitle,parallel:shared,place:current?.name}[view]||n[view]||n.home)+' · WiggMap'
   modal.close();hint.hidden=true
   onPick=null
   window.scrollTo(0,0)
@@ -243,6 +257,8 @@ function render(){
   if(view!=='globe'){earth.borders=false;earth.layer=false;earth.time=null;filter=''}
   if(['home','place','globe','game'].includes(view))loadPlanet()
   if(view==='home')home()
+  if(view==='work')work({stage,current,go,notify})
+  if(view==='stories')stories({stage,current,go})
   if(view==='match')compass({stage,search,go,popup})
   if(view==='parallel')parallel({stage,current,search,go,share})
   if(view==='globe')globe()
@@ -263,7 +279,11 @@ document.addEventListener('click',e=>{
   const el=e.target.closest('button')
   if(!el||el.disabled)return
   const {nav,action,open,id,lang:locale}=el.dataset
-  if(nav){go(nav,['connect','compare','parallel'].includes(nav)?current?.id:'');return}
+  if(nav){
+    const focus=view==='stories'?db[new URL(location.href).searchParams.get('id')]:current
+    go(nav,['connect','compare','parallel','work','stories','globe'].includes(nav)?focus?.id:'')
+    return
+  }
   if(open){
     if(modal.open&&onPick){const pick=onPick;modal.close();onPick=null;pick(db[open])}
     else go('place',open)
@@ -278,7 +298,7 @@ document.addEventListener('click',e=>{
   }
   if(!action)return
   const actions={
-    find:()=>search(),close:()=>modal.close(),save:()=>save(id),lang:language,
+    menu,find:()=>search(),close:()=>modal.close(),save:()=>save(id),lang:language,
     prev:()=>{offset-=5;rail()},next:()=>{offset+=5;rail()},
     random:()=>go('place',places[Math.floor(Math.random()*places.length)].id),
     expand:()=>go('globe',current?.id),layers:()=>layers(),
@@ -302,7 +322,7 @@ function loadPlanet(){
     notify(t('Globe indisponible · recherche active','Globe unavailable · search is available','Globo no disponible · búsqueda activa'))
   })
 }
-if(!['match','compare','connect','saved','parallel'].includes(new URL(location.href).searchParams.get('view')))loadPlanet()
+if(!['work','stories','match','compare','connect','saved','parallel'].includes(new URL(location.href).searchParams.get('view')))loadPlanet()
 load().then(render).catch(error=>{
   console.error(error)
   stage.innerHTML='<a href="" id="debug">'+t('Réessayer','Retry','Reintentar')+'</a>'
@@ -424,9 +444,9 @@ function placeTab(){
   }else if(tab==='cost'){
     node.innerHTML=`<p class="small">${esc(p.subtitle||estimate)}</p>
       ${metricsHTML(p,['salary','rent','utilities_monthly','electricity','mobile','transport_pass','coffee','meal','price_sqm','internet_mbps','sun','crime','health','healthcare','pollution','airport_access','english_level','expat_scene','min_wage','income_tax','vat','immigration','population'])}
-      ${src}<div>${more}</div>`
+      ${src}<div class="wrap"><button class="text accent" data-nav="work">${icon('briefcase-business',18)}${workTitle} →</button>${more}</div>`
   }else{
-    node.innerHTML=`<div id="excerpt" class="prose"></div>${more}`
+    node.innerHTML=`<div id="excerpt" class="prose"></div><div class="wrap">${more}<button class="text" data-nav="stories">${icon('book-open',18)}${storiesTitle}</button></div>`
     const el=$('#excerpt')
     if(p.lead)el.textContent=p.lead
     else if(p.id==='santo-domingo')el.textContent=p.subtitle
@@ -470,7 +490,7 @@ function journal(){
     <div class="spread wrap"><h3>${n.passport} · ${won.length}</h3><button class="pill" data-nav="game">${icon('gamepad-2',17)}${n.day}</button></div>
     ${won.length?`<div class="wrap">${won.map(id=>`<button class="stamp" data-open="${id}">${icon('plane',27)}${esc(db[id].name)}<small>${parent(db[id]).iso} · ${Math.abs(db[id].lat).toFixed(2)}°</small></button>`).join('')}</div>`:`<div class="empty-note flex">${icon('ticket-check')}${t('Trouve le signal du jour pour obtenir ton premier tampon.','Find the daily signal to earn your first stamp.','Encuentra la señal del día y consigue tu primer sello.')}</div>`}
     <div class="wrap"><button class="text" data-action="about">${icon('info',17)}${n.source}</button>
-    <a class="text" href="/${lang}/indexchronicles.html">${t('Les Chroniques','Chronicles','Crónicas')} ↗</a>
+    <button class="text" data-nav="stories">${storiesTitle} →</button><button class="text" data-nav="work">${workTitle} →</button>
     <a class="text" href="/${lang}/privacy.html">${t('Confidentialité','Privacy','Privacidad')} ↗</a></div>
     </div>`
   if($('#resume'))$('#resume').onclick=()=>go('compare','',false,{resume:1})
