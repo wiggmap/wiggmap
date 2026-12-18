@@ -40,9 +40,9 @@ float cell(vec2 at) { return floor(texture(land,at).r*255.+.5); }
 void main() {
   vec2 p=point*1.14/center.z;
   float r=length(p);
-  float aa=max(fwidth(r),.0001);
+  
   float flare=max(0.,dot(p/max(r,.001),sun.xy));
-  vec3 air=mix(vec3(.065,.24,.53),vec3(.23,.68,1.),flare);
+  vec3 air=mix(vec3(.065,.28,.59),vec3(.23,.73,1.),flare);
   if(r>1.) {
     float h=(r-1.)*center.z;
     float halo=(exp(-h*31.)*.62+exp(-h*155.)*.86+exp(-h*13.)*.18)*(.42+flare*.94);
@@ -55,7 +55,7 @@ void main() {
   vec2 uv=vec2(.5+(center.y+atan(p.x,z*cos(a)-p.y*sin(a)))/(2.*pi),
                .5-asin(clamp(p.y*cos(a)+z*sin(a),-1.,1.))/pi);
   // Blend across the date line without a false high mip level at the seam.
-  vec2 du=dFdx(uv), dv=dFdy(uv);
+  vec2 du=clamp(dFdx(uv),-.004,.004), dv=clamp(dFdy(uv),-.004,.004);
   vec3 terrain=textureGrad(day,uv,du,dv).rgb;
   vec3 cities=textureGrad(night,uv,du,dv).rgb;
   float clouds=textureGrad(cloud,uv,du,dv).r;
@@ -65,11 +65,11 @@ void main() {
   vec3 ground=mix(pow(terrain,vec3(1.05,1.,1.04))*vec3(1.,1.06,1.04),ocean,water);
   float light=dot(n,sun);
   float sunlight=smoothstep(-.17,.23,light);
-  float diffuse=.20+.89*sqrt(max(light,0.));
+  float diffuse=.235+.95*sqrt(max(light,0.));
   float shine=pow(max(0.,dot(n,normalize(sun+vec3(0,0,1.001)))),44.)*water;
   ground=ground*(1.-shadow*.35)+vec3(.24,.48,.65)*shine;
   ground=mix(ground,vec3(1.),smoothstep(.045,.97,clouds)*.81);
-  vec3 evening=cities*vec3(1.9,1.29,.95)+vec3(.006,.016,.034)+.038*clouds;
+  vec3 evening=cities*vec3(2.55,1.67,1.11)+vec3(.006,.016,.034)+.038*clouds;
   vec3 color=mix(evening,ground*diffuse,sunlight);
   color+=vec3(.045,.12,.245)*pow(1.-z,1.8);
   float id=cell(uv);

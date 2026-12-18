@@ -1,12 +1,12 @@
 """Generate an inline Lucide subset. Pass path to lucide-static/icons."""
 from pathlib import Path
 import sys,json,re
-names='''compass panels-top-left scale gamepad-2 languages earth globe-2 users users-round bookmark
+names='''compass panels-top-left scale gamepad-2 languages globe earth users users-round bookmark
 bookmark-check arrow-up-right arrow-down-right arrow-right arrow-left arrow-up arrow-down move-right chevron-down
 chevron-right chevron-left chevrons-up-down chevron-up check x plus minus expand shrink
 maximize minimize map-pin search shuffle scan search-x sun moon sunrise sunset orbit
-clock-3 calendar-days calendar-check-2 rotate-ccw rotate-cw layers-3 layers mouse-pointer-2 hand mouse
-crosshair map navigation-2 navigation telescope wave-sine eye loader-circle menu images
+clock-3 calendar-days calendar-check-2 rotate-ccw rotate-cw layers mouse-pointer-2 hand mouse
+crosshair map navigation-2 navigation telescope eye loader-circle menu images
 wallet wallet-cards circle-dollar-sign banknote coins coffee house building-2 train-front wifi
 book-open book-marked briefcase-business scale shield-check heart-pulse cloud-sun cloud-moon
 bird radio-tower notebook-pen notebook-text route trophy sparkles star flag medal target

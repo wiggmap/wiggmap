@@ -1,0 +1,387 @@
+import { $, $$, names as n, t, lang, icon, esc, button, row, tile, mark, parent, kind, field, number, byValue, db, places, countries, cities, saved, store, normalize, seed, dayKey, load, fmt, usd, clock } from './lib/catalog.js'
+import { Planet, clamp, reduce, distance } from './lib/planet.js'
+import { fetchJSON, source, photo } from './lib/catalog.js'
+import { sky } from './lib/space.js'
+
+const stage=$('#stage'), modal=$('#modal'), head=$('#head'), hint=$('#hint')
+const query=new URLSearchParams(location.search)
+const initial={lat:22,lon:28}
+let view='',current,offset=0,onPick,noticeTimer,tab='overview',filter='',solar=0
+let pins=[],hovered=0
+const earth=new Planet($('#planet'),{
+  draw:drawLabels,full:()=>view==='globe',
+  hover(hit,e){
+    const p=byValue[hit?.value]
+    hint.hidden=!p||view==='game'||!!e.target.closest('button')
+    if(hint.hidden)return
+    hint.textContent=p.name+(filter && field(p,filter)?.value?' · '+field(p,filter).value:'')
+    hint.style.left=Math.min(e.clientX+16,innerWidth-hint.offsetWidth-12)+'px'
+    hint.style.top=Math.min(e.clientY+18,innerHeight-65)+'px'
+  },
+  select(hit){
+    hint.hidden=true
+    const p=byValue[hit.value]
+    if(view==='game')return guess(hit)
+    if(p)go('place',p.id)
+    else if(hit.value)notify(t('Ce territoire n’a pas encore de guide.','No guide for this area yet.','Esta zona aún no tiene guía.'))
+    else earth.fly(hit,earth.zoom,600)
+  }
+})
+function notify(text){
+  const el=$('#toast')
+  el.textContent=text;el.classList.add('visible')
+  clearTimeout(noticeTimer)
+  noticeTimer=setTimeout(()=>el.classList.remove('visible'),2800)
+}
+function popup(title,html){
+  modal.innerHTML=`<div class="spread"><h2 id="modal-title">${esc(title)}</h2>${button('close','x',n.close)}</div>${html}`
+  if(!modal.open)modal.showModal()
+  modal.scrollTop=0
+}
+modal.addEventListener('click',e=>{
+  if(e.target!==modal)return
+  const b=modal.getBoundingClientRect()
+  if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)modal.close()
+})
+function search(callback,options={}){
+  const pool=options.pool||places
+  let type=''
+  onPick=callback||null
+  popup(options.title||n.trip,`<div class="stack"><input type="search" id="search" placeholder="${n.find}" aria-label="${n.find}" autocomplete="off">${options.pool?'':`<div class="wrap">${[['',n.all],['country',n.country],['city',n.cities]].map(([k,v])=>`<button class="chip" data-type="${k}" aria-pressed="${!k}">${v} · ${k==='country'?countries.length:k==='city'?cities.length:pool.length}</button>`).join('')}</div>`}</div><div id="results"></div>`)
+  const input=$('#search')
+  const update=()=>{
+    const str=normalize(input.value)
+    const result=pool.filter(p=>(!type||Boolean(p.parent)===(type==='city'))&&p.search.includes(str))
+    if(str)result.sort((a,b)=>a.search.indexOf(str)-b.search.indexOf(str))
+    $('#results').innerHTML=result.map(row).join('')||`<p class="empty">${t('Aucun lieu trouvé.','No matches.','Sin resultados.')}</p>`
+    $('#results').scrollTop=0
+  }
+  $$('[data-type]',modal).forEach(b=>b.onclick=()=>{
+    type=b.dataset.type
+    $$('[data-type]',modal).forEach(x=>x.ariaPressed=String(x===b))
+    update()
+  })
+  input.oninput=update
+  input.onkeydown=e=>{
+    if(e.key==='Enter'||e.key==='ArrowDown'){
+      e.preventDefault()
+      const first=$('#results button')
+      if(e.key==='Enter')first?.click();else first?.focus()
+    }
+  }
+  $('#results').onkeydown=e=>{
+    if(e.key==='ArrowDown'){e.preventDefault();e.target.nextElementSibling?.focus()}
+    if(e.key==='ArrowUp'){e.preventDefault();(e.target.previousElementSibling||input).focus()}
+  }
+  update();input.focus()
+}
+function heading(){
+  head.innerHTML=`<button class="brand" data-nav="home"><img src="media/brand.svg" alt="">WiggMap</button>
+    <nav aria-label="WiggMap">${[['home','compass'],['compare','scale'],['connect','users-round'],['game','gamepad-2']].map(([key,glyph])=>{
+      const active=key===view||key==='home'&&['place','globe'].includes(view)
+      return `<button data-nav="${key}" ${active?'class="active" aria-current="page"':''}>${icon(glyph,19)}${n[key]}</button>`
+    }).join('')}</nav>
+    <div class="flex"><button data-action="lang" class="lang" aria-label="Language">${icon('globe',18)}${lang.toUpperCase()}${icon('chevron-down',14)}</button>
+    <button class="pill" id="journal" data-nav="saved" aria-label="${n.saved}">${icon('bookmark',18)}<span>${n.saved}</span>${saved.size?'<i></i>':''}</button></div>`
+}
+function home(){
+  stage.innerHTML=`<section class="hero">
+    <div class="eyebrow">Where is the grass greener?</div>
+    <h1>${t('Une planète.','One planet.','Un planeta.')}<em>${t('Mille vies.','A thousand lives.','Mil vidas.')}</em></h1>
+    <p>${t('Explore le monde, compare le quotidien et imagine ta vie ailleurs.','Explore the world, compare everyday life and imagine a new home.','Explora el mundo, compara el día a día e imagina tu vida en otro lugar.')}</p>
+    <button class="find" data-action="find">${icon('search',22)} ${n.find} <i>${icon('arrow-right',23)}</i></button>
+    <div class="flex quick"><button data-action="random">${icon('shuffle')}${n.surprise}</button><button data-nav="game">${icon('trophy')}${n.day}</button></div></section>
+    <section id="rail"><div class="spread">
+    <h2>${icon('sunrise',24)}${t('Escales du jour','Today’s stops','Escalas del día')}</h2>
+    <div class="flex rail-actions"><button class="text" data-action="find">${t('Tout voir','View all','Ver todo')}${icon('arrow-up-right',16)}</button>
+    ${button('prev','chevron-left',t('Précédent','Previous','Anterior'))}${button('next','chevron-right',t('Suivant','Next','Siguiente'))}</div></div><div class="tiles"></div></section>`
+  rail()
+  tools()
+  setPins()
+  earth.fly(initial,1,400)
+}
+function rail(){
+  const curated=['kyoto','lisbon','bali','rio-de-janeiro','vancouver']
+  const choices=[...curated,...cities.map(p=>p.id).filter(k=>!curated.includes(k)).sort((a,b)=>seed(a+dayKey())-seed(b+dayKey()))]
+  const start=(offset%choices.length+choices.length)%choices.length
+  const items=choices.concat(choices).slice(start,start+5)
+  const list=$('#rail .tiles')
+  list.innerHTML=items.map(k=>tile(db[k])).join('')
+  list.scrollLeft=0
+  $$('.tile',list).forEach((el,i)=>{
+    el.onmouseenter=()=>highlight(parent(db[items[i]]).value)
+    el.onmouseleave=()=>highlight(0)
+  })
+}
+function highlight(value){
+  if(hovered===value)return
+  hovered=value
+  earth.highlight=value;earth.paint()
+}
+function setPins(){
+  const known=['lisbon','istanbul','dubai','kenya','thailand','iceland','rio-de-janeiro','new-york','tokyo','sydney','vancouver','bali','cancun','peru','south-africa','paris','kyoto','montreal','portugal','mexico-city','barcelona','indonesia','buenos-aires']
+  const ids=view==='game'?[]:view==='place'?[current.id,...parent(current).children.map(p=>p.id)]:[...known,...(view==='globe'?cities.map(p=>p.id):[])]
+  pins=[...new Set(ids)].map(id=>db[id]).filter(Boolean)
+  $('#pins').innerHTML=pins.map(p=>`<button data-open="${p.id}" class="${current===p?'selected':''}">${esc(p.name)}</button>`).join('')
+  drawLabels(earth)
+}
+function drawLabels(model){
+  const seen=[],nodes=$('#pins').children
+  const size=model.size
+  for(let i=0;i<pins.length;i++){
+    const [x,y,z]=model.xy(pins[i]),node=nodes[i]
+    const left=x<size*.48||x>size-90
+    const cx=x+(left?-55:55)
+    const hidden=(cx<38||cx>size-38||z<.30)||x<0||y<0||x>size||y>size||seen.length>=(view==='home'?4:12)||
+      seen.some(([u,v])=>Math.abs(u-cx)<126&&Math.abs(v-y)<(size<540?40:48))
+    node.hidden=hidden
+    if(hidden)continue
+    node.classList.toggle('left',left)
+    node.style.left=x+'px';node.style.top=y+'px'
+    seen.push([cx,y])
+  }
+  if(view==='game')drawGuesses()
+  if($('#coords'))$('#coords').textContent=coord(model.lat,model.lon)
+}
+const coord=(lat,lon)=>Math.abs(lat).toFixed(1)+'° '+(lat>=0?'N':'S')+'   '+Math.abs(lon).toFixed(1)+'° '+(lon>=0?'E':t('O','W','O'))
+function tools(){
+  const full=view==='globe'||view==='game'
+  $('#tools').innerHTML=(full?button('plus','plus','Zoom +')+button('minus','minus','Zoom −'):button('expand','maximize',n.globe))+
+    (view!=='game'?button('layers','layers',n.layers,'round'+(filter||earth.time!==null?' on':'')):'')+
+    button('reset','rotate-ccw',t('Recentrer','Recenter','Centrar'))
+}
+function language(){
+  popup('Language · Langue · Idioma',['fr','en','es'].map((l,i)=>`<button class="result" lang="${l}" data-lang="${l}">${['Français','English','Español'][i]}${l===lang?icon('check'):''}</button>`).join(''))
+}
+function share(text=location.href){
+  navigator.clipboard?.writeText(text).then(()=>notify(t('Lien copié','Link copied','Enlace copiado'))).catch(()=>manual(text))??manual(text)
+}
+function manual(text){
+  popup(n.link,`<input readonly value="${esc(text)}" aria-label="${n.link}">`)
+  $('input',modal).select()
+}
+function go(mode,id='',replace=false){
+  const url=new URL(location.href)
+  url.hash=''
+  if(mode==='home')url.searchParams.delete('view')
+  else url.searchParams.set('view',mode)
+  if(id)url.searchParams.set('id',id)
+  else url.searchParams.delete('id')
+  history[replace?'replaceState':'pushState']({},'',url)
+  render()
+}
+function render(){
+  const url=new URL(location.href)
+  const next=url.searchParams.get('view')
+  view=['compare','game','saved','place','globe','connect'].includes(next)?next:'home'
+  current=db[url.searchParams.get('id')]
+  if(view==='place'&&!current)view='home'
+  document.body.dataset.view=view
+  document.title=(current?.name||n[view]||'WiggMap')+' · WiggMap'
+  modal.close();hint.hidden=true
+  onPick=null
+  window.scrollTo(0,0)
+  stage.focus({preventScroll:true})
+  heading()
+  $('#paths').replaceChildren()
+  $('#tools').replaceChildren()
+  earth.highlight=hovered=0
+  if(view!=='globe'){earth.borders=false;earth.layer=false;earth.time=null;filter=''}
+  if(view==='home')home()
+  if(view==='globe')globe()
+  if(view==='place')place()
+  if(view==='compare')compare()
+  if(view==='game')game()
+  if(view==='saved')journal()
+  if(view==='connect')connect()
+}
+function save(id){
+  if(saved.has(id))saved.delete(id);else saved.add(id)
+  if(!store.write('saved',[...saved]))notify(t('Stockage indisponible','Storage unavailable','Almacenamiento no disponible'))
+  $$('.mark[data-id="'+id+'"]').forEach(el=>{el.outerHTML=mark(db[id])})
+  heading()
+  if(view==='saved')journal()
+}
+document.addEventListener('click',e=>{
+  const el=e.target.closest('button')
+  if(!el||el.disabled)return
+  const {nav,action,open,id,lang:locale}=el.dataset
+  if(nav){go(nav,['connect','compare'].includes(nav)?current?.id:'');return}
+  if(open){
+    if(modal.open&&onPick){const pick=onPick;modal.close();onPick=null;pick(db[open])}
+    else go('place',open)
+    return
+  }
+  if(locale){
+    const url=new URL(location.href)
+    url.searchParams.set('lang',locale)
+    store.write('lang',locale)
+    location.assign(url)
+    return
+  }
+  if(!action)return
+  const actions={
+    find:()=>search(),close:()=>modal.close(),save:()=>save(id),lang:language,
+    prev:()=>{offset-=5;rail()},next:()=>{offset+=5;rail()},
+    random:()=>go('place',places[Math.floor(Math.random()*places.length)].id),
+    expand:()=>go('globe',current?.id),layers:()=>layers(),
+    plus:()=>earth.fly(earth,earth.zoom*1.35,300),minus:()=>earth.fly(earth,earth.zoom/1.35,300),
+    reset:()=>earth.fly(current||initial,1),share:()=>share(),about:()=>about(),
+  }
+  if(actions[action])actions[action]()
+  else routeAction(action,el)
+})
+window.addEventListener('popstate',render)
+document.addEventListener('keydown',e=>{
+  if(modal.open||e.target.matches('input,textarea,select')||e.metaKey||e.ctrlKey)return
+  if(e.key==='/'){e.preventDefault();search()}
+  if(e.key==='Escape'&&view!=='home')go('home')
+})
+document.documentElement.lang=lang
+sky($('#sky'))
+load().then(()=>{
+  render()
+  earth.load().catch(err=>{console.error(err);notify(t('Globe indisponible · recherche active','Globe unavailable · search is available','Globo no disponible · búsqueda activa'))})
+}).catch(error=>{
+  console.error(error)
+  stage.innerHTML='<a href="" id="debug">'+t('Réessayer','Retry','Reintentar')+'</a>'
+})
+
+const layerLabels={natural:t('Terre','Earth','Tierra'),salary:n.salary,rent:n.rent,sun:n.sun,crime:n.crime}
+const sunLabel=t('Jour et nuit','Day & night','Día y noche')
+function layers(){
+  if(view!=='globe')go('globe',current?.id)
+  popup(n.layers,`<div class="stack">
+    <div class="wrap">${Object.entries(layerLabels).map(([k,label])=>`<button data-layer="${k}" aria-pressed="${k===(filter||'natural')}" class="chip">${label}</button>`).join('')}</div>
+    <label class="spread">${t('Frontières','Borders','Fronteras')}<input type="checkbox" id="borders" ${earth.borders?'checked':''}></label>
+    <label class="spread">${sunLabel}<input type="checkbox" id="sunlight" ${earth.time===null?'':'checked'}></label>
+    <p>${t('Le mode solaire calcule la lumière selon l’heure UTC. Les nuages et les lumières urbaines sont des textures fixes.','Solar mode calculates sunlight using UTC. Clouds and city lights are static textures.','El modo solar calcula la luz según la hora UTC. Las nubes y las luces urbanas son texturas fijas.')}</p>
+    <button class="cta" data-action="close">${n.globe} ${icon('arrow-right')}</button></div>`)
+  $$('[data-layer]').forEach(b=>b.onclick=()=>{
+    filter=b.dataset.layer==='natural'?'':b.dataset.layer
+    modal.close();updateMap()
+  })
+  $('#borders').onchange=e=>{earth.borders=e.target.checked;earth.paint()}
+  $('#sunlight').onchange=e=>{earth.time=e.target.checked?Date.now():null;solar=0;updateMap()}
+}
+function globe(){
+  stage.innerHTML=`<div class="mapbar flex">${button('exit','arrow-left',n.back)}<button class="pill" data-action="find">${icon('search')}${n.search}</button><button class="pill" data-action="layers">${icon('layers')}${n.layers}</button></div>
+    <div id="legend"></div>
+    <div class="mapfoot"><div class="flex"><button data-action="about" class="text">${icon('info',16)}${n.source}</button><small id="coords"></small></div>
+    <small class="flex">${icon('hand',16)}${t('Fais pivoter la Terre et choisis un lieu','Drag Earth and choose a place','Gira la Tierra y elige un lugar')}</small></div>`
+  setPins()
+  updateMap()
+  earth.fly(current||earth,1,490)
+}
+function updateMap(){
+  const metrics=countries.map(p=>number(p,filter)).filter(Number.isFinite).sort((a,b)=>a-b)
+  const scale=new Uint8Array(1024)
+  for(const p of countries){
+    const value=number(p,filter)
+    if(value===null)continue
+    const ratio=metrics.indexOf(value)/Math.max(1,metrics.length-1)
+    scale.set([42+210*ratio,85+139*ratio,188-74*ratio,208],4*p.value)
+  }
+  earth.palette=scale
+  earth.layer=!!filter
+  const label=v=>['salary','rent'].includes(filter)?usd(v):fmt(v)
+  const last=metrics.at(-1)
+  $('#legend').innerHTML=`<div class="layers-box stack">
+    ${filter?`<div><div class="spread"><b>${layerLabels[filter]}</b><button data-action="layers" aria-label="${n.layers}">${icon('sliders-horizontal',16)}</button></div>
+    <div class="spectrum"></div><div class="spread"><small>${label(metrics[0])}</small><small>${label(last)}</small></div><small>${t('Rang · estimations nationales','Rank · national estimates','Rango · estimaciones nacionales')}</small></div>`:''}
+    ${earth.time!==null?`<div><label>${sunLabel} · <output id="utc">${clock('UTC',earth.time)}</output> UTC<input id="time" type="range" min="0" max="1440" step="10" value="${solar}"></label></div>`:''}
+    ${!filter&&earth.time===null?`<button class="chip" data-action="solar">${icon('sun',17)}${sunLabel}</button>`:''}
+  </div>`
+  if($('#time'))$('#time').oninput=e=>{
+    solar=Number(e.target.value)
+    earth.time=Date.now()+solar*60000
+    $('#utc').textContent=clock('UTC',earth.time)
+    earth.paint(true)
+  }
+  tools();earth.paint()
+}
+const chartLabels={
+  salary:n.salary,rent:n.rent,sun:n.sun,crime:n.crime,coffee:t('Café','Coffee','Café'),meal:t('Repas','Meal','Comida'),
+  utilities_monthly:t('Charges','Utilities','Gastos'),transport_pass:t('Abonnement transport','Transit pass','Abono transporte'),
+  price_sqm:t('Achat au m²','Price per m²','Precio por m²'),internet_mbps:'Internet',
+  mobile:t('Téléphone','Mobile','Móvil'),electricity:t('Électricité','Electricity','Electricidad'),
+  health:t('Santé','Healthcare','Salud'),healthcare:t('Santé','Healthcare','Salud'),
+  pollution:t('Air','Air quality','Calidad del aire'),airport_access:t('Aéroport','Airport','Aeropuerto'),
+  english_level:t('Anglais','English','Inglés'),expat_scene:t('Vie expatriée','Expat scene','Vida expatriada'),
+  min_wage:t('Salaire minimum','Minimum wage','Salario mínimo'),income_tax:t('Impôt sur le revenu','Income tax','Impuesto sobre la renta'),
+  immigration:t('Immigration','Immigration','Inmigración'),vat:t('TVA','VAT','IVA'),population:t('Population','Population','Población')
+}
+const safety=t('Sécurité','Safety','Seguridad')
+const estimate=t('Estimations WiggMap','WiggMap estimates','Estimaciones WiggMap')
+function metricsHTML(p,keys){
+  return keys.filter(k=>field(p,k)).map(k=>{
+    const f=field(p,k)
+    return `<details class="stat"><summary><span>${k==='crime'&&p.lead?safety:k==='sun'&&p.lead?t('Climat','Climate','Clima'):chartLabels[k]}</span><b>${esc(f.value)}</b>${icon('chevron-down',16)}</summary><p>${esc(f.hint||p.subtitle||estimate)}</p></details>`
+  }).join('')
+}
+function place(){
+  const p=current
+  const meta=p.parent?`<button class="accent" data-open="${p.parent}">${icon('map-pin',15)}${esc(kind(p))}</button> <time>${clock(p.zone)}</time>`:coord(p.lat,p.lon)
+  stage.innerHTML=`<article id="dossier">
+    <header class="cover">${photo(p)}<div class="spread">
+      ${button('exit','arrow-left',n.back)}<div class="flex">${button('find','search',n.search)}${button('share','share-2',n.link)}${mark(p)}</div></div>
+      <div><div class="flex place-meta">${meta}</div><h1>${esc(p.name)}</h1></div>
+    </header>
+    <div class="dossier-body"><div class="flex pair">
+      <button class="cta" data-nav="compare">${icon('scale',18)}${n.compare}</button>
+      <button class="pill" data-nav="connect">${icon('users-round',18)}Connect</button></div>
+      <div id="tabs"></div><div id="facts"></div></div></article>`
+  tab='overview'
+  placeTab()
+  setPins()
+  tools()
+  earth.highlight=parent(p).value
+  earth.borders=true
+  earth.fly(p,p.parent?2.45:1.55)
+}
+function placeTab(){
+  const p=current
+  const options={overview:t('Repères','Overview','Resumen'),cost:t('Quotidien','Daily life','Vida diaria'),read:t('Récit','Story','Relato')}
+  $('#tabs').innerHTML=Object.entries(options).map(([k,label])=>`<button data-tab="${k}" aria-pressed="${tab===k}">${label}</button>`).join('')
+  $$('[data-tab]').forEach(el=>el.onclick=()=>{tab=el.dataset.tab;placeTab()})
+  const node=$('#facts')
+  const near=parent(p).children.filter(k=>k!==p)
+  const src=`<button class="text" data-action="about">${icon('info',15)}${estimate} · ${esc(p.updated||(!p.lead?'2026-03-17':n.source))}</button>`
+  const more=`<a class="text accent" href="${esc(p.guide)}">${p.lead?n.read:n.guide}${icon('arrow-up-right',16)}</a>`
+  if(tab==='overview'){
+    node.innerHTML=`${metricsHTML(p,['salary','rent','sun'])}
+      ${!field(p,'rent')?'<p>'+t('Les données structurées manquent pour cette ville. Consulte sa chronique.','This city has no structured estimates. Read its story.','Esta ciudad no tiene cifras estructuradas. Lee su crónica.')+'</p>':src}
+      ${near.length?`<h3>${n.cities} · ${esc(parent(p).name)}</h3><div class="city-row">${near.map(k=>`<button data-open="${k.id}">${photo(k)}${esc(k.name)}</button>`).join('')}</div>`:''}
+      <p class="small">${esc(p.subtitle||'')}</p>${more}`
+  }else if(tab==='cost'){
+    node.innerHTML=`<p class="small">${esc(p.subtitle||estimate)}</p>
+      ${metricsHTML(p,['salary','rent','utilities_monthly','electricity','mobile','transport_pass','coffee','meal','price_sqm','internet_mbps','sun','crime','health','healthcare','pollution','airport_access','english_level','expat_scene','min_wage','income_tax','vat','immigration','population'])}
+      ${src}<div>${more}</div>`
+  }else{
+    node.innerHTML=`<div id="excerpt" class="prose"></div>${more}`
+    const el=$('#excerpt')
+    if(p.lead)el.textContent=p.lead
+    else if(p.id==='santo-domingo')el.textContent=p.subtitle
+    else fetchJSON('/data/details'+(lang==='en'?'':'-'+lang)+'/'+p.id+'.json').then(data=>{
+      if(!el.isConnected)return
+      const story=String(data.article||'').split(/\n\s*\n/)[0].replace(/^.{0,60}\*\*.*?\*\*\s*\n/u,'').replace(/\*\*/g,'')
+      const dish=data.goDeeper?.national_dish
+      el.innerHTML=`<p>${esc(story)}</p>${dish?.name?`<h3>${icon('chef-hat')} ${esc(dish.name)}</h3><p>${esc(dish.note)}</p>`:''}`
+    }).catch(()=>el.textContent=p.subtitle)
+  }
+}
+function about(){
+  popup(n.source,`<div class="stack credits">
+    <p>${t('Les chiffres sont des estimations éditoriales. Les tables pays sont datées du 17 mars 2026 dans Git. Les millésimes des observations peuvent différer. Ouvre une ligne pour voir la note d’origine.','These editorial estimates come from country tables dated March 17, 2026 in Git. Observation dates vary. Expand each row for its original note.','Las estimaciones proceden de tablas nacionales del 17 de marzo de 2026 en Git. Las fechas de observación varían. Abre cada fila para leer la nota original.')}</p>
+    <div class="wrap"><a class="chip" href="${source}">WiggMap · ${n.country} ↗</a>${current?`<a class="chip" href="${current.guide}">${esc(current.name)} ↗</a>`:''}</div>
+    <p>${t('La couleur indique le rang de la valeur parmi les pays renseignés. Les zones sans données conservent leur aspect naturel. Les frontières et les repères sont indicatifs.','Color shows rank among countries with data. Missing areas retain natural colors. Borders and markers are approximate.','El color indica el rango entre los países con datos. Las zonas sin datos mantienen sus colores naturales. Fronteras y marcadores orientativos.')}</p>
+    <small>${t('Illustrations de destinations','Destination illustrations','Ilustraciones de destinos')} · WiggMap<br>
+    <a href="https://www.solarsystemscope.com/textures/">Earth textures · Solar System Scope</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · WebP, GLSL<br>
+    <a href="https://www.naturalearthdata.com/">Natural Earth</a> · <a href="https://www.geonames.org/">GeoNames</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a><br>
+    <a href="media/dm.txt">DM Sans</a> · <a href="media/is.txt">Instrument Serif</a> · <a href="media/lucide.txt">Lucide</a></small>
+  </div>`)
+}
+function routeAction(action,el){
+  if(action==='exit')go('home')
+  if(action==='solar'){earth.time=Date.now();solar=0;updateMap()}
+}
