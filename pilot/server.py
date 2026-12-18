@@ -27,6 +27,8 @@ def region(loc):
     return GEO[loc].get('parent',loc)
 
 def matches(a,b):
+    if region(a['from'])==region(a['to']):
+        return a['from']==b['to'] and a['to']==b['from']
     return (region(a['from'])==region(b['to']) and region(a['to'])==region(b['from'])
             and a['from']!=b['from'])
 
@@ -44,12 +46,14 @@ class Room:
         self.people={}
         self.links={}
         self.blocked=set()
+        self.quarantined=set()
         self.windows=collections.defaultdict(list)
         self.reports=collections.deque(maxlen=200)
 
     def remove(self,token):
         person=self.sessions.pop(token)
         self.people.pop(person,None)
+        self.quarantined.discard(person)
         self.blocked={key for key in self.blocked if person not in key}
         self.links={key:v for key,v in self.links.items() if person not in key}
         self.reports=collections.deque((r for r in self.reports if person not in r[1:]),maxlen=200)
@@ -66,6 +70,7 @@ class Room:
         cards=[]
         for other,profile in self.people.items():
             pair=tuple(sorted((user,other)))
+            if user in self.quarantined or other in self.quarantined:continue
             if user==other or pair in self.blocked or not matches(me,profile):continue
             link=self.links.get(pair)
             state='new'
@@ -110,6 +115,7 @@ class Room:
         other=body.get('other')
         check(type(other) is str and other!=user and other in self.people,404)
         pair=tuple(sorted((user,other)))
+        check(user not in self.quarantined and other not in self.quarantined,404)
         check(pair not in self.blocked and matches(self.people[user],self.people[other]),404)
         link=self.links.get(pair)
         if op in ('block','report'):
@@ -117,8 +123,7 @@ class Room:
                 self.reports.append((now,user,other))
                 # Quarantine on two independent session reports. No transcript retained.
                 if len({a for _,a,b in self.reports if b==other})>=2:
-                    for oid in self.people:
-                        self.blocked.add(tuple(sorted((oid,other))))
+                    self.quarantined.add(other)
                     self.links={k:v for k,v in self.links.items() if other not in k}
             self.blocked.add(pair)
             self.links.pop(pair,None)

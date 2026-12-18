@@ -48,7 +48,7 @@ function fit(a,b){
 }
 export function connect({stage,current,search,notify,popup,go}){
   let to=current?.id||'kyoto',from=parent(db[to]).id==='france'?'tokyo':'paris'
-  let session,ready=false,busy=false
+  let session,ready=false,busy=false,expiry
   const prefs={ask:db[to].parent?'home':'paper',offer:'social',sector:'',langs:[lang]}
   stage.innerHTML=`<section class="page-heading spread">
     <div><div class="eyebrow">WiggMap Connect</div><h1>${t('Trajets <em>miroirs.</em>','Mirror <em>routes.</em>','Rutas <em>espejo.</em>')}</h1></div>
@@ -164,11 +164,24 @@ export function connect({stage,current,search,notify,popup,go}){
       ready=true
       if(!active())return
       busy=false
-      if(session.me)renderExchange()
+      clearTimeout(expiry)
+      if(session.me){
+        renderExchange()
+        const end=Math.min(session.me.expires,...session.matches.map(m=>m.expires))
+        expiry=setTimeout(()=>{
+          if(!active())return
+          area.replaceChildren()
+          session=null
+          run({op:'read'})
+        },Math.max(5000, end*1000-Date.now()+1000))
+      }
       else editor()
     }catch(err){
       if(!active())return
-      if(!session){ready=false;editor()}
+      if(!session||err.message==='cookie'){
+        ready=false;editor()
+        if(err.message==='cookie')$('#pilot-status').textContent=t('Session inaccessible. Les cookies sécurisés sont nécessaires.','Session inaccessible. Secure cookies are required.','Sesión inaccesible. Se necesitan cookies seguras.')
+      }
       else notify(err.message==='422'?t('Retire les liens et coordonnées.','Remove links and contact details.','Elimina enlaces y datos personales.'):
         err.message==='429'?t('Limite atteinte.','Limit reached.','Límite alcanzado.'):t('Action impossible. Actualise le trajet.','Action unavailable. Refresh your route.','Acción no disponible. Actualiza la ruta.'))
     }finally{busy=false}

@@ -5,7 +5,7 @@ from pathlib import Path
 import unittest
 from playwright.sync_api import sync_playwright
 from shutil import which
-from server import Handler, Server, ROOM
+from server import Handler, Server, ROOM, Room, Denied, matches
 
 class Pilot(unittest.TestCase):
     @classmethod
@@ -89,6 +89,27 @@ class Pilot(unittest.TestCase):
         ROOM.expire(time.time()+86500)
         self.assertFalse(ROOM.people or ROOM.sessions)
         for p in [a,b,c]:p.close()
+    def test_quarantine(self):
+        room=Room()
+        def join(origin,dest):
+            snapshot,cookie=room.run(dict(op='join',to=dest,offer='cost',ask='paper',sector='',langs=['en'],
+                                          consent=True,**{'from':origin}),None)
+            return snapshot['me']['id'],cookie
+        uid,user=join('paris','kyoto')
+        _,a=join('kyoto','paris')
+        _,b=join('tokyo','paris')
+        for cookie in [a,b]:
+            room.run({'op':'report','other':uid},cookie)
+        self.assertIn(uid,room.quarantined)
+        new,token=join('kyoto','paris')
+        self.assertEqual(room.snapshot(new)['matches'],[])
+        with self.assertRaises(Denied):
+            room.run({'op':'request','other':new},user)
+        room.run({'op':'erase'},user)
+        self.assertFalse(room.quarantined)
+        self.assertFalse(matches({'from':'porto','to':'lisbon'},{'from':'faro','to':'porto'}))
+        self.assertTrue(matches({'from':'porto','to':'lisbon'},{'from':'lisbon','to':'porto'}))
+
     def test_boundaries(self):
         ctx=self.playwright.request.new_context()
         self.assertEqual(ctx.post(self.url+'api/mirror',data={'op':'read'}).status,403)
