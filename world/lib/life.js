@@ -25,6 +25,8 @@ export function life({stage,current,search,notify}){
     const previous=shortlist()
     selection=previous.length?previous:saved.size?[...saved].slice(0,4):['lisbon','kyoto','bali']
   }
+  const second=db[new URL(location.href).searchParams.get('to')]
+  if(current&&second&&current!==second)selection=[current.id,second.id]
   if(current&&!selection.includes(current.id)){
     if(current.parent && parent(current).children.length>1){
       selection=[current.id,...parent(current).children.map(x=>x.id).filter(k=>k!==current.id)].slice(0,3)

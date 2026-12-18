@@ -19,7 +19,7 @@ export function distance(a,b) {
   return Math.round(6371.0088 * Math.acos(clamp(project(a,b.lat,b.lon)[2],-1,1)))
 }
 // Approximate subsolar position for the optional solar clock, in UTC.
-function sunAt(time) {
+export function sunAt(time) {
   const date = new Date(time), mins = date.getUTCHours()*60+date.getUTCMinutes()
   const day = (time-Date.UTC(date.getUTCFullYear(),0,1))/86400000
   const f = 2*Math.PI/365 * (day-.5)

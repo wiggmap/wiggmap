@@ -1,3 +1,4 @@
+import {parallel} from './lib/parallel.js'
 import {life, shortlist} from './lib/life.js'
 import { $, $$, names as n, t, lang, icon, esc, button, row, tile, mark, parent, kind, field, number, byValue, db, places, countries, cities, saved, store, normalize, seed, dayKey, load, fmt, usd, clock } from './lib/catalog.js'
 import { Planet, clamp, reduce, distance } from './lib/planet.js'
@@ -91,7 +92,7 @@ function home(){
     <h1>${t('Une planète.','One planet.','Un planeta.')}<em>${t('Mille vies.','A thousand lives.','Mil vidas.')}</em></h1>
     <p>${t('Explore le monde, compare le quotidien et imagine ta vie ailleurs.','Explore the world, compare everyday life and imagine a new home.','Explora el mundo, compara el día a día e imagina tu vida en otro lugar.')}</p>
     <button class="find" data-action="find">${icon('search',22)} ${n.find} <i>${icon('arrow-right',23)}</i></button>
-    <div class="flex quick"><button data-action="random">${icon('shuffle')}${n.surprise}</button><button data-nav="game">${icon('trophy')}${n.day}</button></div></section>
+    <div class="flex quick"><button data-action="random">${icon('shuffle')}${n.surprise}</button><button data-nav="parallel">${icon('panels-top-left')}${t('Vies parallèles','Parallel lives','Vidas paralelas')}</button></div></section>
     <section id="rail"><div class="spread">
     <h2>${icon('sunrise',24)}${t('Escales du jour','Today’s stops','Escalas del día')}</h2>
     <div class="flex rail-actions"><button class="text" data-action="find">${t('Tout voir','View all','Ver todo')}${icon('arrow-up-right',16)}</button>
@@ -102,7 +103,8 @@ function home(){
   earth.fly(initial,1,400)
 }
 function rail(){
-  const curated=['kyoto','lisbon','bali','rio-de-janeiro','vancouver']
+  const sets=[['kyoto','lisbon','bali','rio-de-janeiro','vancouver'],['porto','tokyo','phuket','new-york','istanbul'],['bali','paris','kyoto','bariloche','sydney']]
+  const curated=sets[seed(dayKey())%sets.length]
   const choices=[...curated,...cities.map(p=>p.id).filter(k=>!curated.includes(k)).sort((a,b)=>seed(a+dayKey())-seed(b+dayKey()))]
   const start=(offset%choices.length+choices.length)%choices.length
   const items=choices.concat(choices).slice(start,start+5)
@@ -161,9 +163,11 @@ function manual(text){
   popup(n.link,`<input readonly value="${esc(text)}" aria-label="${n.link}">`)
   $('input',modal).select()
 }
-function go(mode,id='',replace=false){
+function go(mode,id='',replace=false,params={}){
   const url=new URL(location.href)
   url.hash=''
+  for(const key of ['to','challenge'])url.searchParams.delete(key)
+  for(const [key,value] of Object.entries(params))url.searchParams.set(key,value)
   if(mode==='home')url.searchParams.delete('view')
   else url.searchParams.set('view',mode)
   if(id)url.searchParams.set('id',id)
@@ -174,7 +178,7 @@ function go(mode,id='',replace=false){
 function render(){
   const url=new URL(location.href)
   const next=url.searchParams.get('view')
-  view=['compare','game','saved','place','globe','connect'].includes(next)?next:'home'
+  view=['parallel','compare','game','saved','place','globe','connect'].includes(next)?next:'home'
   current=db[url.searchParams.get('id')]
   if(view==='place'&&!current)view='home'
   document.body.dataset.view=view
@@ -189,6 +193,7 @@ function render(){
   earth.highlight=hovered=0
   if(view!=='globe'){earth.borders=false;earth.layer=false;earth.time=null;filter=''}
   if(view==='home')home()
+  if(view==='parallel')parallel({stage,current,search,go,share})
   if(view==='globe')globe()
   if(view==='place')place()
   if(view==='compare')life({stage,current,search,notify})
@@ -207,7 +212,7 @@ document.addEventListener('click',e=>{
   const el=e.target.closest('button')
   if(!el||el.disabled)return
   const {nav,action,open,id,lang:locale}=el.dataset
-  if(nav){go(nav,['connect','compare'].includes(nav)?current?.id:'');return}
+  if(nav){go(nav,['connect','compare','parallel'].includes(nav)?current?.id:'');return}
   if(open){
     if(modal.open&&onPick){const pick=onPick;modal.close();onPick=null;pick(db[open])}
     else go('place',open)
@@ -355,7 +360,8 @@ function placeTab(){
     node.innerHTML=`${metricsHTML(p,['salary','rent','sun'])}
       ${!field(p,'rent')?'<p>'+t('Les données structurées manquent pour cette ville. Consulte sa chronique.','This city has no structured estimates. Read its story.','Esta ciudad no tiene cifras estructuradas. Lee su crónica.')+'</p>':src}
       ${near.length?`<h3>${n.cities} · ${esc(parent(p).name)}</h3><div class="city-row">${near.map(k=>`<button data-open="${k.id}">${photo(k)}${esc(k.name)}</button>`).join('')}</div>`:''}
-      <p class="small">${esc(p.subtitle||'')}</p>${more}`
+      <p class="small">${esc(p.subtitle||'')}</p>
+      ${p.zone||p.children.length?`<div><button class="text accent" data-nav="parallel">${icon('clock-3',16)}${t('Vies parallèles','Parallel lives','Vidas paralelas')} →</button></div>`:''}${more}`
   }else if(tab==='cost'){
     node.innerHTML=`<p class="small">${esc(p.subtitle||estimate)}</p>
       ${metricsHTML(p,['salary','rent','utilities_monthly','electricity','mobile','transport_pass','coffee','meal','price_sqm','internet_mbps','sun','crime','health','healthcare','pollution','airport_access','english_level','expat_scene','min_wage','income_tax','vat','immigration','population'])}
