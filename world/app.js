@@ -1,3 +1,4 @@
+import {life, shortlist} from './lib/life.js'
 import { $, $$, names as n, t, lang, icon, esc, button, row, tile, mark, parent, kind, field, number, byValue, db, places, countries, cities, saved, store, normalize, seed, dayKey, load, fmt, usd, clock } from './lib/catalog.js'
 import { Planet, clamp, reduce, distance } from './lib/planet.js'
 import { fetchJSON, source, photo } from './lib/catalog.js'
@@ -190,7 +191,7 @@ function render(){
   if(view==='home')home()
   if(view==='globe')globe()
   if(view==='place')place()
-  if(view==='compare')compare()
+  if(view==='compare')life({stage,current,search,notify})
   if(view==='game')game()
   if(view==='saved')journal()
   if(view==='connect')connect()
@@ -247,7 +248,7 @@ load().then(()=>{
   stage.innerHTML='<a href="" id="debug">'+t('Réessayer','Retry','Reintentar')+'</a>'
 })
 
-const layerLabels={natural:t('Terre','Earth','Tierra'),salary:n.salary,rent:n.rent,sun:n.sun,crime:n.crime}
+const layerLabels={natural:t('Terre','Earth','Tierra'),meal:t('Repas · USD','Meal · USD','Comida · USD'),rent:n.rent,sun:n.sun,crime:n.crime}
 const sunLabel=t('Jour et nuit','Day & night','Día y noche')
 function layers(){
   if(view!=='globe')go('globe',current?.id)
@@ -316,7 +317,9 @@ const estimate=t('Estimations WiggMap','WiggMap estimates','Estimaciones WiggMap
 function metricsHTML(p,keys){
   return keys.filter(k=>field(p,k)).map(k=>{
     const f=field(p,k)
-    return `<details class="stat"><summary><span>${k==='crime'&&p.lead?safety:k==='sun'&&p.lead?t('Climat','Climate','Clima'):chartLabels[k]}</span><b>${esc(f.value)}</b>${icon('chevron-down',16)}</summary><p>${esc(f.hint||p.subtitle||estimate)}</p></details>`
+    const issue=k==='salary'?p.review.avg_salary:k==='rent'?p.review.rent_studio:null
+    const warn=issue==='historical'?t('Valeur d’avant-guerre.','Pre-war figure.','Cifra anterior a la guerra.'):t('Autre montant dans le résumé SEO','Different amount in the SEO summary','Otra cifra en el resumen SEO')+' · '+issue
+    return `<details class="stat"><summary><span>${k==='crime'&&p.lead?safety:k==='sun'&&p.lead?t('Climat','Climate','Clima'):chartLabels[k]}</span><b>${issue?'<small class="negative">'+t('À vérifier','Review','Revisar')+' · </small>':''}${esc(f.value)}</b>${icon('chevron-down',16)}</summary>${issue?`<p class="negative">${esc(warn)} · ${t('Écarté des calculs.','Excluded from calculations.','Se excluye del cálculo.')}</p>`:''}<p>${esc(f.hint||p.subtitle||estimate)}</p></details>`
   }).join('')
 }
 function place(){
@@ -374,6 +377,7 @@ function about(){
   popup(n.source,`<div class="stack credits">
     <p>${t('Les chiffres sont des estimations éditoriales. Les tables pays sont datées du 17 mars 2026 dans Git. Les millésimes des observations peuvent différer. Ouvre une ligne pour voir la note d’origine.','These editorial estimates come from country tables dated March 17, 2026 in Git. Observation dates vary. Expand each row for its original note.','Las estimaciones proceden de tablas nacionales del 17 de marzo de 2026 en Git. Las fechas de observación varían. Abre cada fila para leer la nota original.')}</p>
     <div class="wrap"><a class="chip" href="${source}">WiggMap · ${n.country} ↗</a>${current?`<a class="chip" href="${current.guide}">${esc(current.name)} ↗</a>`:''}</div>
+    <p>${t('Sur 148 salaires chiffrés dans les résumés SEO, 145 diffèrent du tableau. Ces chiffres sont exclus des calculs, comme le loyer soudanais d’avant-guerre. L’accord entre langues ne constitue pas une vérification indépendante.', '145 of 148 pay figures in SEO summaries differ from the tables. These figures and the pre-war rent for Sudan are excluded from calculations. Agreement across translations is not independent verification.', '145 de los 148 salarios de los resúmenes SEO difieren de las tablas. Estas cifras y el alquiler anterior a la guerra en Sudán quedan excluidos de los cálculos. Las traducciones no son una verificación independiente.')}</p>
     <p>${t('La couleur indique le rang de la valeur parmi les pays renseignés. Les zones sans données conservent leur aspect naturel. Les frontières et les repères sont indicatifs.','Color shows rank among countries with data. Missing areas retain natural colors. Borders and markers are approximate.','El color indica el rango entre los países con datos. Las zonas sin datos mantienen sus colores naturales. Fronteras y marcadores orientativos.')}</p>
     <small>${t('Illustrations de destinations','Destination illustrations','Ilustraciones de destinos')} · WiggMap<br>
     <a href="https://www.solarsystemscope.com/textures/">Earth textures · Solar System Scope</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · WebP, GLSL<br>

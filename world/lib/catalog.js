@@ -31,7 +31,7 @@ export const names={
   close:t('Fermer','Close','Cerrar'),back:t('Retour','Back','Volver'),
   add:t('Ajouter','Add','Añadir'),remove:t('Retirer','Remove','Quitar'),
   surprise:t('Surprends-moi','Surprise me','Sorpréndeme'),layers:t('Couches','Layers','Capas'),
-  salary:t('Salaire moyen','Average salary','Salario medio'),rent:t('Loyer mensuel','Monthly rent','Alquiler mensual'),
+  salary:t('Salaire de référence','Reported pay','Salario de referencia'),rent:t('Loyer mensuel','Monthly rent','Alquiler mensual'),
   sun:t('Jours de soleil','Sunny days','Días de sol'),crime:t('Criminalité','Crime index','Criminalidad'),
   budget:t('Budget','Budget','Presupuesto'),source:t('Sources et méthode','Sources & method','Fuentes y método'),
   cities:t('Villes','Cities','Ciudades'),guide:t('Guide complet','Full guide','Guía completa'),
@@ -49,10 +49,10 @@ export async function fetchJSON(url){
   return res.json()
 }
 export async function load(){
-  const [coords,national,urban]=await Promise.all([fetchJSON('./lib/locations.json'),fetchJSON(source),fetchJSON('./lib/cities-'+lang+'.json')])
+  const [coords,national,urban,review]=await Promise.all([fetchJSON('./lib/locations.json'),fetchJSON(source),fetchJSON('./lib/cities-'+lang+'.json'),fetchJSON('./lib/review.json')])
   for(const [id,geo] of Object.entries(coords)){
     const row=urban[id]||national[id]
-    const entry=db[id]={...row,...geo,id,photo:row.photo||'/assets/hero-'+id+'.webp',guide:row.guide||'/countries/'+id+'-'+lang+'.html',children:[]}
+    const entry=db[id]={...row,...geo,id,review:review[id]||{},photo:row.photo||'/assets/hero-'+id+'.webp',guide:row.guide||'/countries/'+id+'-'+lang+'.html',children:[]}
     places.push(entry)
     if(geo.parent)cities.push(entry)
     else {countries.push(entry);byValue[geo.value]=entry}
@@ -74,7 +74,9 @@ export function field(p,metric){
 // Parse only unambiguous single monthly USD amounts, never ranges.
 export function number(p,metric){
   const text=field(p,metric)?.value
-  if(!text)return null
+  if(!text||p.review[metric==='salary'?'avg_salary':metric==='rent'?'rent_studio':metric])return null
+  if(metric==='meal'&&!p.lead)return /^\$\d+(?:\.\d{1,2})?$/.test(text)?Number(text.slice(1)):null
+  if((metric==='sun'||metric==='crime')&&p.lead)return null
   if(metric==='sun'||metric==='crime')return Number(/^~?(\d+)/.exec(text)?.[1])||null
   if(!/^~?\$\d{1,4}(?:[., \u00a0]\d{3})?(?:\/(?:mo|mois|mes))?$/.test(text))return null
   return Number(text.replace(/\D/g,''))
