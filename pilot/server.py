@@ -1,0 +1,211 @@
+"""Private, single-process development server for the Connect experiment.
+State exists in RAM only. Do not expose this service as a public network.
+Start with python3 pilot/server.py from the repository root.
+"""
+import argparse
+import collections
+import http.cookies
+import json
+import re
+import secrets
+import threading
+import time
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit
+
+ROOT = Path(__file__).resolve().parents[1]
+GEO = json.loads((ROOT / 'world/lib/locations.json').read_text())
+TOPICS = {'paper','home','work','school','social','cost','transit'}
+LANGUAGES = {'fr','en','es','de','ar','it','pt','zh','ja','hi','ko','tr','ru'}
+SECTORS = {'','tech','education','health','creative','trade','tourism','other'}
+TTL = 86400
+LOCK = threading.Lock()
+COOKIE = '__Host-wm-mirror'
+
+def region(loc):
+    return GEO[loc].get('parent',loc)
+
+def matches(a,b):
+    return (region(a['from'])==region(b['to']) and region(a['to'])==region(b['from'])
+            and a['from']!=b['from'])
+
+class Denied(Exception):
+    def __init__(self,status):
+        self.status=status
+
+def check(ok,status=400):
+    if not ok:
+        raise Denied(status)
+
+class Room:
+    def __init__(self):
+        self.sessions={}
+        self.people={}
+        self.links={}
+        self.blocked=set()
+        self.windows=collections.defaultdict(list)
+        self.reports=collections.deque(maxlen=200)
+
+    def remove(self,token):
+        person=self.sessions.pop(token)
+        self.people.pop(person,None)
+        self.blocked={key for key in self.blocked if person not in key}
+        self.links={key:v for key,v in self.links.items() if person not in key}
+        self.reports=collections.deque((r for r in self.reports if person not in r[1:]),maxlen=200)
+
+    def expire(self,now):
+        for token,person in list(self.sessions.items()):
+            if self.people[person]['expires']<=now:
+                self.remove(token)
+        self.windows={k:[t for t in values if t>now-60] for k,values in self.windows.items() if values and values[-1]>now-60}
+
+    def snapshot(self,user):
+        if not user:return {'me':None,'matches':[]}
+        me=self.people[user]
+        cards=[]
+        for other,profile in self.people.items():
+            pair=tuple(sorted((user,other)))
+            if user==other or pair in self.blocked or not matches(me,profile):continue
+            link=self.links.get(pair)
+            state='new'
+            payload={}
+            if link:
+                state='sent' if link['by']==user else 'received'
+                if link['accepted']:
+                    state='active'
+                    payload={'messages':link['messages'],'helped':user in link['thanks'],'thanked':other in link['thanks']}
+            cards.append(dict(**profile,state=state,**payload))
+        return {'me':me,'matches':cards}
+
+    def run(self,body,token):
+        now=int(time.time())
+        self.expire(now)
+        op=body.get('op')
+        user=self.sessions.get(token)
+        if op=='read':return self.snapshot(user),None
+        key=user or '_create'
+        window=self.windows.setdefault(key,[])
+        check(len(window)<(45 if user else 25),429)
+        window.append(now)
+        if op=='join':
+            check(not user,409)
+            check(len(self.people)<200,429)
+            card={k:body.get(k) for k in ('from','to','offer','ask','sector','langs')}
+            check(all(type(v) is str for k,v in card.items() if k!='langs'))
+            check(card['from'] in GEO and card['to'] in GEO and card['from']!=card['to'])
+            check(card['offer'] in TOPICS and card['ask'] in TOPICS and card['sector'] in SECTORS)
+            langs=card['langs']
+            check(type(langs) is list and 1<=len(langs)<=6 and all(type(x) is str and x in LANGUAGES for x in langs))
+            check(len(set(langs))==len(langs) and body.get('consent') is True)
+            sid=secrets.token_urlsafe(32)
+            user=secrets.token_hex(8)
+            self.sessions[sid]=user
+            self.people[user]=dict(**card,id=user,expires=now+TTL)
+            return self.snapshot(user),sid
+        check(user,401)
+        if op=='erase':
+            self.remove(token)
+            return self.snapshot(None),''
+        other=body.get('other')
+        check(type(other) is str and other!=user and other in self.people,404)
+        pair=tuple(sorted((user,other)))
+        check(pair not in self.blocked and matches(self.people[user],self.people[other]),404)
+        link=self.links.get(pair)
+        if op in ('block','report'):
+            if op=='report':
+                self.reports.append((now,user,other))
+                # Quarantine on two independent session reports. No transcript retained.
+                if len({a for _,a,b in self.reports if b==other})>=2:
+                    for oid in self.people:
+                        self.blocked.add(tuple(sorted((oid,other))))
+                    self.links={k:v for k,v in self.links.items() if other not in k}
+            self.blocked.add(pair)
+            self.links.pop(pair,None)
+        elif op=='request':
+            check(not link,409)
+            self.links[pair]={'by':user,'accepted':False,'messages':[],'thanks':set()}
+        elif op=='accept':
+            check(link and link['by']==other and not link['accepted'],403)
+            link['accepted']=True
+        else:
+            check(link and link['accepted'],403)
+            if op=='send':
+                text=body.get('text')
+                check(type(text) is str and 0<len(text.strip())<=500 and text.isprintable())
+                check(not re.search(r'@|https?:|www\.|(?:\d[ .()+-]*){7}',text,re.I),422)
+                check(len(link['messages'])<120,429)
+                link['messages'].append({'by':user,'text':text.strip(),'ts':now})
+            elif op=='thanks':
+                check(any(m['by']==other for m in link['messages']),403)
+                link['thanks'].add(user)
+            else:
+                raise Denied(400)
+        return self.snapshot(user),None
+
+ROOM=Room()
+
+class Handler(SimpleHTTPRequestHandler):
+    def __init__(self,*args,**kwargs):
+        super().__init__(*args,directory=str(ROOT),**kwargs)
+
+    def log_message(self,*args):
+        pass
+
+    def send_head(self):
+        path=Path(self.translate_path(self.path)).resolve()
+        if path.is_dir():path=(path/'index.html').resolve()
+        if (not path.is_relative_to(ROOT) or any(p.startswith('.') for p in path.relative_to(ROOT).parts)
+                or path.suffix.lower() not in {'.html','.js','.css','.woff2','.woff','.png','.webp','.jpg','.jpeg','.ico','.svg','.webmanifest','.json','.geojson','.rle','.xml','.txt','.pdf'}):
+            self.send_error(404)
+            return None
+        return super().send_head()
+
+    def list_directory(self,path):
+        self.send_error(404)
+
+    def end_headers(self):
+        self.send_header('X-Content-Type-Options','nosniff')
+        self.send_header('Referrer-Policy','no-referrer')
+        self.send_header('X-Robots-Tag','noindex')
+        super().end_headers()
+
+    def do_POST(self):
+        cookie=None
+        try:
+            check(self.path=='/world/api/mirror',404)
+            check(self.headers.get_content_type()=='application/json' and self.headers.get('X-Wigg-Request')=='mirror',403)
+            check(self.headers.get('Sec-Fetch-Site','same-origin')=='same-origin',403)
+            size=int(self.headers.get('Content-Length','0'))
+            check(0<size<=4096,413)
+            data=json.loads(self.rfile.read(size))
+            check(type(data) is dict and type(data.get('op')) is str)
+            cookies=http.cookies.SimpleCookie(self.headers.get('Cookie',''))
+            session=cookies.get(COOKIE)
+            with LOCK:
+                response,cookie=ROOM.run(data,session.value if session else None)
+            status=200
+        except (ValueError,TypeError,http.cookies.CookieError,Denied,RecursionError) as err:
+            status=getattr(err,'status',400)
+            response={'error':status}
+        payload=json.dumps(response).encode()
+        self.send_response(status)
+        self.send_header('Cache-Control','private, no-store')
+        self.send_header('Content-Type','application/json; charset=utf-8')
+        if cookie is not None:
+            self.send_header('Set-Cookie',f'{COOKIE}={cookie}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age={TTL if cookie else 0}')
+        self.send_header('Content-Length',str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
+class Server(ThreadingHTTPServer):
+    def service_actions(self):
+        with LOCK:
+            ROOM.expire(int(time.time()))
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--port',type=int,default=3000)
+    parser.add_argument('--bind',default='127.0.0.1')
+    args=parser.parse_args()
+    Server((args.bind,args.port),Handler).serve_forever()

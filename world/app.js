@@ -1,3 +1,4 @@
+import {connect} from './lib/connect.js'
 import {game, guess, drawGuesses, stamps} from './lib/game.js'
 import {parallel} from './lib/parallel.js'
 import {life, shortlist} from './lib/life.js'
@@ -200,7 +201,7 @@ function render(){
   if(view==='compare')life({stage,current,search,notify})
   if(view==='game'){setPins();tools();game({stage,earth,search,notify,popup,go,share})}
   if(view==='saved')journal()
-  if(view==='connect')connect()
+  if(view==='connect')connect({stage,current,search,notify,popup,go})
 }
 function save(id){
   if(saved.has(id))saved.delete(id);else saved.add(id)
