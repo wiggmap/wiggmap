@@ -48,7 +48,7 @@ function paint(k){
  query.set('country',k);query.delete('view')
  history.replaceState(null,'','?'+query)
  $('#sky').style.backgroundImage='url('+photo(k)+')'
- $('#caption').innerHTML='<small>'+t('Destination','Destination','Destino')+'</small><br><button id="place">'+db[k].name+' ↗</button>'
+ $('#caption').innerHTML='<small>'+t('Destination','Destination','Destino')+'</small><br><button id="place">'+db[k].name+' →</button>'
  $('#place').onclick=detail
  $('#slides').replaceChildren()
  for(const key of picks.includes(k)?picks:[...picks.slice(0,4),k]){
@@ -68,11 +68,11 @@ $('#menu').onclick=()=>directory.showModal()
 function detail(){
  const fields=db[id].fields
  const metrics=[['avg_salary',t('Salaire moyen','Average salary','Salario medio')],['rent_studio',t('Studio','Studio rent','Alquiler de estudio')],['sun',t('Soleil','Sunshine','Sol')],['crime',t('Criminalité','Crime','Criminalidad')]]
- show(db[id].name,'<div class="row">'+link(globeURL(),globe+' ↗')+link(compareURL(),compare+' ↗')+'<button class="primary" id="meet">Connect →</button></div><p>'+db[id].subtitle+'</p>'+
+ show(db[id].name,'<div class="row">'+link(globeURL(),globe+' →')+link(compareURL(),compare+' →')+'<button class="primary" id="meet">Connect →</button></div><p>'+db[id].subtitle+'</p>'+
  metrics.filter(([key])=>fields[key]).map(([key,label])=>'<details><summary class="row">'+label+' ⌄ <strong>'+fields[key].value+'</strong></summary><p>'+(fields[key].hint||'—')+'</p></details>').join('')+
- '<p>'+link(dbPath,t('Estimations WiggMap · fichier du','WiggMap estimates · file dated','Estimaciones WiggMap · archivo del')+' 2026-03-17 ↗')+'</p>'+
- '<div class="row">'+link('/countries/'+id+'-'+lang+'.html',t('Fiche complète','Full guide','Guía completa')+' ↗')+'</div>'+
- (cities[id]||[]).map(([name,url])=>'<div class="row">'+link(url,name+' ↗')+'</div>').join(''))
+ '<p>'+link(dbPath,t('Estimations WiggMap · fichier du','WiggMap estimates · file dated','Estimaciones WiggMap · archivo del')+' 2026-03-17 →')+'</p>'+
+ '<div class="row">'+link('/countries/'+id+'-'+lang+'.html',t('Fiche complète','Full guide','Guía completa')+' →')+'</div>'+
+ (cities[id]||[]).map(([name,url])=>'<div class="row">'+link(url,name+' →')+'</div>').join(''))
  $('#meet').onclick=connect
 }
 function find(){
