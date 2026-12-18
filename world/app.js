@@ -1,3 +1,4 @@
+import {game, guess, drawGuesses, stamps} from './lib/game.js'
 import {parallel} from './lib/parallel.js'
 import {life, shortlist} from './lib/life.js'
 import { $, $$, names as n, t, lang, icon, esc, button, row, tile, mark, parent, kind, field, number, byValue, db, places, countries, cities, saved, store, normalize, seed, dayKey, load, fmt, usd, clock } from './lib/catalog.js'
@@ -197,7 +198,7 @@ function render(){
   if(view==='globe')globe()
   if(view==='place')place()
   if(view==='compare')life({stage,current,search,notify})
-  if(view==='game')game()
+  if(view==='game'){setPins();tools();game({stage,earth,search,notify,popup,go,share})}
   if(view==='saved')journal()
   if(view==='connect')connect()
 }

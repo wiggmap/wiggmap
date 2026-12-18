@@ -409,3 +409,38 @@ body[data-view=place] #stage{padding:10px var(--margin) 28px}
  .deck .wrap .cta,.deck .wrap .pill{font-size:14px}
 }
 .page-heading h1 em{margin-left:.09em}
+body[data-view=game] #stage{padding:18px var(--margin) 35px}
+#mission{width:var(--read);position:relative;display:grid;gap:20px;align-content:start}
+#mission h1{font-size:clamp(34px,3.55vw,65px);font-weight:500;line-height:1;letter-spacing:-.05em}
+.clue{height:clamp(180px,26svh,340px);position:relative;border-radius:16px;isolation:isolate;overflow:hidden}
+.clue img{width:100%;height:100%}
+#status{position:absolute;inset:auto 0 0;padding:40px 18px 16px;display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap;font-size:15px;background:linear-gradient(transparent,#071320ed)}
+#status strong{font-size:26px}
+#status i{width:8px;height:8px;border-radius:99px;background:#ffffff61}
+#status .lit{background:var(--mint)}
+#instruments{display:grid;gap:14px}
+#instruments ol{list-style:none;padding:0;margin:0}
+#instruments li{display:flex;align-items:center;gap:16px;padding:8px 0;border-bottom:1px solid var(--hair);font-size:15px}
+#instruments li b{margin-left:auto;white-space:nowrap}
+.dir{display:flex;align-items:center;gap:4px;width:50px;color:var(--mint)}
+.dir svg{transform:rotate(var(--bearing))}
+.duel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.duel button{flex-direction:column}
+.duel img{width:100%;height:150px;border-radius:14px}
+#mission .pair button{white-space:normal}
+@media(max-width:900px){
+ #mission{width:100%}
+ body[data-view=game] #system{height:min(93vw,40svh)}
+ body[data-view=game] #planet{--d:min(93vw,40svh)}
+ body[data-view=game] #stage{padding:0 0 12px}
+ body[data-view=game] #tools{display:grid;right:9px}
+}
+@media(max-width:600px){
+ #mission{gap:12px;padding:17px}
+ .clue{height:clamp(125px,18svh,180px)}
+ #mission h1{font-size:30px}
+ #mission .eyebrow:before{display:none}
+ #mission .chip{font-size:13px}
+ #instruments p{font-size:14px}
+ .duel img{height:110px}
+}
