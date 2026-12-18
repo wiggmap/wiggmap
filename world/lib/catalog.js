@@ -1,3 +1,4 @@
+import {localize} from './language.js'
 import {icons} from './icons.js'
 export const $=(selector,node=document)=>node.querySelector(selector)
 export const $$=(selector,node=document)=>[...node.querySelectorAll(selector)]
@@ -53,6 +54,7 @@ export async function load(){
   for(const [id,geo] of Object.entries(coords)){
     const row=urban[id]||national[id]
     const entry=db[id]={...row,...geo,id,review:review[id]||{},photo:row.photo||'/assets/hero-'+id+'.webp',guide:row.guide||'/countries/'+id+'-'+lang+'.html',children:[]}
+    localize(lang,entry)
     places.push(entry)
     if(geo.parent)cities.push(entry)
     else {countries.push(entry);byValue[geo.value]=entry}
@@ -81,7 +83,7 @@ export function number(p,metric){
   if(!/^~?\$\d{1,4}(?:[., \u00a0]\d{3})?(?:\/(?:mo|mois|mes))?$/.test(text))return null
   return Number(text.replace(/\D/g,''))
 }
-export const photo=(p,cls='')=>`<img alt="" class="${cls}" src="${esc(p.photo)}" decoding="async">`
+export const photo=(p,cls='')=>`<img alt="" class="${cls}" src="${esc(p.photo)}" loading="lazy" decoding="async">`
 export const mark=p=>button('save',saved.has(p.id)?'bookmark-check':'bookmark',saved.has(p.id)?t('Retirer du carnet','Remove from journal','Quitar del cuaderno'):t('Garder dans mon carnet','Save to journal','Guardar en mi cuaderno'),'round mark','data-id="'+p.id+'" aria-pressed="'+saved.has(p.id)+'"')
 export function tile(p){
   return `<article class="tile">${photo(p)}<button class="tilelink" data-open="${p.id}"><b>${esc(p.name)}</b><span>${icon('map-pin',14)} ${esc(kind(p))}</span></button>${mark(p)}</article>`

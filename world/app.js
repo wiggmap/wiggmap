@@ -1,14 +1,15 @@
+import {compass} from './lib/compass.js'
 import {connect} from './lib/connect.js'
 import {game, guess, drawGuesses, stamps} from './lib/game.js'
 import {parallel} from './lib/parallel.js'
 import {life, shortlist} from './lib/life.js'
 import { $, $$, names as n, t, lang, icon, esc, button, row, tile, mark, parent, kind, field, number, byValue, db, places, countries, cities, saved, store, normalize, seed, dayKey, load, fmt, usd, clock } from './lib/catalog.js'
-import { Planet, clamp, reduce, distance } from './lib/planet.js'
+import { Planet, arc, distance } from './lib/planet.js'
 import { fetchJSON, source, photo } from './lib/catalog.js'
 import { sky } from './lib/space.js'
 
 const stage=$('#stage'), modal=$('#modal'), head=$('#head'), hint=$('#hint')
-const query=new URLSearchParams(location.search)
+let flight=[],target,loading
 const initial={lat:22,lon:28}
 let view='',current,offset=0,onPick,noticeTimer,tab='overview',filter='',solar=0
 let pins=[],hovered=0
@@ -67,6 +68,7 @@ function search(callback,options={}){
   })
   input.oninput=update
   input.onkeydown=e=>{
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();modal.close();return}
     if(e.key==='Enter'||e.key==='ArrowDown'){
       e.preventDefault()
       const first=$('#results button')
@@ -82,7 +84,7 @@ function search(callback,options={}){
 function heading(){
   head.innerHTML=`<button class="brand" data-nav="home"><img src="media/brand.svg" alt="">WiggMap</button>
     <nav aria-label="WiggMap">${[['home','compass'],['compare','scale'],['connect','users-round'],['game','gamepad-2']].map(([key,glyph])=>{
-      const active=key===view||key==='home'&&['place','globe'].includes(view)
+      const active=key===view||key==='home'&&['place','globe','parallel','match'].includes(view)
       return `<button data-nav="${key}" ${active?'class="active" aria-current="page"':''}>${icon(glyph,19)}${n[key]}</button>`
     }).join('')}</nav>
     <div class="flex"><button data-action="lang" class="lang" aria-label="Language">${icon('globe',18)}${lang.toUpperCase()}${icon('chevron-down',14)}</button>
@@ -97,7 +99,7 @@ function home(){
     <div class="flex quick"><button data-action="random">${icon('shuffle')}${n.surprise}</button><button data-nav="parallel">${icon('panels-top-left')}${t('Vies parallèles','Parallel lives','Vidas paralelas')}</button></div></section>
     <section id="rail"><div class="spread">
     <h2>${icon('sunrise',24)}${t('Escales du jour','Today’s stops','Escalas del día')}</h2>
-    <div class="flex rail-actions"><button class="text" data-action="find">${t('Tout voir','View all','Ver todo')}${icon('arrow-up-right',16)}</button>
+    <div class="flex rail-actions"><button class="text" data-nav="match">${icon('sparkles',16)}WiggMatch</button><button class="text" data-action="find">${t('Tout voir','View all','Ver todo')}${icon('arrow-up-right',16)}</button>
     ${button('prev','chevron-left',t('Précédent','Previous','Anterior'))}${button('next','chevron-right',t('Suivant','Next','Siguiente'))}</div></div><div class="tiles"></div></section>`
   rail()
   tools()
@@ -125,25 +127,66 @@ function highlight(value){
 }
 function setPins(){
   const known=['lisbon','istanbul','dubai','kenya','thailand','iceland','rio-de-janeiro','new-york','tokyo','sydney','vancouver','bali','cancun','peru','south-africa','paris','kyoto','montreal','portugal','mexico-city','barcelona','indonesia','buenos-aires']
-  const ids=view==='game'?[]:view==='place'?[current.id,...parent(current).children.map(p=>p.id)]:[...known,...(view==='globe'?cities.map(p=>p.id):[])]
+  const ids=flight.length?[current.id,target.id]:view==='game'?[]:view==='place'?[current.id,...parent(current).children.map(p=>p.id)]:[...known,...(view==='globe'?cities.map(p=>p.id):[])]
   pins=[...new Set(ids)].map(id=>db[id]).filter(Boolean)
   $('#pins').innerHTML=pins.map(p=>`<button data-open="${p.id}" class="${current===p?'selected':''}">${esc(p.name)}</button>`).join('')
   drawLabels(earth)
 }
+// City labels use callout lines when several guides occupy the same pixel
+// cluster (Lisbon and Porto, for example). Anchors never move off their cities.
+function clusters(model){
+  const size=model.size,nodes=$('#pins').children,lines=[]
+  const busy=[]
+  for(let i=0;i<pins.length;i++){
+    const [x,y,z]=model.xy(pins[i]),node=nodes[i]
+    node.hidden=z<.15||x<0||y<0||x>size||y>size
+    if(node.hidden)continue
+    const width=Math.max(68,pins[i].name.length*7+27)
+    const minY=innerWidth<=900?size*.22:Math.max(28,(size-innerHeight+145)/2)
+    let slot=null
+    for(const dy of [0,-43,43,-86,86,-129,129]){
+      for(const left of [x<size/2,x>=size/2]){
+        const end=x+(left?-1:1)*(dy?43:18),cx=end+(left?-width/2:width/2),cy=y+dy
+        if(cy<minY||cy>size-minY||cx-width/2<1||cx+width/2>size-5)continue
+        if(busy.some(b=>Math.abs(b.x-cx)<(b.w+width)/2+18&&Math.abs(b.y-cy)<40))continue
+        slot={x:cx,y:cy,w:width,end,left}
+        break
+      }
+      if(slot)break
+    }
+    if(!slot){node.hidden=true;continue}
+    busy.push(slot)
+    node.classList.toggle('left',slot.left)
+    node.style.left=(slot.end+(slot.left?16:-16))+'px';node.style.top=slot.y+'px'
+    const color=i===0?'#99ffdb':'#fff'
+    lines.push(`<path d="M${x},${y} L${slot.end},${slot.y}" stroke="${color}" stroke-width="1.25"/><circle cx="${x}" cy="${y}" r="${i===0?5:3}" fill="${color}" stroke="#052336"/>`)
+  }
+  $('#paths').innerHTML=lines.join('')
+}
 function drawLabels(model){
+  if(view==='place'&&pins.length>1)return clusters(model)
   const seen=[],nodes=$('#pins').children
   const size=model.size
   for(let i=0;i<pins.length;i++){
     const [x,y,z]=model.xy(pins[i]),node=nodes[i]
-    const left=x<size*.48||x>size-90
+    const left=x>size-90||(x<size*.48&&x>94)
     const cx=x+(left?-55:55)
-    const hidden=(cx<38||cx>size-38||z<.30)||x<0||y<0||x>size||y>size||seen.length>=(view==='home'?4:12)||
+    const hidden=((!flight.length&&(cx<38||cx>size-38))||z<(flight.length?.02:.30))||x<0||y<0||x>size||y>size||seen.length>=(view==='home'?4:12)||
       seen.some(([u,v])=>Math.abs(u-cx)<126&&Math.abs(v-y)<(size<540?40:48))
     node.hidden=hidden
     if(hidden)continue
     node.classList.toggle('left',left)
     node.style.left=x+'px';node.style.top=y+'px'
     seen.push([cx,y])
+  }
+  if(flight.length){
+    let d='',visible=false
+    for(const point of flight){
+      const [x,y,z]=model.xy(point)
+      if(z>0)d+=(visible?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)
+      visible=z>0
+    }
+    $('#paths').innerHTML='<path d="'+d+'" stroke="#06182070" fill="none" stroke-width="4"/><path d="'+d+'" class="journey-line" fill="none" stroke="#a8ffe1" stroke-width="2" stroke-dasharray="6 6"/>'
   }
   if(view==='game')drawGuesses()
   if($('#coords'))$('#coords').textContent=coord(model.lat,model.lon)
@@ -168,20 +211,24 @@ function manual(text){
 function go(mode,id='',replace=false,params={}){
   const url=new URL(location.href)
   url.hash=''
-  for(const key of ['to','challenge'])url.searchParams.delete(key)
+  for(const key of ['to','challenge','resume'])url.searchParams.delete(key)
   for(const [key,value] of Object.entries(params))url.searchParams.set(key,value)
   if(mode==='home')url.searchParams.delete('view')
   else url.searchParams.set('view',mode)
   if(id)url.searchParams.set('id',id)
   else url.searchParams.delete('id')
-  history[replace?'replaceState':'pushState']({},'',url)
+  history[replace?'replaceState':'pushState']({within:true},'',url)
   render()
 }
 function render(){
   const url=new URL(location.href)
   const next=url.searchParams.get('view')
-  view=['parallel','compare','game','saved','place','globe','connect'].includes(next)?next:'home'
+  view=['match','parallel','compare','game','saved','place','globe','connect'].includes(next)?next:'home'
   current=db[url.searchParams.get('id')]
+  target=db[url.searchParams.get('to')]
+  flight=view==='globe'&&current&&target&&current!==target?arc(current,target):[]
+  cancelAnimationFrame(earth.frame)
+  $('#planet').ariaLabel=n.globe+' · '+t('Flèches pour tourner, entrée pour sélectionner','Arrows to rotate, enter to select','Flechas para girar, intro para elegir')
   if(view==='place'&&!current)view='home'
   document.body.dataset.view=view
   document.title=(current?.name||n[view]||'WiggMap')+' · WiggMap'
@@ -194,7 +241,9 @@ function render(){
   $('#tools').replaceChildren()
   earth.highlight=hovered=0
   if(view!=='globe'){earth.borders=false;earth.layer=false;earth.time=null;filter=''}
+  if(['home','place','globe','game'].includes(view))loadPlanet()
   if(view==='home')home()
+  if(view==='match')compass({stage,search,go,popup})
   if(view==='parallel')parallel({stage,current,search,go,share})
   if(view==='globe')globe()
   if(view==='place')place()
@@ -234,7 +283,7 @@ document.addEventListener('click',e=>{
     random:()=>go('place',places[Math.floor(Math.random()*places.length)].id),
     expand:()=>go('globe',current?.id),layers:()=>layers(),
     plus:()=>earth.fly(earth,earth.zoom*1.35,300),minus:()=>earth.fly(earth,earth.zoom/1.35,300),
-    reset:()=>earth.fly(current||initial,1),share:()=>share(),about:()=>about(),
+    reset:()=>earth.fly(flight.length?flight[Math.floor(flight.length/2)]:current||initial,1),share:()=>share(),about:()=>about(),
   }
   if(actions[action])actions[action]()
   else routeAction(action,el)
@@ -247,10 +296,14 @@ document.addEventListener('keydown',e=>{
 })
 document.documentElement.lang=lang
 sky($('#sky'))
-load().then(()=>{
-  render()
-  earth.load().catch(err=>{console.error(err);notify(t('Globe indisponible · recherche active','Globe unavailable · search is available','Globo no disponible · búsqueda activa'))})
-}).catch(error=>{
+function loadPlanet(){
+  if(!loading)loading=earth.load().catch(err=>{
+    console.error(err)
+    notify(t('Globe indisponible · recherche active','Globe unavailable · search is available','Globo no disponible · búsqueda activa'))
+  })
+}
+if(!['match','compare','connect','saved','parallel'].includes(new URL(location.href).searchParams.get('view')))loadPlanet()
+load().then(render).catch(error=>{
   console.error(error)
   stage.innerHTML='<a href="" id="debug">'+t('Réessayer','Retry','Reintentar')+'</a>'
 })
@@ -275,11 +328,15 @@ function layers(){
 function globe(){
   stage.innerHTML=`<div class="mapbar flex">${button('exit','arrow-left',n.back)}<button class="pill" data-action="find">${icon('search')}${n.search}</button><button class="pill" data-action="layers">${icon('layers')}${n.layers}</button></div>
     <div id="legend"></div>
+    ${flight.length?`<button class="flight pill" id="pairing">${esc(current.name)}${icon('move-right')}${esc(target.name)} · ${fmt(distance(current,target))} km</button>`:''}
     <div class="mapfoot"><div class="flex"><button data-action="about" class="text">${icon('info',16)}${n.source}</button><small id="coords"></small></div>
     <small class="flex">${icon('hand',16)}${t('Fais pivoter la Terre et choisis un lieu','Drag Earth and choose a place','Gira la Tierra y elige un lugar')}</small></div>`
   setPins()
   updateMap()
-  earth.fly(current||earth,1,490)
+  if(flight.length){
+    $('#pairing').onclick=()=>go('parallel',current.id,false,{to:target.id})
+    earth.fly(flight[Math.floor(flight.length/2)],1,900)
+  }else earth.fly(current||earth,1,490)
 }
 function updateMap(){
   const metrics=countries.map(p=>number(p,filter)).filter(Number.isFinite).sort((a,b)=>a-b)
@@ -347,7 +404,7 @@ function place(){
   tools()
   earth.highlight=parent(p).value
   earth.borders=true
-  earth.fly(p,p.parent?2.45:1.55)
+  earth.fly(p,p.parent?3.5:p.children.length?2.2:1.55)
 }
 function placeTab(){
   const p=current
@@ -394,6 +451,28 @@ function about(){
   </div>`)
 }
 function routeAction(action,el){
-  if(action==='exit')go('home')
+  if(action==='exit'){if(history.state?.within)history.back();else go('home')}
   if(action==='solar'){earth.time=Date.now();solar=0;updateMap()}
+}
+
+function journal(){
+  const short=shortlist(),won=stamps()
+  stage.innerHTML=`<section class="page-heading spread">
+    <div><div class="eyebrow">WiggMap</div><h1>${n.saved}<em>.</em></h1></div>
+    <div class="wrap"><button class="pill" data-nav="match">${icon('sparkles',18)}WiggMatch</button><button class="cta" data-action="find">${icon('search',18)}${n.search}</button></div></section>
+    <div class="notebook stack">
+    <p class="small">${t('Tes favoris et tes tampons restent dans ce navigateur.','Your places and stamps stay in this browser.','Tus favoritos y sellos se guardan en este navegador.')}</p>
+    <h3>${t('Lieux à garder','Saved places','Lugares guardados')} · ${saved.size}</h3>
+    ${saved.size?`<div class="tiles bookshelf">${[...saved].map(k=>tile(db[k])).join('')}</div>`:`<div class="empty-note flex">${icon('bookmark')}${t('Marque une destination pour la retrouver ici.','Bookmark a destination to keep it here.','Marca un destino para guardarlo aquí.')}</div>`}
+    ${short.length?`<div class="surface stack"><div class="spread wrap"><h3>WiggLife</h3><button class="text negative" id="clear-short">${n.remove}</button></div>
+      <div class="wrap">${short.map(id=>`<button class="chip" data-open="${id}">${esc(db[id].name)}</button>`).join('')}
+      <button id="resume" class="text accent">${n.compare} →</button></div></div>`:''}
+    <div class="spread wrap"><h3>${n.passport} · ${won.length}</h3><button class="pill" data-nav="game">${icon('gamepad-2',17)}${n.day}</button></div>
+    ${won.length?`<div class="wrap">${won.map(id=>`<button class="stamp" data-open="${id}">${icon('plane',27)}${esc(db[id].name)}<small>${parent(db[id]).iso} · ${Math.abs(db[id].lat).toFixed(2)}°</small></button>`).join('')}</div>`:`<div class="empty-note flex">${icon('ticket-check')}${t('Trouve le signal du jour pour obtenir ton premier tampon.','Find the daily signal to earn your first stamp.','Encuentra la señal del día y consigue tu primer sello.')}</div>`}
+    <div class="wrap"><button class="text" data-action="about">${icon('info',17)}${n.source}</button>
+    <a class="text" href="/${lang}/indexchronicles.html">${t('Les Chroniques','Chronicles','Crónicas')} ↗</a>
+    <a class="text" href="/${lang}/privacy.html">${t('Confidentialité','Privacy','Privacidad')} ↗</a></div>
+    </div>`
+  if($('#resume'))$('#resume').onclick=()=>go('compare','',false,{resume:1})
+  if($('#clear-short'))$('#clear-short').onclick=()=>{store.write('shortlist',[]);journal()}
 }

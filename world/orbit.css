@@ -488,3 +488,41 @@ body[data-view=game] #stage{padding:18px var(--margin) 35px}
  #join{display:flex;flex-direction:column}
  #join label{font-size:14px}
 }
+.rail-actions [data-nav=match]{color:var(--mint)}
+#matches{display:grid;gap:15px}
+.match{padding:16px;display:grid;grid-template-columns:30% 1fr;gap:22px;border-radius:20px}
+.portrait{position:relative;min-height:145px;border-radius:14px;overflow:hidden}
+.portrait img{position:absolute;width:100%;height:100%}
+.portrait .mark{position:absolute;top:10px;right:10px}
+.match .stack{min-width:0;gap:15px;padding:8px 8px 8px 0}
+.match .flex,.match .wrap{gap:15px}
+.match span.flex{color:#d5dfec;font-size:15px;gap:6px}
+.match span.flex svg{color:var(--mint)}
+.matrix{display:flex;flex:1;gap:5px}
+.matrix i{height:9px;flex:1;background:#475669;border-radius:3px}
+.matrix .ok{background:var(--mint)}
+.notebook{padding-bottom:50px;gap:26px}
+.empty-note{color:var(--silver);padding:30px;border:1px dashed #ffffff47;border-radius:18px}
+.stamp{width:128px;height:128px;flex-direction:column;border-radius:100%;color:var(--mint);border:4px double var(--mint);transform:rotate(-8deg);font-size:15px;text-align:center;padding:8px;font-weight:600}
+.stamp small{font-size:11px;color:var(--mint)}
+.stamp:hover{transform:rotate(0deg)}
+.bookshelf{margin-top:0}
+.bridge small{white-space:nowrap;max-width:none}
+@media(max-width:900px){.bookshelf{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:680px){
+ .bookshelf{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .rail-actions [data-nav=match]{font-size:13px}
+ .rail-actions [data-action=find]{display:none}
+ .match{grid-template-columns:1fr;padding:12px;gap:10px}
+ .match .stack{padding:6px}
+}
+.flight{position:absolute;bottom:24px;right:var(--margin);pointer-events:auto;font-variant-numeric:tabular-nums}
+.journey-line{animation:move-line 24s linear infinite}
+@keyframes move-line{to{stroke-dashoffset:-240}}
+@media(max-width:680px){
+ .flight{top:64px;bottom:auto;left:var(--gap);right:auto;font-size:13px;white-space:normal;max-width:90vw}
+}
+.illustration{position:absolute;top:10px;left:10px;padding:4px 10px;border-radius:20px;background:#0a1326b3;color:white;font-size:12px}
+@media(max-width:360px){.find{font-size:14px;gap:7px}.find>svg{width:18px}}
+[data-view=place] #pins:has(button:nth-child(2)) button:before{display:none}
+[data-view=place] #paths path{filter:drop-shadow(0 1px 2px #081727)}

@@ -40,7 +40,7 @@ float cell(vec2 at) { return floor(texture(land,at).r*255.+.5); }
 void main() {
   vec2 p=point*1.14/center.z;
   float r=length(p);
-  
+
   float flare=max(0.,dot(p/max(r,.001),sun.xy));
   vec3 air=mix(vec3(.065,.28,.59),vec3(.23,.73,1.),flare);
   if(r>1.) {
@@ -328,4 +328,27 @@ export class Planet {
       }
     }
   }
+}
+
+// Spherical interpolation along the minor great-circle arc. Geographic
+// coordinates remain valid across the antimeridian.
+export function arc(a,b){
+  const u=project(a,0,0),v=project(b,0,0)
+  const angle=Math.acos(clamp(u[0]*v[0]+u[1]*v[1]+u[2]*v[2],-1,1))
+  if(Math.abs(sin(angle))<1e-8)return [a,b]
+  return Array.from({length:101},(_,i)=>{
+    const x=sin(angle*(1-i/100))/sin(angle),y=sin(angle*i/100)/sin(angle)
+    return {lat:asin(clamp(u[1]*x+v[1]*y,-1,1))/rad,lon:atan2(u[0]*x+v[0]*y,u[2]*x+v[2]*y)/rad}
+  })
+}
+
+// Geographic locus at a fixed angular distance from one guess, not a circle
+// in screen space. Its projection yields the challenge's visible range arcs.
+export function equidistant(origin,km){
+  const a=origin.lat*rad,d=km/6371.0088
+  return Array.from({length:161},(_,i)=>{
+    const b=i*Math.PI/80
+    const lat=asin(clamp(sin(a)*cos(d)+cos(a)*sin(d)*cos(b),-1,1))
+    return {lat:lat/rad, lon:origin.lon+atan2(sin(b)*sin(d)*cos(a),cos(d)-sin(a)*sin(lat))/rad}
+  })
 }

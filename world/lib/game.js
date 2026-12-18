@@ -1,5 +1,5 @@
 import { $, $$, names as n, t, icon, esc, button, parent, db, cities, clock, photo, dayKey, seed, store, fmt, byValue, field, number, usd } from './catalog.js'
-import {distance,project} from './planet.js'
+import {distance,project,equidistant} from './planet.js'
 const limit=5,target=350
 const daily=t('Signal du jour','Daily signal','Señal del día')
 const practice=t('Vol libre','Free flight','Vuelo libre')
@@ -9,7 +9,7 @@ const guessTitle=t('Proposer une ville','Guess a city','Proponer una ciudad')
 const duelTitle=t('Le juste loyer','Rent radar','Duelo de alquileres')
 const choose=t('Où le loyer indiqué est-il le plus bas ?','Which place has the lower listed rent?','¿Dónde es más bajo el alquiler indicado?')
 const north=t('N NE E SE S SO O NO','N NE E SE S SW W NW','N NE E SE S SO O NO').split(' ')
-const cardTitle=t('Cap sur','Find','Rumbo a')
+
 const cache={}
 let journey,world,route
 export function stamps(){
@@ -35,7 +35,7 @@ export function game(api){
     <div class="spread"><div class="eyebrow">WiggGame</div>
     <button class="chip" id="duel">${icon('scale',16)}${duelTitle}</button></div>
     <h1>${key===today?daily:practice}<em>.</em></h1>
-    <div class="clue">${photo(dest)}<div id="status"></div></div>
+    <div class="clue">${photo(dest)}<small class="illustration">${t('Illustration','Illustration','Ilustración')}</small><div id="status"></div></div>
     <div id="instruments"></div>
     <div class="spread wrap"><button class="text" id="challenge">${icon('share-2',17)}${friend}</button>
     <button class="text" data-nav="saved">${icon('ticket-check',18)}${n.passport} · ${stamps().length}</button></div>
@@ -56,6 +56,7 @@ function refresh(){
   const won=d.some(k=>k<=target),done=won||points.length===limit
   const result=$('#instruments')
   journey.finished=done
+  journey.rings=points.map((point,i)=>equidistant(point,d[i]))
   const progress=Array.from({length:limit},(_,i)=>`<i class="${i<points.length?'lit':''}"></i>`).join('')
   $('#status').innerHTML=done?`<strong>${esc(dest.name)}</strong><span>${esc(parent(dest).name)}</span>`:
     `<span>${t('Essais','Attempts','Intentos')} ${points.length} / ${limit}</span><div class="flex">${progress}</div>`
@@ -65,7 +66,7 @@ function refresh(){
       <span class="dir" style="--bearing:${angle}deg">${d[i]<=target?icon('check'):icon('arrow-up',17)+north[Math.round(angle/45)%8]}</span></li>`
   }).reverse().join('')
   const tips=[t('Sélectionne un point sur le globe ou propose une ville. Vise à moins de 350 km de cette escale en cinq essais.','Tap the globe or choose a city. Get within 350 km of this stop in five attempts.','Toca el globo o elige una ciudad. Acércate a menos de 350 km de esta escala en cinco intentos.'),
-    t('La flèche indique le cap initial, nord en haut.','The arrow shows the initial bearing, north up.','La flecha indica el rumbo inicial, norte arriba.'),
+    t('La cible est sur le cercle, parfois derrière la Terre. La flèche donne le cap initial.','The target lies on the ring, sometimes behind Earth. The arrow shows the initial bearing.','El objetivo está en el círculo, a veces detrás de la Tierra. La flecha indica el rumbo inicial.'),
     t('Heure locale','Local time','Hora local')+' · '+clock(dest.zone)+' / '+clock('UTC')+' UTC',
     n.country+' · '+parent(dest).name,
     n.city+' · '+dest.name[0]+'… ('+dest.name.length+')']
@@ -95,9 +96,18 @@ export function guess(p){
   if(!journey.finished)world.fly(p,Math.max(1,world.zoom),480)
 }
 export function drawGuesses(){
-  if(!journey)return
+  if(!journey?.rings)return
   const pts=journey.finished?[...journey.points,journey.dest]:journey.points
-  $('#paths').innerHTML=pts.map((p,i)=>{
+  const lines=journey.rings.map((ring,i)=>{
+    let d='',visible=false
+    for(const point of ring){
+      const [x,y,z]=world.xy(point)
+      if(z>0)d+=(visible?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)
+      visible=z>0
+    }
+    return '<path d="'+d+'" stroke="'+(i===journey.rings.length-1?'#99ffdd':'#ffd489aa')+'" fill="none" stroke-width="1.8"/>'
+  }).join('')
+  $('#paths').innerHTML=lines+pts.map((p,i)=>{
     const [x,y,z]=world.xy(p)
     if(z<0)return ''
     const clue=i===journey.points.length

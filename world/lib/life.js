@@ -21,13 +21,13 @@ export function amounts(p,local,income,costs){
 }
 function outcome(p){return amounts(p,local,income,costs)}
 export function life({stage,current,search,notify}){
-  if(!selection.length){
+  if(!selection.length||new URL(location.href).searchParams.has('resume')){
     const previous=shortlist()
     selection=previous.length?previous:saved.size?[...saved].slice(0,4):['lisbon','kyoto','bali']
   }
   const second=db[new URL(location.href).searchParams.get('to')]
   if(current&&second&&current!==second)selection=[current.id,second.id]
-  if(current&&!selection.includes(current.id)){
+  if(current&&(!selection.includes(current.id)||selection.length===1)){
     if(current.parent && parent(current).children.length>1){
       selection=[current.id,...parent(current).children.map(x=>x.id).filter(k=>k!==current.id)].slice(0,3)
     }else{
@@ -44,7 +44,7 @@ export function life({stage,current,search,notify}){
       <label class="flex"><input type="checkbox" id="local" ${local?'checked':''}>${sample}</label>
       <label>${otherTitle}<input type="number" inputmode="numeric" step="1" min="0" max="99999999" id="costs" value="${costs}" placeholder="0"></label>
       <p class="small">${t('Le calcul retire uniquement le loyer affiché et tes dépenses. Les salaires peuvent être bruts ou nets et les logements diffèrent. Aucune conversion automatique.','Only the listed rent and your costs are subtracted. Pay may be gross or net and housing types vary. No automatic currency conversion.','Solo se restan el alquiler indicado y tus gastos. Los salarios pueden ser brutos o netos y las viviendas varían. Sin conversión automática.')}</p>
-      <button class="text accent" id="browse">${eligible}${icon('arrow-down',16)}</button>
+      <button class="text accent" data-nav="match">${icon('sparkles',16)}WiggMatch →</button><button class="text accent" id="browse">${eligible}${icon('arrow-down',16)}</button>
       </aside>
       <div class="stack life-right">
         <div id="short"></div>
@@ -102,6 +102,12 @@ export function life({stage,current,search,notify}){
     refresh()
   }
   function update(){
+    const bad=[$('#pay'),$('#costs')].find(input=>!input.disabled&&!input.validity.valid)
+    if(bad){
+      $('#bars').innerHTML='<p>'+esc(bad.validationMessage)+'</p>'
+      $('#ranking').replaceChildren()
+      return
+    }
     const basis=local||income!==''
     const list=selection.map(id=>db[id])
     const max=Math.max(1,...list.map(p=>number(p,'rent')||0))
@@ -135,7 +141,7 @@ export function life({stage,current,search,notify}){
   }
   for(const key of ['pay','costs']){
     $('#'+key).oninput=e=>{
-      if(!e.target.validity.valid){$('#bars').innerHTML='<p>'+esc(e.target.validationMessage)+'</p>';$('#ranking').replaceChildren();return}
+      if(!e.target.validity.valid)return update()
       if(key==='pay')income=e.target.value
       else costs=e.target.value
       update()

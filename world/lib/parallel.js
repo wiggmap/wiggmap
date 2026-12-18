@@ -38,9 +38,9 @@ export function parallel({stage,current,search,go,share}){
   url.searchParams.set('to',b.id)
   history.replaceState(history.state,'',url)
   stage.innerHTML=`<section class="page-heading spread">
-    <div><div class="eyebrow">WiggMap · ${distance(a,b).toLocaleString()} km</div>
+    <div><div class="eyebrow">WiggMap · ${distance(a,b).toLocaleString(document.documentElement.lang)} km</div>
     <h1>${t('Vies <em>parallèles.</em>','Parallel <em>lives.</em>','Vidas <em>paralelas.</em>')}</h1></div>
-    <div class="flex">${button('share','share-2',n.link)}<button class="pill" data-action="parallel-compare">${icon('scale',18)}${n.compare}</button></div>
+    <div class="flex">${button('flight','earth',n.globe)}${button('share','share-2',n.link)}<button class="pill" data-action="parallel-compare">${icon('scale',18)}${n.compare}</button></div>
     </section>
     <section class="diptych">${group.map((p,i)=>`<article>
       ${photo(p)}<div class="wash"></div>
@@ -126,6 +126,7 @@ export function parallel({stage,current,search,go,share}){
     search(p=>{group[i]=p;go('parallel',group[0].id,false,{to:group[1].id})},
       {title:change,pool:cities.filter(p=>p!==group[1-i])})
   })
+  $('[data-action=flight]').onclick=()=>go('globe',a.id,false,{to:b.id})
   $('[data-action=parallel-compare]').onclick=()=>go('compare',a.id,false,{to:b.id})
   recalc()
 }
