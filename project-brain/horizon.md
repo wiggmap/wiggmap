@@ -1,5 +1,7 @@
 # WiggMap · Une planète. Mille vies.
 
+> Archive de l’étape `d6f03fa`. [Les parcours, les calculs et les tests à jour](profondeur.md) couvrent la version suivante, y compris les deux lieux de vie et le pilote Connect.
+
 ## La décision à rendre possible
 
 « Si je partais à Kyoto, est-ce que je pourrais encore appeler ma famille à Lisbonne chaque dimanche ? » Deux loyers ne suffisent pas pour choisir une vie. Une contrainte de temps peut écarter une ville, une conversation peut en révéler une autre. Le nouveau parcours part de cette question.
