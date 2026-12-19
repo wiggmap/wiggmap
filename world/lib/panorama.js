@@ -25,7 +25,7 @@ function palette(alt){
 const waterPlaces=new Set(('lisbon porto faro funchal new-york miami vancouver toronto montreal sydney chicago tokyo osaka fukuoka hong-kong perth melbourne bariloche rio-de-janeiro florianopolis salvador-de-bahia barcelona malaga valencia athens heraklion chania thessaloniki istanbul izmir antalya marseille nice bali phuket hua-hin da-nang hoi-an kota-kinabalu george-town cartagena dubai abu-dhabi ras-al-khaimah cancun santo-domingo jakarta buenos-aires paris lyon bangkok').split(' '))
 const modern=new Set('new-york miami austin los-angeles sydney tokyo dubai montreal toronto vancouver calgary chicago kuala-lumpur bangkok abu-dhabi jakarta perth melbourne ho-chi-minh-city surabaya sao-paulo mexico-city monterrey medellin busan osaka frankfurt berlin'.split(' '))
 const temples=new Set('kyoto chiang-mai bangkok fukuoka bali phuket yogyakarta hoi-an hanoi hua-hin'.split(' '))
-function landmark(g,id,ink,glow,lit){
+function landmark(g,id,ink,glow){
   g.fillStyle=g.strokeStyle=ink
   g.lineJoin='round'
   const box=(...r)=>g.fillRect(...r)
@@ -205,7 +205,7 @@ export function painter(canvas,p,bands){
     if(at>-5){
       wash(x,y,160,'#ffec9abd')
       wash(x,y,90,'#fff6bbdb')
-      g.fillStyle=sun;circle(x,y,at<15?43:33)
+      g.fillStyle=sun;circle(x,y,43-10*clamp((at-9)/12))
     }
     if(at<-6){
       g.globalAlpha=clamp((-at-6)/7)
@@ -280,7 +280,7 @@ export function painter(canvas,p,bands){
         const density=aspect<1.2?.8:1
         g.translate(w*(water?.70:.75),bottom+6)
         g.scale(density,density)
-        landmark(g,p.id,ink,shine,lights)
+        landmark(g,p.id,ink,shine)
         g.restore()
       }
     }
@@ -295,6 +295,8 @@ export function painter(canvas,p,bands){
         box(tx,horizon+ty,r()*(7+ty*.12),.5+ty/200)
       }
       g.globalAlpha=1
+      // The tree must have the same silhouette before and after the
+      // water reflections vanish. Always advance the same random stream.
       if(at>-8){
         for(let n=0;n<190;n++){
           const d=r(),span=(r()-.5)*(45+125*d)
@@ -302,7 +304,7 @@ export function painter(canvas,p,bands){
           g.fillStyle=sun;box(x+span,horizon+3+d*(h-horizon),7+r()*16,1.6)
         }
         g.globalAlpha=1
-      }
+      }else for(let i=0;i<190*4;i++)r()
     }
     if(!water){
       // A foreground of irregular tiled roofs.

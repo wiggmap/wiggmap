@@ -1,7 +1,7 @@
 import {annual,yearFrames,optimize} from './rhythm.js'
 const frames=new Map()
 function load(year,p,home){
-  const key=[year,p.id,home.zone].join('/')
+  const key=[year,p.zone,p.lat,p.lon,home.zone].join('/')
   if(!frames.has(key)){
     if(frames.size>5)frames.delete(frames.keys().next().value)
     frames.set(key,yearFrames(year,p,home))

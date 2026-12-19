@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {safeDate,serial,atDate,dayFrame,measure,defaults,annual,yearFrames,optimize,exceedance,weekday} from '../lib/rhythm.js'
+import {safeDate,serial,atDate,dayFrame,measure,defaults,annual,yearFrames,optimize,exceedance,weekday,rituals} from '../lib/rhythm.js'
+import {analyse} from '../lib/calendar-engine.js'
 
 const geo=JSON.parse(readFileSync('world/lib/locations.json'))
 const weather=JSON.parse(readFileSync('world/data/daily.json'))
@@ -50,6 +51,15 @@ assert.equal(shift.conflict,90)
 const night=measure(f,{...defaults,start:1320,days:2},true)
 assert.equal(night.work,120)
 assert.equal(night.conflict,60)
+const late=measure(f,{...defaults,bed:1470},true)
+assert.equal(late.slots[5].state,'free')
+assert.equal(late.slots[6].state,'sleep')
+assert.equal(late.free-r.free,90)
+const {away,base,better}=analyse({year:2027,home:paris,p:kyoto,s:defaults})
+assert.deepEqual([away.total.kept,base.total.kept,away.total.requested],[121,183,261])
+assert.deepEqual([better.start,better.total.kept,better.ritual.start,better.ritual.total.kept],[660,0,450,261])
+assert.equal(Math.round((better.total.light-away.total.light)/60),340)
+assert.equal(Math.round((better.ritual.total.light-away.total.light)/60),-39)
 for(const p of all){
   const d=dayFrame(serial('2027-09-10'),p,kyoto)
   const res=measure(d,defaults,true)
@@ -61,6 +71,18 @@ for(const p of all){
     const bits=res.slots.map(x=>+yes(x)).join('')
     assert.equal(res[key],Math.max(...bits.split('0').map(s=>s.length))*5)
   }
+  // Independent sliding windows over elapsed instants. Check every
+  // preset on a weekday and a Sunday for each destination.
+  for(const date of ['2027-02-01','2027-10-31'])for(const spec of Object.values(rituals)){
+    const n=serial(date)
+    const result=measure(dayFrame(n,p,paris),{...defaults,...spec},true)
+    const length=spec.duration/5
+    const fits=x=>x.clock>=spec.from&&x.clock<spec.end&&x.state==='free'&&
+      (spec.need==='free'||(spec.need==='light'&&x.lit)||(spec.need==='talk'&&x.talk))
+    const expected=spec.week&(1<<weekday(n))?result.slots.find((v,i,rows)=>
+      i+length<=rows.length&&rows.slice(i,i+length).every(fits))?.t??null:null
+    assert.equal(result.ritualStart,expected)
+  }
 }
 for(const anchor of ['local','home']){
   const s={...defaults,anchor}
@@ -70,6 +92,7 @@ for(const anchor of ['local','home']){
   const verify=Array.from({length:9},(_,i)=>annual(frames,{...s,start:s.start+(i-4)*30}).total)
     .filter(x=>x.conflict<=a.total.conflict&&x.clashDays<=a.total.clashDays&&x.callDays>=a.total.callDays)
   assert.equal(b.total.light,Math.max(...verify.map(x=>x.light)))
+  assert.equal(b.ritual.total.kept,Math.max(...verify.map(x=>x.kept)))
 }
 for(const row of Object.values(weather))for(const m of row.TMAX?.months||[]){
   if(!m)continue
@@ -81,4 +104,4 @@ for(const row of Object.values(weather))for(const m of row.TMAX?.months||[]){
   }
   assert.equal(exceedance(m,42),m.bins.at(-1))
 }
-console.log('OK · local dates, DST, overnight duty, schedules, 77 cities, heat thresholds')
+console.log('OK · local dates, DST, overnight duty, schedules, 77 cities, 770 ritual windows, heat thresholds')

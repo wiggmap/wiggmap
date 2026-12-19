@@ -215,3 +215,47 @@ body[data-view=day] #stage{padding:0 var(--margin) 56px}
  .time-pages button,#day-setup{font-size:12px}
  .day-print{padding:12px}
 }
+/* One mark for each local date. The whole month is a keyboard-accessible target. */
+#day-body{min-height:79svh}
+#ritual{border-top:1px solid var(--hair);padding-top:32px;margin:32px 0 42px;scroll-margin:20px;grid-template-columns:100%}
+.habit-title{display:flex;align-items:baseline;gap:6px 16px;flex-wrap:wrap}
+.habit-title b{font-size:21px;letter-spacing:-.03em}
+#weave{display:grid;grid-template-columns:100%;gap:16px}
+.habit-year{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px}
+.habit-year button{display:grid;grid-template-columns:100%;align-items:start;gap:8px;padding:8px 4px 12px;border-radius:9px}
+.habit-year button:hover{background:#ffffff10}
+.habit-year button span{display:grid;gap:clamp(2px,.21vw,4px);grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(6,1fr)}
+.habit-year i,.habit-key i{display:block;aspect-ratio:1;border-radius:50%}
+.dot-0{background:#556476}.dot-1{background:var(--mint)}.dot-2{background:#ffbf7c}.dot-3{background:#edfcff;border-radius:2px!important}.dot-4{background:#293546}
+.habit-year i.chosen{outline:2px solid #fff;outline-offset:2px}
+.habit-key{gap:9px 22px}
+.habit-key span{display:inline-flex;align-items:center;gap:7px;color:var(--silver);font-size:14px}
+.habit-key i{width:9px}
+.habit-counts{gap:25px}
+.habit-counts b{display:block;font-size:clamp(32px,3vw,54px);color:var(--mint);line-height:1.04;letter-spacing:-.04em}
+.habit-counts div+div b{color:#ffbf7c}
+.habit-counts b small{font-weight:400;font-size:20px}
+.habit-next small{display:block}
+#jump-habit{color:var(--mint);font-size:20px;justify-content:flex-start}
+.ritual-list>*{width:100%;display:grid;align-items:center;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr));font-size:15px;text-align:left;border-bottom:1px solid var(--hair);padding:10px 0}
+.ritual-list button b,.shift-option strong{color:var(--mint)}
+.ritual-list button:hover{background:#ffffff10}
+.shift-option{padding:18px 0;border-top:1px solid var(--hair);gap:10px}
+.shift-option h3{font-size:clamp(22px,2.1vw,36px);line-height:1.1}
+.shift-option .pill{margin-top:5px}
+@media(max-width:1100px){
+ .habit-year{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .habit-year button span{gap:4px}
+}
+@media(max-width:630px){
+ .habit-year{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .habit-year button span{gap:2px}
+ .habit-year button{padding:4px}
+ .habit-year small{font-size:13px}
+ .habit-key{gap:6px 12px}
+ .habit-key span{font-size:12px}
+ .ritual-list>*{font-size:12px}
+ #ritual{gap:13px;margin:24px 0 30px}
+ #ritual .chip{font-size:13px;padding:8px 10px}
+ #weave .wrap{row-gap:12px}
+}

@@ -3,6 +3,7 @@ import {dayFrame,measure,defaults,safeDate,serial,atDate,weekday,minuteLabel as 
 import {rhythm as s,memory,checkRhythm,saveDay} from './diary.js'
 import {painter} from './panorama.js'
 import {dayClimate,homeChoice,postcard} from './day-extras.js'
+import {ritualView,ritualSpec,ritualName} from './ritual.js'
 
 const when=t('Date locale','Local date','Fecha local')
 const change=t('Changer de ville','Change city','Cambiar ciudad')
@@ -118,7 +119,7 @@ function story(slot,row){
 }
 export function dayView({stage,current,search,go,popup,share}){
   const url=new URL(location.href),query=url.searchParams
-  let p=current?.zone?current:current?.children[0]||db[memory.city]||db.kyoto
+  const p=current?.zone?current:current?.children[0]||db[memory.city]||db.kyoto
   let home=db[query.get('to')]?.zone?db[query.get('to')]:db[memory.home]
   if(home===p)home=p===db.paris?db.lisbon:db.paris
   const from=query.get('date')
@@ -129,7 +130,7 @@ export function dayView({stage,current,search,go,popup,share}){
     day=firstTuesday(start)
   }
   let frame,data,slots,index,draw,bands,currentTab='day',result,worker,task,version=0,scene=0,playback=0
-  let rank=[],mode='light',cancelled=false
+  let rank=[],mode='light',cancelled=false,showRitual
   const holder=document.createElement('article')
   holder.className='ordinary'
   stage.replaceChildren(holder)
@@ -188,7 +189,8 @@ export function dayView({stage,current,search,go,popup,share}){
   const host=$('#day-body'),scrub=$('#day-scrub'),canvas=$('#lookout'),player=$('#day-play')
   const jumpPicker=()=>search(c=>go('day',c.id,false,{date:atDate(day)}),{pool:cities.filter(c=>c!==p),title:change})
   const homePicker=()=>search(c=>{memory.home=c.id;go('day',p.id,true,{date:atDate(day)})},{pool:cities.filter(c=>c!==p),title:chooseHome})
-  const edit=()=>{pause();settings(home,p,popup,()=>{$('#day-undo').hidden=true;refresh(true)},homePicker)}
+  const resetModel=()=>{$('#day-undo').hidden=true;refresh(true)}
+  const edit=()=>{pause();settings(home,p,popup,resetModel,homePicker)}
   const getJob=()=>({year:+atDate(day).slice(0,4),p:cityData(p),home:cityData(home),s:{...s}})
   function trackDate(){
     const clean=new URL(location.href)
@@ -236,7 +238,7 @@ export function dayView({stage,current,search,go,popup,share}){
     const start=performance.now(),at=index
     const playFrame=ts=>{
       if(!holder.isConnected||document.hidden||$('#modal').open){pause();return}
-      const count=Math.floor((ts-start)/85)
+      const count=Math.max(0,Math.floor((ts-start)/85))
       const idx=(at+count)%slots.length
       if(index!==idx){index=idx;updateTime()}
       if(count>=slots.length){index=at;updateTime();pause();return}
@@ -282,6 +284,7 @@ export function dayView({stage,current,search,go,popup,share}){
       if(cancelled||version!==id)return
       result=r
       if(currentTab==='year')yearPanel()
+      if(currentTab==='day')showRitual?.(result)
     }
     const fallback=()=>import('./calendar-engine.js').then(m=>{if(!cancelled&&version===id)accept(m.analyse(job))})
     try{
@@ -337,6 +340,7 @@ export function dayView({stage,current,search,go,popup,share}){
       <small>${awake} ${hm(s.wake)} · ${s.days?duty+' '+hm(s.start)+' – '+hm(s.start+s.length)+' ('+(s.anchor==='local'?actualCity:homeName)+')':t('Journée libre','Free day','Día libre')} · ${tripTime} ${s.commute} min · ${stop} ${hm(s.bed)}</small></div>
       <button id="review-day" class="text accent">${adjust} ↗</button></div>
     </section>
+    <section id="ritual" class="stack"></section>
     <div class="day-articles">
      <section class="stack day-window"><div class="eyebrow">${note}</div>
      ${data.longest?`<button class="day-callout" data-minute="${data.runStart}">${interval(data.runStart,data.longest,p)} ${icon('arrow-up-right')}</button>`:`<h3>${t('Aucune pause de jour','No daylight break','Sin descanso de día')}</h3>`}
@@ -348,6 +352,17 @@ export function dayView({stage,current,search,go,popup,share}){
      <div class="wrap"><button class="text accent" data-read="${p.lead?p.id:parent(p).id}">${p.lead?n.read:n.guide} →</button>
      <button class="text" id="from-day">${thread} ↗</button></div></div></section>
     </div>`
+    showRitual=ritualView({node:$('#ritual'),day,p,home,popup,refresh:resetModel,
+      visit:d=>{
+        if(day!==d.n)changeDate(d.n)
+        if(d.ritualStart!==null)seek(d.ritualStart)
+        canvas.scrollIntoView({block:'center'})
+      },
+      compare:()=>{mode='keep';selectTab('find')},
+      year:()=>{selectTab('year');$('.day-tip')?.scrollIntoView({block:'center'})}
+    })
+    if(result)showRitual(result)
+    else calc()
     $('#day-home').onclick=homePicker
     $('#review-day').onclick=edit
     $('#from-day').onclick=()=>go('community',p.id,false,{topic:scene})
@@ -368,7 +383,14 @@ export function dayView({stage,current,search,go,popup,share}){
       return {now:total(a),before:total(b),rows:a}
     })
     const gain=away.total.light-base.total.light
-    const rec=better&&better.start!==s.start
+    const suggestions=better?[better,better.ritual].filter((v,i)=>v.start!==s.start&&(!i||v.start!==better.start)):[]
+    const balance=(value,label)=>`<div class="shift-option stack">
+      <small>${label}</small>
+      <h3>${hm(s.start)} → ${hm(value.start)} · ${esc(s.anchor==='local'?p.name:home.name)}</h3>
+      <div><strong>${delta(value.total.light-away.total.light)}</strong> · ${light}</div>
+      <div>${ritualName()} · ${away.total.kept} → <b>${value.total.kept} / ${away.total.requested}</b></div>
+      <div><button ${value===suggestions[0]?'id="take-hours"':''} data-shift="${value.start}" class="pill">${t('Essayer cet horaire','Try these hours','Probar este horario')} ${icon('arrow-right',16)}</button></div>
+     </div>`
     const lab=t('Moyenne quotidienne de temps libre en plein jour','Daily average of free time in daylight','Media diaria de tiempo libre con luz')
     const total=t('de temps libre de jour sur l’année','of free daylight this year','de tiempo libre con luz este año')
     const label=t('Une heure libre de jour','One free daylight hour','Una hora libre con luz')
@@ -382,6 +404,9 @@ export function dayView({stage,current,search,go,popup,share}){
     host.innerHTML=`<section class="year-flow">
      <div class="spread wrap"><div><div class="eyebrow">${actualCity} · ${year}</div><h2>${hr(away.total.light)} <em>${total}.</em></h2></div>
      <div class="time-gain"><strong>${delta(gain)}</strong><small>${t('par rapport à','vs','respecto a')} ${homeName}</small></div></div>
+     ${away.total.conflict?`<p class="negative">${hr(away.total.conflict)} · ${t('de sommeil prévu sont prises par le travail ou les trajets. Le temps libre suppose que tu ne récupères pas ces heures.',
+     'of planned sleep overlap work or commuting. Free time assumes you do not catch up on this sleep.',
+     'de sueño previsto coinciden con el trabajo o el trayecto. El tiempo libre supone que no recuperas ese sueño.')}</p>`:''}
      <div class="year-legend spread wrap"><b>${lab}</b><div class="wrap"><span>${actualCity}</span><span>${homeName}</span></div></div>
      <div class="season-bars">${months.map(({now,before},i)=>`<button data-day-month="${i}" aria-pressed="${selected===i}" aria-label="${monthLabel(i,'long')} · ${actualCity} ${span(now)} · ${homeName} ${span(before)}">
        <div><i style="height:${100*now/largest}%"></i><i style="height:${100*before/largest}%"></i></div><small>${monthLabel(i)}</small></button>`).join('')}</div>
@@ -392,8 +417,8 @@ export function dayView({stage,current,search,go,popup,share}){
      <div class="year-numbers">${[[label,'walkDays'],[calls,'callDays'],[clash,'clashDays']].map(([l,k])=>`<div><b>${away.total[k]} / ${away.days.length}</b><span>${l}</span><small>${homeName} · ${base.total[k]}</small></div>`).join('')}</div>
      <section class="day-tip stack">
        <div class="eyebrow">${t('Et si tu décalais le travail ?','What if you shifted your hours?','¿Y si cambiaras tu horario?')}</div>
-       ${rec?`<h2>${hm(s.start)} → ${hm(better.start)} · ${esc(s.anchor==='local'?p.name:home.name)} <em>${delta(better.total.light-away.total.light)}</em></h2>
-       <div><button id="take-hours" class="cta">${t('Essayer cet horaire','Try these hours','Probar este horario')}</button></div>`:`<p>${s.days?t('Aucun gain avec ces contraintes.','No gain under these constraints.','No hay mejora con estas condiciones.'):t('Aucun jour de travail prévu.','No workdays planned.','Sin días laborables.')}</p>`}
+       ${suggestions.length?`<div class="day-articles">${suggestions.map(v=>balance(v,v===better?t('Plus de temps libre en plein jour','More free daylight','Más tiempo libre de día'):t('Priorité à mon rituel','My ritual comes first','Prioridad a mi ritual'))).join('')}</div>
+       <small>${ritualName()} · ${ritualSpec()}</small>`:`<p>${s.days?t('Aucun gain avec ces contraintes.','No gain under these constraints.','No hay mejora con estas condiciones.'):t('Aucun jour de travail prévu.','No workdays planned.','Sin días laborables.')}</p>`}
        ${s.days?`<small>${why}</small>`:''}
        <small>${ledger}</small></section>`
     $$('[data-day-month]').forEach(b=>b.onclick=()=>{
@@ -403,13 +428,14 @@ export function dayView({stage,current,search,go,popup,share}){
     })
     $$('[data-pick-day]').forEach(b=>b.onclick=()=>{changeDate(+b.dataset.pickDay,true);canvas.scrollIntoView({block:'center'})})
     $('#try-month').onclick=()=>{selectTab('day');canvas.scrollIntoView({block:'center'})}
-    if(rec)$('#take-hours').onclick=()=>{
-      const old=s.start;s.start=better.start;refresh(true)
+    $$('[data-shift]',host).forEach(b=>b.onclick=()=>{
+      const old=s.start;s.start=+b.dataset.shift;refresh(true)
       const back=$('#day-undo')
       back.hidden=false
       back.textContent=t('Annuler le décalage','Undo time shift','Deshacer cambio')
       back.onclick=()=>{s.start=old;back.hidden=true;refresh(true)}
-    }
+      $('#day-tabs').scrollIntoView({block:'start'})
+    })
   }
   function discover(){
     host.innerHTML=`<section class="year-flow">
@@ -450,24 +476,25 @@ export function dayView({stage,current,search,go,popup,share}){
     }catch{task={terminate(){}};fallback()}
   }
   function displayRanks(){
-    const choices={light,talk:t('Jours avec appel','Call days','Días para llamar'),sleep:t('Protéger mon sommeil','Protect sleep','Cuidar el sueño'),
+    const choices={keep:ritualName(),light,talk:t('Jours avec appel','Call days','Días para llamar'),sleep:t('Protéger mon sommeil','Protect sleep','Cuidar el sueño'),
       trade:t('Meilleurs compromis','Best trade-offs','Mejores equilibrios')}
     const dominates=(a,b)=>a.light>=b.light&&a.callDays>=b.callDays&&a.conflict<=b.conflict&&(a.light>b.light||a.callDays>b.callDays||a.conflict<b.conflict)
     const rows=rank.filter(a=>mode!=='trade'||!rank.some(b=>dominates(b.summary,a.summary))).sort((a,b)=>{
       const x=a.summary,y=b.summary
-      const main=mode==='talk'?y.callDays-x.callDays:mode==='sleep'?x.conflict-y.conflict:y.light-x.light
+      const main=mode==='keep'?y.kept-x.kept:mode==='talk'?y.callDays-x.callDays:mode==='sleep'?x.conflict-y.conflict:y.light-x.light
       return main||x.conflict-y.conflict||y.light-x.light||y.callDays-x.callDays||db[a.id].name.localeCompare(db[b.id].name,lang)
     })
     const call=t('Jours avec 30 min pour appeler','Days with 30 min to call','Días con 30 min para llamar')
     const conflict=t('Conflit de sommeil','Sleep conflict','Conflicto de sueño')
     const why=t('Une ville reste en lice si aucune autre ne fait mieux sur un point sans perdre sur les deux autres.','A city stays if no other improves one measure without losing on either of the others.','Una ciudad sigue si ninguna otra mejora una medida sin perder en las otras dos.')
-    const widest=Math.max(1,...rank.map(r=>r.summary.light))
+    const first=mode==='keep'?'kept':'light'
+    const widest=Math.max(1,...rank.map(r=>r.summary[first]))
     const panel=$('#possibilities')
     panel.innerHTML=`<div class="wrap">${Object.entries(choices).map(([k,v])=>`<button class="chip" data-sort="${k}" aria-pressed="${mode===k}">${v}</button>`).join('')}</div>
-      <p class="small">${rows.length} / ${rank.length} · ${mode==='trade'?why:t('Les différences de temps libre dépendent aussi de la latitude et des heures de travail.','Latitude and work hours both affect available daylight.','La latitud y el horario de trabajo influyen en las horas de luz disponibles.')}</p>
+      <p class="small">${rows.length} / ${rank.length} · ${mode==='keep'?ritualSpec():mode==='trade'?why:t('Les différences de temps libre dépendent aussi de la latitude et des heures de travail.','Latitude and work hours both affect available daylight.','La latitud y el horario de trabajo influyen en las horas de luz disponibles.')}</p>
       <div class="time-ranking">${rows.map(({id,summary:r},i)=>`<button data-try-city="${id}" class="rank-time ${id===p.id?'is-selected':''}">
         ${photo(db[id])}<span><b>${esc(db[id].name)}</b><small>${esc(parent(db[id]).name)}</small></span>
-        <span><small>${light}</small><b>${hr(r.light)}</b><i style="width:${100*r.light/widest}%"></i></span>
+        <span><small>${mode==='keep'?ritualName():light}</small><b>${mode==='keep'?r.kept+' / '+r.requested:hr(r.light)}</b><i style="width:${100*r[first]/widest}%"></i></span>
         <span><small>${call}</small><b>${r.callDays}</b></span>
         <span><small>${conflict}</small><b class="${r.conflict?'negative':''}">${hr(r.conflict)}</b></span>
         ${icon('arrow-up-right',19)}</button>`).join('')}</div>`
@@ -478,13 +505,13 @@ export function dayView({stage,current,search,go,popup,share}){
     currentTab=key
     pause()
     body()
-    if($('#day-tabs').getBoundingClientRect().top>innerHeight*.55)$('#day-tabs').scrollIntoView({block:'start',behavior:'instant'})
+    if(Math.abs($('#day-tabs').getBoundingClientRect().top)>innerHeight*.27)$('#day-tabs').scrollIntoView({block:'start',behavior:'instant'})
   }
   function save(){
     pause()
-    popup(journal,`<div class="stack"><p>${t('Garder sur cet appareil les villes, la date et tes horaires. Une nouvelle sauvegarde remplace celle de cette ville à cette date. Aucun montant ne sera enregistré.',
-    'Keep cities, the date and your routine on this device. Saving replaces any entry for the same city and date. Amounts are excluded.',
-    'Guarda aquí las ciudades, la fecha y tus horarios. Reemplaza el registro de esa ciudad y fecha. No se guardan importes.')}</p>
+    popup(journal,`<div class="stack"><p>${t('Garder sur cet appareil les villes, la date, ton rituel et tes horaires. Une nouvelle sauvegarde remplace celle de cette ville à cette date. Aucun montant ne sera enregistré.',
+    'Keep cities, the date, ritual and your routine on this device. Saving replaces any entry for the same city and date. Amounts are excluded.',
+    'Guarda aquí las ciudades, la fecha, tu ritual y tus horarios. Reemplaza el registro de esa ciudad y fecha. No se guardan importes.')}</p>
     <h3>${actualCity} · ${dateShort()} · ${stamp()}</h3>
     <button class="cta" id="keep-day">${n.saved} →</button><small id="full-diary" role="status"></small></div>`)
     $('#keep-day').onclick=()=>{

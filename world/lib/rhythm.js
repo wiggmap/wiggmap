@@ -2,7 +2,17 @@
 // Intersect the actual offset intervals with a date instead of assuming 24 h.
 const hour=60,day=1440,rad=Math.PI/180
 export const stride=5
+// Windows belong to the destination civil day. Keep these plain values
+// serialisable for the calendar worker and local journal.
+export const rituals=Object.freeze({
+  walk:{ritual:'walk',from:960,end:1260,duration:45,week:31,need:'light'},
+  run:{ritual:'run',from:360,end:540,duration:45,week:31,need:'light'},
+  school:{ritual:'school',from:960,end:1020,duration:60,week:31,need:'free'},
+  family:{ritual:'family',from:480,end:1320,duration:30,week:64,need:'talk'},
+  art:{ritual:'art',from:1140,end:1320,duration:90,week:127,need:'free'}
+})
 export const defaults=Object.freeze({
+  ...rituals.walk,
   wake:420,bed:1380,start:540,length:480,days:31,anchor:'local',
   commute:30,homeRide:30,contact:1080,until:1320,threshold:30
 })
@@ -92,6 +102,8 @@ export function dayFrame(n,p,home){
 export function measure(frame,s,detail=false){
   const {sun,spans}=frame
   const slots=detail?[]:null
+  const requested=!!(s.week&1<<weekday(frame.n))
+  let window=0,available=0,ritualStart=null
   let light=0,common=0,conflict=0,free=0,ride=0,work=0,run=0,runStart=0,longest=0,link=0,linkStart=0,overlap=0
   for(const {start,end,bias,there} of spans){
     for(let t=start;t<end;t+=stride){
@@ -105,6 +117,13 @@ export function measure(frame,s,detail=false){
       const travel=!!busy&&(since<0||since>=s.length)
       const open=awake&&!busy,lit=t+stride/2>=sun.rise&&t+stride/2<sun.set
       const talk=open&&active(home,s.contact,s.until)
+      const fits=requested&&open&&clock>=s.from&&clock<s.end&&
+        (s.need==='free'||(s.need==='talk'?talk:lit))
+      if(fits){
+        window+=stride
+        if(window>available)available=window
+        if(window===s.duration&&ritualStart===null)ritualStart=t+stride-window
+      }else window=0
       if(open)free+=stride
       if(busy&&!awake)conflict+=stride
       if(travel)ride+=stride
@@ -123,7 +142,8 @@ export function measure(frame,s,detail=false){
         state:travel?'ride':busy?'work':!awake?'sleep':'free',clash:!!busy&&!awake})
     }
   }
-  return {n:frame.n,free,light,ride,work,conflict,common,overlap,linkStart,longest,runStart,slots}
+  return {n:frame.n,free,light,ride,work,conflict,common,overlap,linkStart,longest,runStart,
+    requested,available,ritualStart,slots}
 }
 export function yearFrames(y,p,home){
   const start=Date.UTC(y,0,1)/86400000
@@ -131,27 +151,33 @@ export function yearFrames(y,p,home){
   return Array.from({length:len},(_,i)=>dayFrame(start+i,p,home))
 }
 export function annual(frames,s){
-  const total={free:0,light:0,common:0,conflict:0,ride:0,work:0,callDays:0,walkDays:0,clashDays:0}
+  const total={free:0,light:0,common:0,conflict:0,ride:0,work:0,callDays:0,walkDays:0,clashDays:0,requested:0,kept:0}
   const days=frames.map(f=>{
     const d=measure(f,s)
     for(const k of ['free','light','common','conflict','ride','work'])total[k]+=d[k]
     if(d.overlap>=30)total.callDays++
     if(d.longest>=60)total.walkDays++
     if(d.conflict)total.clashDays++
+    if(d.requested)total.requested++
+    if(d.ritualStart!==null)total.kept++
     return d
   })
   return {total,days}
 }
 export function optimize(frames,s,base){
   let best=base,chosen=s.start
+  let protectedTotal=base,protectedStart=s.start
   for(const change of [-30,30,-60,60,-90,90,-120,120]){
     const start=s.start+change
     if(start<0||start>=day)continue
     const next=annual(frames,{...s,start}).total
     if(next.callDays<base.callDays||next.conflict>base.conflict||next.clashDays>base.clashDays)continue
     if(next.light>best.light){best=next;chosen=start}
+    if(next.kept>protectedTotal.kept||next.kept===protectedTotal.kept&&next.light>protectedTotal.light){
+      protectedTotal=next;protectedStart=start
+    }
   }
-  return {start:chosen,total:best}
+  return {start:chosen,total:best,ritual:{start:protectedStart,total:protectedTotal}}
 }
 export function exceedance(record,threshold){
   if(!record||!Number.isInteger(threshold)||threshold<18||threshold>42)return null
