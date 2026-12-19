@@ -204,6 +204,16 @@ function drawLabels(model){
     }
     $('#paths').innerHTML='<path d="'+d+'" stroke="#06182070" fill="none" stroke-width="4"/><path d="'+d+'" class="journey-line" fill="none" stroke="#a8ffe1" stroke-width="2" stroke-dasharray="6 6"/>'
   }
+  if(view==='globe'&&!flight.length){
+    const focus=$('#approach'),place=model.zoom>1.55&&byValue[model.center()]
+    if(focus){
+      focus.hidden=!place
+      if(place&&focus.dataset.open!==place.id){
+        focus.dataset.open=place.id
+        focus.textContent=t('Explorer','Explore','Explorar')+' · '+place.name+' ↗'
+      }
+    }
+  }
   if(view==='game')drawGuesses()
   if($('#coords'))$('#coords').textContent=coord(model.lat,model.lon)
 }
@@ -268,7 +278,7 @@ function render(){
   if(view==='parallel')parallel({stage,current,search,go,share})
   if(view==='globe')globe()
   if(view==='place')place()
-  if(view==='compare')life({stage,current,search,notify})
+  if(view==='compare')life({stage,current,search,notify,go,popup})
   if(view==='game'){setPins();tools();game({stage,earth,search,notify,popup,go,share})}
   if(view==='saved')journal()
   if(view==='connect')connect({stage,current,search,notify,popup,go})
@@ -352,7 +362,7 @@ function layers(){
 }
 function globe(){
   stage.innerHTML=`<div class="mapbar flex">${button('exit','arrow-left',n.back)}<button class="pill" data-action="find">${icon('search')}${n.search}</button><button class="pill" data-action="layers">${icon('layers')}${n.layers}</button></div>
-    <div id="legend"></div>
+    <div id="legend"></div><button hidden id="approach" class="cta flight"></button>
     ${flight.length?`<button class="flight pill" id="pairing">${esc(current.name)}${icon('move-right')}${esc(target.name)} · ${fmt(distance(current,target))} km</button>`:''}
     <div class="mapfoot"><div class="flex"><button data-action="about" class="text">${icon('info',16)}${n.source}</button><small id="coords"></small></div>
     <small class="flex">${icon('hand',16)}${t('Fais pivoter la Terre et choisis un lieu','Drag Earth and choose a place','Gira la Tierra y elige un lugar')}</small></div>`

@@ -1,18 +1,8 @@
-import { $, $$, names as n, t, icon, esc, button, mark, parent, number, field, db, cities, clock, photo, fmt, usd } from './catalog.js'
-import {matchesSector,sectorQuery,workTitle} from './work.js'
+import { $, $$, names as n, t, icon, esc, mark, parent, db, cities, countries, photo, normalize, fetchJSON, lang } from './catalog.js'
+import {signal,ref,climate,context,latest,numeric,language,money,missing} from './facts.js'
 import {distance} from './planet.js'
-const originTitle=t('Mes proches vivent à','My loved ones live in','Mis seres queridos viven en')
-const choose=t('Choisir la ville de départ','Choose your starting city','Elige la ciudad de origen')
-const cap=t('Loyer maximum · USD / mois','Rent limit · USD / month','Alquiler máximo · USD / mes')
-const dinner=t('Heure d’appel chez eux','Call time at home','Hora de llamada en origen')
-const light=t('Jour le plus court · minimum','Shortest day · minimum','Día más corto · mínimo')
-const check=t('Appel possible chaque mois','Call possible every month','Llamada posible cada mes')
-const method=t('Comment lire le résultat ?','How to read the result','Cómo interpretar el resultado')
-const text=t('Pourrait-on encore s’appeler le dimanche ?','Could we still talk on Sundays?','¿Podríamos seguir hablando los domingos?')
-const after=t('Entre 8 h et 22 h sur place, le premier dimanche de chacun des 12 prochains mois.','Between 08:00 and 22:00 there, on the first Sunday of each of the next 12 months.','Entre las 8 y las 22 en destino, el primer domingo de cada uno de los 12 próximos meses.')
-const labels={rent:n.rent,light:t('Lumière en hiver','Winter daylight','Luz en invierno'),near:t('Proximité','Proximity','Proximidad')}
-const count=t('destinations compatibles','matching destinations','destinos compatibles')
-const state={city:'paris',max:1000,time:18,light:8,all:true,order:'rent'}
+import {sectorQuery} from './work.js'
+import {plan,profiles,costRatio} from './plan.js'
 const calcs=new Map()
 const h=m=>Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')
 function times(zone){
@@ -38,69 +28,201 @@ export function sundays(zone,hour){
   }
   return dates
 }
-function calc(p,origin,dates){
-  const at=dates.map(ts=>times(p.zone).format(ts))
-  const ok=at.filter(s=>s>='08:00'&&s<'22:00').length
-  const rad=Math.PI/180
-  // Day length at local winter solstice, solar center on an ideal horizon.
-  const length=Math.round(1440/Math.PI*Math.acos(Math.min(1,Math.tan(rad*Math.abs(p.lat))*Math.tan(rad*23.44))))
-  return {p,at,ok,length,km:distance(origin,p),rent:number(p,'rent')}
+const eu=new Set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE'.split(' '))
+const criterion={
+  cost:t('Budget','Budget','Presupuesto'),climate:t('Climat','Climate','Clima'),language:t('Langues','Languages','Idiomas'),
+  job:t('Secteur professionnel','Professional field','Sector profesional'),call:t('Lien avec les proches','Keeping in touch','Cercanía familiar'),
+  school:t('Éducation','Education','Educación'),net:t('Connexion','Connectivity','Conectividad'),
+  health:t('Couverture des frais de santé','Health cost coverage','Cobertura de gastos de salud'),
+  sea:t('Vivre près de la mer','Live near the sea','Vivir cerca del mar'),relief:t('Relief marqué','Hilly landscape','Relieve pronunciado'),
+  light:t('Lumière en hiver','Winter daylight','Luz en invierno'),near:t('Proximité','Proximity','Proximidad')
 }
-export function compass({stage,search,go,popup}){
-  let apply=!!sectorQuery()
-  stage.innerHTML=`<section class="page-heading spread">
-    <div><div class="eyebrow">WiggMatch</div><h1>${t('Garder <em>le lien.</em>','Stay <em>close.</em>','Seguir <em>cerca.</em>')}</h1></div>
-    <p>${text}</p></section>
-    <div class="life-layout"><aside class="surface stack" id="calculator">
-      <div class="stack"><small>${originTitle}</small><button id="origin" class="pill"></button></div>
-      <label>${dinner} · <output id="call"></output><input id="hour" type="range" min="7" max="22" value="${state.time}"></label>
-      <label class="flex"><input type="checkbox" id="every" ${state.all?'checked':''}>${check}</label><small>${after}</small>
-      <label>${cap}<input id="ceiling" type="number" min="0" max="9999999" step="1" value="${state.max}"></label>
-      <label>${light} · <output id="day"></output><input id="winter" type="range" min="6" max="12" value="${state.light}" step=".5"></label>
-      ${apply?`<label class="flex"><input type="checkbox" id="industry" checked>${workTitle} · ${esc(sectorQuery())}</label>`:''}
-      <button class="text accent" data-nav="work">${icon('briefcase-business',17)}${workTitle} →</button>
-      <button class="text accent" id="method">${icon('info',17)}${method}</button>
-    </aside>
-    <section class="life-right stack">
-      <div class="spread wrap"><h3 id="match-count" aria-live="polite"></h3><div class="wrap">${Object.entries(labels).map(([k,v])=>`<button data-sort="${k}" class="chip" aria-pressed="${state.order===k}">${v}</button>`).join('')}</div></div>
-      <div id="matches"></div>
-    </section></div>`
-  let dates,all
-  function evaluate(){
-    const home=db[state.city]
-    $('#origin').innerHTML=esc(home.name)+icon('chevron-down',16)
-    $('#call').textContent=String(state.time).padStart(2,'0')+':00'
-    dates=sundays(home.zone,state.time)
-    all=cities.filter(p=>p!==home&&p.lead&&number(p,'rent')!==null).map(p=>calc(p,home,dates))
-    display()
+const priorities=Object.keys(criterion)
+const purposes={
+ explore:t('Découvrir','Explore','Explorar'),work:t('Changer de travail','Change jobs','Cambiar de trabajo'),
+ remote:t('Télétravailler','Remote work','Teletrabajar'),study:t('Étudier','Study','Estudiar'),retire:profiles.retire
+}
+const labels={
+ base:t('Où vis-tu ?','Where do you live?','¿Dónde vives?'),goal:t('Projet','Goal','Proyecto'),
+ goods:t('Budget actuel du foyer','Current household spending','Gasto actual del hogar'),
+ limit:t('Maximum à destination','Spending limit abroad','Límite en destino'),
+ lives:t('Foyer','Household','Hogar'),
+ keywords:t('Secteur ou mot du métier','Industry or job keyword','Sector o palabra profesional'),
+ hot:t('Mois le plus chaud · maximum','Warmest month · maximum','Mes más cálido · máximo'),
+ cold:t('Mois le plus froid · minimum','Coldest month · minimum','Mes más frío · mínimo'),
+ only:t('Exiger une mention du secteur','Require a sector mention','Exigir una mención del sector'),
+ all:t('Tous les pays','All countries','Todos los países'),
+ verified:t('Mes droits de travail confirmés','My confirmed work rights','Mis permisos confirmados'),
+ mobility:t('Mobilité dans l’UE pour citoyen UE','EU mobility for EU nationals','Movilidad en la UE de ciudadanos UE'),
+ explain:t('Comment lire les points ?','How do points work?','¿Cómo leer los puntos?'),
+ weights:t('Mes priorités','My priorities','Mis prioridades'),
+ flags:t('Droit de séjour et de travail à vérifier','Residence and work rights to verify','Verificar residencia y permiso de trabajo'),
+ entry:t('Périmètre administratif','Administrative scope','Ámbito administrativo'),
+ pick:t('Ajouter un pays autorisé','Add an eligible country','Añadir un país autorizado'),
+ basket:t('Panier national indicatif · WDI 2024','Indicative national basket · WDI 2024','Cesta nacional indicativa · WDI 2024'),
+ reason:t('Pourquoi cette ville ?','Why this city?','¿Por qué esta ciudad?')
+}
+const settings={goal:'explore',langs:[lang],job:'',budget:'',max:'',cold:5,hot:30,call:18,scope:'all',allow:[],required:false,allCalls:false,light:8,weight:{}}
+const option=(values,sel)=>Object.entries(values).map(([v,text])=>`<option value="${v}" ${v===sel?'selected':''}>${text}</option>`).join('')
+const proof=t('Les points sont les préférences satisfaites, pondérées sur 100. Une donnée absente ne rapporte rien et reste signalée. La fourchette indique le maximum possible si toutes les inconnues convenaient. Aucun score ne garantit une embauche ou un visa.',
+ 'Points reflect fulfilled preferences, weighted out of 100. Unknowns earn no points and remain visible. The upper bound assumes all unknowns match. No score guarantees employment or a visa.',
+ 'Los puntos reflejan las preferencias cumplidas, ponderadas sobre 100. Los datos ausentes no suman. El máximo supone que todos los datos desconocidos encajan. No se garantiza empleo ni visado.')
+const method=t('Budget actuel × rapport des niveaux de prix nationaux (PPA de consommation / taux de change officiel, Banque mondiale 2024). Ce repère ne prévoit pas le loyer local. Les pourcentages nationaux décrivent un contexte, pas une école, une assurance ou une vitesse de connexion. Le critère métier exige un mot présent dans le guide national.',
+ 'Current spending × relative national price levels (household PPP / official exchange rate, World Bank 2024). This cannot predict local rent. National percentages describe context, not a particular school, insurance policy or internet speed. The job signal uses text in the national guide.',
+ 'Gasto actual × relación entre niveles de precios nacionales (PPA de consumo / tipo de cambio oficial, Banco Mundial 2024). No predice el alquiler local. Los porcentajes nacionales describen un contexto, no una escuela, seguro o velocidad de conexión. El criterio laboral busca palabras en la guía nacional.')
+function baseWeight(key){
+  if(key==='net'&&settings.goal==='remote'||key==='school'&&(settings.goal==='study'||plan.style==='family')||key==='health'&&(plan.style==='retire'||settings.goal==='retire')||key==='job'&&settings.goal==='work')return 4
+  if(['net','health','school','sea','relief'].includes(key))return 0
+  if(key==='call'||key==='near')return plan.style==='family'?2:0
+  return {cost:4,climate:3,language:2,job:3,light:1}[key]
+}
+let sectorIndex,outdoors
+export function evaluate(p,dates,home){
+  const s=settings,scope=parent(p)
+  if(s.scope==='verified'&&!s.allow.includes(scope.id)||s.scope==='eu'&&!eu.has(scope.iso))return
+  const lines=[]
+  function add(key,ok,detail,source){
+    const w=s.weight[key]??baseWeight(key)
+    if(w)lines.push({key,w,ok,detail,source})
   }
+  const ratio=costRatio(home,p)
+  if(+s.budget>0&&+s.max>0){
+    const projected=ratio?+s.budget*ratio:null
+    add('cost',projected===null?null:projected<=s.max,projected?'≈ '+money(projected,plan.currency)+' / '+money(+s.max,plan.currency):missing,labels.basket)
+  }
+  const temp=climate(p)?.months
+  add('climate',temp?Math.min(...temp)>=s.cold&&Math.max(...temp)<=s.hot:null,
+    temp?numeric(Math.min(...temp))+' – '+numeric(Math.max(...temp))+' °C':missing,'NOAA · 1991–2020')
+  const ls=context(p).languages
+  if(s.langs.length)add('language',ls.length?ls.some(l=>s.langs.includes(l)):null,ls.map(language).join(', ')||missing,'CLDR 49')
+  if(s.job.trim()){
+    const hit=sectorIndex[scope.id]?.find(line=>normalize(line).includes(normalize(s.job)))
+    if(!hit&&s.required)return
+    add('job',hit?true:null,hit||t('Secteur non cité','Sector unmentioned','Sector no citado'),'WiggMap · '+scope.name)
+  }
+  const limits={school:[5,true],net:[90,true],health:[25,false]}
+  for(const [k,[x,more]] of Object.entries(limits)){
+    const value=latest(p,k)
+    add(k,value===null?null:more?value>=x:value<=x,(value==null?missing:numeric(value)+' %')+' · '+signal[k]+' '+(more?'≥ ':'≤ ')+x+' %',ref(k))
+  }
+  const {sea,relief}=outdoors[p.id]||{}
+  add('sea',sea==null?null:sea<=25,(sea==null?missing:sea>50?'> 50 km':'≈ '+numeric(sea)+' km')+' · ≤ 25 km','Natural Earth · 1:10m')
+  add('relief',relief==null?null:relief>=500,(relief==null?missing:numeric(relief)+' m')+' · ≥ 500 m','Mapzen · '+t('Écart sur la coupe ouest–est de 80 km','Range over the 80 km west–east section','Desnivel del corte oeste–este de 80 km'))
+  const km=distance(home,p)
+  add('near',km<=3000,numeric(km)+' km · ≤ 3 000 km',t('À vol d’oiseau','Great circle','En línea recta'))
+  const rad=Math.PI/180
+  const length=Math.round(1440/Math.PI*Math.acos(Math.min(1,Math.tan(rad*Math.abs(p.lat))*Math.tan(rad*23.44))))
+  add('light',length>=s.light*60,h(length)+' ≥ '+s.light+' h',t('Solstice à horizon plat','Level horizon at solstice','Solsticio en horizonte plano'))
+  const at=dates.map(ts=>times(p.zone).format(ts))
+  const ok=at.filter(time=>time>='08:00'&&time<'22:00').length
+  if(s.allCalls&&ok<12)return
+  add('call',ok===12,ok+'/12 · '+[...new Set(at)].join(' / '),'IANA · 08–22')
+  const weight=rows=>rows.reduce((sum,r)=>sum+r.w,0)
+  const total=weight(lines)
+  const percent=rows=>total?Math.round(weight(rows)*100/total):0
+  const score=percent(lines.filter(r=>r.ok===true)),high=percent(lines.filter(r=>r.ok!==false))
+  return {p,score,high,lines,total,at,ok,km,ratio}
+}
+export async function compass({stage,search,go,popup}){
+  const s=settings
+  const job=sectorQuery()
+  if(job){s.job=job;s.required=true;s.goal='work'}
+  let base=db[plan.origin]
+  if(!base.zone)base=base.children[0]||db.paris
+  const holder=document.createElement('section')
+  stage.replaceChildren(holder)
+  try{sectorIndex??=await fetchJSON('./lib/sectors-'+lang+'.json')}catch{sectorIndex={}}
+  try{outdoors??=await fetchJSON('./data/outdoors.json')}catch{outdoors={}}
+  if(!holder.isConnected)return
+  const range=(key,title,a,b)=>`<label>${title} · <output id="out-${key}">${s[key]}</output><input id="${key}" type="range" min="${a}" max="${b}" value="${s[key]}"></label>`
+  const languages=[...new Set(cities.flatMap(p=>context(p).languages))].sort()
+  const langOptions=languages.map(l=>`<button class="chip" data-speech="${l}" aria-pressed="${s.langs.includes(l)}">${esc(language(l))}</button>`).join('')
+  holder.innerHTML=`<section class="page-heading spread"><div><div class="eyebrow">WiggMatch</div>
+    <h1>${t('Où te sentir <em>chez toi ?</em>','Where feels like <em>home?</em>','¿Dónde sentirte <em>en casa?</em>')}</h1></div>
+    <button class="pill" id="method">${icon('info',17)}${labels.explain}</button></section>
+    <div class="life-layout matchmaking">
+    <aside class="surface stack" id="calculator"><button class="pill" id="origin"></button>
+    <div class="money-grid"><label>${labels.goal}<select id="goal">${option(purposes,s.goal)}</select></label><label>${labels.lives}<select id="family">${option(profiles,plan.style)}</select></label></div>
+    <div class="stack"><div class="spread"><b>${criterion.cost} · ${plan.currency}</b><button class="text accent" id="life">WiggLife →</button></div>
+    <div class="money-grid">${[['budget',labels.goods],['max',labels.limit]].map(([k,l])=>`<label>${l}<input type="number" id="${k}" min="1" max="99999999" value="${esc(s[k])}" placeholder="—"></label>`).join('')}</div>
+    <small>${labels.basket}</small></div>
+    <label>${labels.keywords}<input id="profession" maxlength="60" autocomplete="off" placeholder="${t('Robotique','Robotics','Robótica')}" value="${esc(s.job)}"></label>
+    <label class="flex"><input type="checkbox" id="industry" ${s.required?'checked':''}>${labels.only}</label>
+    <details open><summary>${criterion.language} · CLDR</summary><div class="wrap">${langOptions}</div></details>
+    <details open><summary>${criterion.climate} · °C</summary><div class="stack">${range('cold',labels.cold,-20,22)}${range('hot',labels.hot,12,42)}${range('light',criterion.light,6,12)}</div></details>
+    <details id="permits"><summary>${labels.entry}</summary><div class="stack">
+    <select id="scope" aria-label="${labels.entry}">${option({all:labels.all,eu:labels.mobility,verified:labels.verified},s.scope)}</select>
+    <div id="allowances" class="wrap"></div>
+    <a class="text accent" rel="noopener" target="_blank" href="https://europa.eu/youreurope/citizens/work/work-abroad/index_${lang}.htm">Your Europe ↗</a><small>${labels.flags}</small></div></details>
+    <details id="sundays"><summary>${criterion.call}</summary><div class="stack">${range('call',t('Appel le dimanche','Sunday call','Llamada dominical'),7,22)}
+    <small>${t('Heure au départ · premier dimanche des 12 prochains mois, entre 8 h et 22 h à destination.','Home hour · first Sunday of the next 12 months, 08:00 to 22:00 at destination.','Hora de origen · primer domingo de los próximos 12 meses, de 8 a 22 en destino.')}</small>
+    <label class="flex"><input type="checkbox" id="every" ${s.allCalls?'checked':''}>12/12</label></div></details>
+    <details id="priorities"><summary>${labels.weights} · 0–4</summary><div id="weights"></div></details>
+    <small>${method}</small></aside>
+    <section class="life-right stack"><div class="spread wrap"><h3 id="match-count" aria-live="polite"></h3><button class="text" id="tune">${icon('sliders-horizontal',17)}${labels.weights}</button></div>
+    <div id="matches"></div></section></div>`
+  function weights(){
+    $('#weights').innerHTML=priorities.map(k=>`<label>${criterion[k]} · <output>${s.weight[k]??baseWeight(k)}</output><input type="range" min="0" max="4" value="${s.weight[k]??baseWeight(k)}" data-weight="${k}"></label>`).join('')
+    $$('[data-weight]').forEach(el=>el.oninput=()=>{s.weight[el.dataset.weight]=+el.value;$('output',el.parentElement).textContent=el.value;display()})
+  }
+  function allowances(){
+    const node=$('#allowances')
+    node.innerHTML=s.scope==='verified'?`<button class="chip" id="authorize">+ ${labels.pick}</button>`+s.allow.map(id=>`<button data-remove="${id}" class="chip">${esc(db[id].name)} ×</button>`).join(''):''
+    if($('#authorize'))$('#authorize').onclick=()=>search(p=>{s.allow.push(p.id);allowances();display()},{pool:countries.filter(p=>!s.allow.includes(p.id))})
+    $$('[data-remove]').forEach(el=>el.onclick=()=>{s.allow=s.allow.filter(id=>id!==el.dataset.remove);allowances();display()})
+  }
+  let limit=8
   function display(){
-    $('#day').textContent=h(state.light*60)
-    const result=all.filter(r=>(!apply||matchesSector(r.p))&&r.rent<=state.max&&r.length>=60*state.light&&(!state.all||r.ok===12))
-    result.sort((a,b)=>(state.order==='light'?b.length-a.length:state.order==='near'?a.km-b.km:a.rent-b.rent)||a.km-b.km)
-    $('#match-count').textContent=result.length+' / '+all.length+' · '+count
-    $('#matches').innerHTML=result.map(({p,at,ok,km,length,rent})=>`
-      <article class="surface match"><div class="portrait">${photo(p)}${mark(p)}</div>
-       <div class="stack"><div class="spread wrap"><button data-open="${p.id}"><h3>${esc(p.name)}</h3>${icon('arrow-up-right',17)}</button><small>${esc(parent(p).name)} · ${fmt(km)} km</small></div>
-       <div class="wrap"><span class="flex" title="${esc(field(p,'rent').hint)}">${icon('house',17)} ~${usd(rent)}</span>
-       <span class="flex" title="${light}">${icon('sun',17)} ${h(length)}</span><span class="flex">${icon('clock-3',17)}${[...new Set(at)].sort().join(' / ')}</span></div>
-       <div class="flex"><div class="matrix">${at.map((s,i)=>`<i class="${s>='08:00'&&s<'22:00'?'ok':''}" title="${new Date(dates[i]).toISOString().slice(0,10)} UTC · ${s}"></i>`).join('')}</div><small>${ok}/12</small></div>
-       <div class="wrap"><button class="text accent" data-duo="${p.id}">${t('Vies parallèles','Parallel lives','Vidas paralelas')} →</button><button class="text" data-pair="${p.id}">${n.compare}</button></div></div>
-      </article>`).join('')||`<div class="surface"><p>${t('Essaie un autre horaire, un loyer supérieur ou une journée plus courte.','Try another hour, a higher rent limit, or shorter daylight.','Prueba otra hora, un alquiler mayor o menos horas de luz.')}</p></div>`
-    $$('[data-duo]').forEach(b=>b.onclick=()=>go('parallel',state.city,false,{to:b.dataset.duo}))
-    $$('[data-pair]').forEach(b=>b.onclick=()=>go('compare',state.city,false,{to:b.dataset.pair}))
+    const home=base,dates=sundays(home.zone,s.call)
+    $('#origin').innerHTML=esc(home.name)+icon('chevron-down',17)
+    $('#origin').title=labels.base
+    const list=cities.filter(p=>p!==home).map(p=>evaluate(p,dates,home)).filter(r=>r?.total).sort((a,b)=>b.score-a.score||a.high-b.high||a.km-b.km)
+    $('#match-count').textContent=list.length+' · '+n.cities
+    $('#matches').innerHTML=list.slice(0,limit).map(({p,lines,score,high,total,at,ok})=>{
+      const hit=lines.filter(l=>l.ok).sort((a,b)=>b.w-a.w)
+      const unresolved=lines.filter(l=>l.ok===null).map(l=>criterion[l.key])
+      const fail=lines.filter(l=>l.ok===false).map(l=>criterion[l.key])
+      return `<article class="surface match"><div class="portrait">${photo(p)}${mark(p)}</div><div class="stack">
+        <div class="spread wrap"><div><button data-open="${p.id}"><h3>${esc(p.name)}</h3>${icon('arrow-up-right',16)}</button><small class="block">${esc(parent(p).name)}</small></div>
+        <strong class="accent score">${score}${high>score?'–'+high:''}<small> / 100</small></strong></div>
+        <div class="wrap">${hit.slice(0,3).map(l=>`<small class="fit">${icon('check',14)} ${criterion[l.key]}</small>`).join('')}</div>
+        ${fail.length?`<small class="negative">${t('Compromis','Trade-offs','Concesiones')} · ${fail.join(', ')}</small>`:''}
+        ${unresolved.length?`<small>${missing} · ${unresolved.join(', ')}</small>`:''}
+        <details><summary>${labels.reason}</summary><div class="stack">
+          ${lines.map(l=>`<small><b class="${l.ok?'accent':l.ok===false?'negative':''}">${criterion[l.key]} · ${l.ok===null?'?':l.ok?l.w:0}/${l.w}</b> · ${esc(l.detail)}<br>${esc(l.source)}</small>`).join('')}
+          <small>${s.scope==='verified'?labels.verified:labels.flags} · ${proof}</small>
+          <div class="flex"><div class="matrix">${at.map(time=>`<i class="${time>='08:00'&&time<'22:00'?'ok':''}" title="${time}"></i>`).join('')}</div><small>${ok}/12</small></div>
+        </div></details>
+        <div class="wrap"><button class="text accent" data-pair="${p.id}">WiggLife →</button><button class="text" data-duo="${p.id}">${t('Vies parallèles','Parallel lives','Vidas paralelas')}</button></div>
+        </div></article>`
+    }).join('')||`<p class="surface">${t('Aucun résultat. Vérifie le périmètre, le métier et tes priorités.','No results. Check scope, sector and priorities.','Sin resultados. Revisa el ámbito, el sector y tus prioridades.')}</p>`
+    if(list.length>limit){
+      $('#matches').insertAdjacentHTML('beforeend',`<button class="pill" id="further">+ ${t('Voir plus','Show more','Ver más')}</button>`)
+      $('#further').onclick=()=>{limit+=8;display()}
+    }
+    $$('[data-duo]').forEach(b=>b.onclick=()=>go('parallel',home.id,false,{to:b.dataset.duo}))
+    $$('[data-pair]').forEach(b=>b.onclick=()=>go('compare',home.id,false,{to:b.dataset.pair}))
   }
-  if(apply)$('#industry').onchange=e=>{apply=e.target.checked;display()}
-  $('#hour').oninput=e=>{state.time=Number(e.target.value);evaluate()}
-  $('#ceiling').oninput=e=>{state.max=e.target.validity.valid?Number(e.target.value):0;display()}
-  $('#winter').oninput=e=>{state.light=Number(e.target.value);display()}
-  $('#every').onchange=e=>{state.all=e.target.checked;display()}
-  $('#origin').onclick=()=>search(p=>{state.city=p.id;evaluate()},{title:choose,pool:cities})
-  $$('[data-sort]').forEach(b=>b.onclick=()=>{
-    state.order=b.dataset.sort
-    $$('[data-sort]').forEach(el=>el.ariaPressed=String(el===b))
-    display()
+  $('#method').onclick=()=>popup(labels.explain,`<div class="stack"><p>${proof}</p><p>${method}</p><p>${labels.flags}</p></div>`)
+  $('#life').onclick=()=>go('compare',plan.origin)
+  $('#origin').onclick=()=>search(p=>{base=p;plan.origin=p.id;display()},{title:labels.base,pool:cities})
+  $('#tune').onclick=()=>{$('#priorities').open=true;$('#priorities').scrollIntoView()}
+  $('#goal').onchange=e=>{s.goal=e.target.value;s.weight={};weights();display()}
+  $('#family').onchange=e=>{plan.style=e.target.value;s.weight={};weights();display()}
+  $('#scope').onchange=e=>{s.scope=e.target.value;allowances();display()}
+  $('#profession').oninput=e=>{s.job=e.target.value;display()}
+  $('#industry').onchange=e=>{s.required=e.target.checked;display()}
+  $('#every').onchange=e=>{s.allCalls=e.target.checked;display()}
+  $$('[data-speech]').forEach(el=>el.onclick=()=>{
+    const k=el.dataset.speech
+    if(s.langs.includes(k))s.langs=s.langs.filter(code=>code!==k)
+    else s.langs.push(k)
+    el.ariaPressed=String(s.langs.includes(k));display()
   })
-  $('#method').onclick=()=>popup(method,`<div class="stack"><p>${after}</p><p>${t('Chaque case représente un dimanche. Le vert indique que ton appel tombe dans la plage choisie. Les horaires suivent les fuseaux IANA du navigateur. La durée du jour est calculée au solstice d’hiver à horizon plat, hors météo. Les loyers sont des estimations des chroniques, pour des logements et quartiers différents. Les villes sans loyer sont omises.','Each square is a Sunday. Green means a call fits the window. Times use the browser’s IANA zones. Daylight is computed at the winter solstice for a level horizon, independent of weather. Rent estimates come from the city guides for various units and areas. Cities without rent figures are omitted.','Cada casilla es un domingo. El verde indica que la llamada encaja. Se usan las zonas IANA del navegador. La duración del día se calcula para el solsticio de invierno con horizonte plano, sin meteorología. Alquileres estimados de las crónicas para distintas viviendas y barrios. Se excluyen lugares sin datos de alquiler.')}</p></div>`)
-  evaluate()
+  for(const k of ['cold','hot','light','call','budget','max'])$('#'+k).oninput=e=>{
+    s[k]=e.target.validity.valid?+e.target.value:''
+    if($('#out-'+k))$('#out-'+k).textContent=s[k]
+    display()
+  }
+  weights();allowances();display()
 }

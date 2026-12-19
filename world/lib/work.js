@@ -1,4 +1,4 @@
-import { $, $$, names as n, lang, t, icon, esc, db, countries, fetchJSON, normalize, parent, photo, mark, number, usd } from './catalog.js'
+import { $, $$, names as n, lang, t, icon, esc, db, countries, fetchJSON, normalize, parent, photo, mark } from './catalog.js'
 
 export const workTitle=t('Travailler ailleurs','Work abroad','Trabajar fuera')
 const sectorName=t('Secteur ou mot-clé','Sector or keyword','Sector o palabra clave')
@@ -13,7 +13,8 @@ const save=t('Exporter mon projet','Export my plan','Exportar mi proyecto')
 const keywords=[t('Tourisme','Tourism','Turismo'),t('Finance','Finance','Finanzas'),t('Robotique','Robotics','Robótica'),t('Énergie','Energy','Energía'),'Auto']
 const profile={role:'',idea:'',ids:new Set()}
 let index,query=''
-export const sectorQuery=()=>query
+let requested=''
+export function sectorQuery(){const value=requested;requested='';return value}
 export const matchesSector=p=>!query||index?.[parent(p).id]?.some(text=>normalize(text).includes(normalize(query)))
 const source=p=>'/data/details'+(lang==='en'?'':'-'+lang)+'/'+p.id+'.json'
 export async function work({stage,current,go,notify}){
@@ -60,7 +61,7 @@ export async function work({stage,current,go,notify}){
       <ul>${index[p.id].map(s=>`<li class="${query&&normalize(s).includes(normalize(query))?'accent':''}">${esc(s)}</li>`).join('')}</ul>
       <div class="wrap"><button class="cta" id="add-lead">${icon(has?'minus':'plus',17)}${has?discard:sign}</button><button class="pill" id="work-connect">${icon('handshake',18)} Connect</button></div></div></article>
       <div class="spread wrap under-photo"><a href="${source(p)}" class="text">${icon('info',15)} ${t('Source des secteurs','Sector source','Fuente de los sectores')} ↗</a>
-      ${p.children.map(c=>`<button data-open="${c.id}" class="text">${esc(c.name)}${number(c,'rent')!==null?' · '+n.rent+' ~'+usd(number(c,'rent')):''} ↗</button>`).join('')}</div>`
+      ${p.children.map(c=>`<button data-open="${c.id}" class="text">${esc(c.name)} · ${esc(c.zone)} ↗</button>`).join('')}</div>`
     $('#add-lead').onclick=()=>{
       if(has)profile.ids.delete(p.id)
       else {profile.ids.add(p.id);notify(listTitle+' · '+p.name)}
@@ -91,7 +92,7 @@ export async function work({stage,current,go,notify}){
     feature()
   }
   $('#see-work').onclick=()=>$('#work-feature').scrollIntoView()
-  $('#apply-work').onclick=()=>go('match')
+  $('#apply-work').onclick=()=>{requested=query;go('match')}
   $('#profession').oninput=e=>profile.role=e.target.value
   $('#idea').oninput=e=>profile.idea=e.target.value
   $('#export').onclick=()=>{

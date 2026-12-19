@@ -1,4 +1,5 @@
-import { $, $$, names as n, t, icon, esc, button, parent, field, db, cities, clock, photo, dayKey } from './catalog.js'
+import {climate,numeric} from './facts.js'
+import { $, $$, names as n, t, icon, esc, button, parent, db, cities, clock, photo, dayKey } from './catalog.js'
 import {project,sunAt,distance} from './planet.js'
 const dateLabel=t('Date en UTC','UTC date','Fecha UTC')
 const change=t('Choisir une autre ville','Choose another city','Elegir otra ciudad')
@@ -84,12 +85,12 @@ export function parallel({stage,current,search,go,share}){
       const p=group[i]
       const {hm,sun}=lines[i][minute]
       const night=sun<-.12
-      const item=field(p,Number(hm.slice(0,2))<11?'coffee':'meal')
+      const normal=climate(p)?.months[new Date(time).getUTCMonth()]
       $('.hh',el).textContent=hm
       $('.local',el).textContent=new Intl.DateTimeFormat(document.documentElement.lang,{weekday:'long',day:'numeric',month:'long',timeZone:p.zone}).format(time)+' · '+parent(p).name
       $('.daylight',el).innerHTML=icon(night?'moon':sun<.15?'sunrise':'sun',27)
-      $('.rhythm',el).textContent=item?(Number(hm.slice(0,2))<11?t('Café','Coffee','Café'):t('Repas','Meal','Comida'))+' · '+item.value+' USD':p.zone
-      $('.rhythm',el).title=item?.hint||''
+      $('.rhythm',el).textContent=normal==null?p.zone:t('Moyenne du mois','Monthly mean','Media mensual')+' · '+numeric(normal)+' °C'
+      $('.rhythm',el).title='NOAA · 1991–2020'
       el.style.setProperty('--night',Math.max(0,Math.min(.78,.32-sun*1.35)))
       el.style.setProperty('--dusk',Math.max(0,.61-Math.abs(sun)*1.95))
     })

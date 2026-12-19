@@ -241,6 +241,7 @@ export class Planet {
     const r=this.size*this.zoom/(2*pad)
     return [this.size/2+r*x,this.size/2-r*y,z]
   }
+  center(){return this.cells?.[cellAt(.5+this.lon/360,.5-this.lat/180)]}
   hit(e){
     const rect=this.host.getBoundingClientRect()
     const cx=((e.clientX-rect.left)/rect.width-.5)*2*pad/this.zoom
@@ -251,7 +252,7 @@ export class Planet {
   fly(point,zoom=1,duration=950){
     cancelAnimationFrame(this.frame)
     const from=[this.lat,this.lon,this.zoom],dLon=wrap(point.lon-this.lon),dLat=point.lat-this.lat
-    const start=performance.now(),goal=clamp(zoom,.7,7)
+    const start=performance.now(),goal=clamp(zoom,.7,3)
     const animate=now=>{
       const t=duration && !reduce.matches?clamp((now-start)/duration,0,1):1
       const u=t*t*(3-2*t)
@@ -290,7 +291,7 @@ export class Planet {
       pointers.set(e.pointerId,e)
       if(pointers.size===2){
         const next=separation()
-        if(span)this.zoom=clamp(this.zoom*next/span,.7,7)
+        if(span)this.zoom=clamp(this.zoom*next/span,.7,3)
         span=next
       }else{
         this.lon=wrap(this.lon-dx*155/(this.size*this.zoom))
@@ -311,7 +312,7 @@ export class Planet {
     host.onwheel=e=>{
       if(!this.actions.full()||e.ctrlKey)return
       e.preventDefault();cancelAnimationFrame(this.frame)
-      this.zoom=clamp(this.zoom*Math.exp(-e.deltaY*.0012),.7,7)
+      this.zoom=clamp(this.zoom*Math.exp(-e.deltaY*.0012),.7,3)
       redraw()
     }
     host.onkeydown=e=>{

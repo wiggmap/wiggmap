@@ -105,3 +105,43 @@
 .next-read img{border-radius:16px;width:24%;aspect-ratio:1.35}
 @media(max-width:900px){.shelf{grid-template-columns:repeat(2,minmax(0,1fr))}.book-grid{display:block;padding:28px 0 84px}.book-side{position:static;flex-direction:row;flex-wrap:wrap;gap:15px;margin-bottom:25px}.book-side small{width:100%}.portrait-lede h1{font-size:clamp(40px,7vw,65px)}}
 @media(max-width:570px){.shelf{grid-template-columns:1fr}.portrait-lede .eyebrow{letter-spacing:.08em}.reading-head .flex{gap:6px}.reading-head .pill{padding:10px;font-size:14px}.reading-head .round{height:36px;width:36px;min-height:36px}.reading-head .chip{font-size:12px}}
+.money-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:12px}
+.money-grid label{display:flex;flex-direction:column;justify-content:space-between;font-size:13px}
+.money-grid input[type=number],.money-grid select{padding:10px 11px}
+.scenarios #calculator,.matchmaking #calculator{padding:21px;gap:16px}
+#calculator details>div,.match details>div{margin-top:14px}
+:is(.scenarios,.matchmaking,.match) summary{cursor:pointer;color:var(--silver);font-size:14px}
+#calculator #origin{justify-content:flex-start}
+.scenarios .spread select{width:auto;padding:9px}
+#pairs{display:grid;gap:11px}
+#pairs small:first-child{margin-bottom:4px}
+#forecast svg{width:100%;height:160px;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(25% - 1px),var(--hair) 25%)}
+.outcome{display:grid;gap:9px;padding-top:16px;border-top:1px solid var(--hair)}
+.outcome .track{margin:0}
+.outcome .spread strong{font-size:24px}
+.outcome .spread button:first-child{font-size:18px;text-align:left}
+.outcome:has(.negative) .track div{background:#ffb58c}
+.outcome .spread b{font-size:14px}
+.outcome details>.spread{padding:5px 0}
+#weights{display:grid;gap:7px}
+#matches .score{font-size:29px;font-weight:550;letter-spacing:-.05em}
+.block{display:block}
+.fit{display:inline-flex;align-items:center;color:var(--mint);padding:4px 9px;border-radius:20px;gap:6px;background:#80efc90f}
+.match .portrait{min-height:180px}
+#matches .match{align-items:stretch}
+.match .stack{min-width:0}
+.match .stack .stack{gap:10px}
+.match details{font-size:14px}
+.matchmaking #calculator .chip{font-size:13px;padding:7px 10px}
+.matchmaking #calculator details>div{gap:7px}
+.matchmaking #calculator details label input[type=checkbox]{margin-top:0}
+@media(min-width:801px){:is(.scenarios,.matchmaking) #calculator{max-height:calc(100dvh - 44px);overflow-y:auto;scrollbar-width:thin}}
+@media(max-width:600px){
+ #forecast svg{height:104px}
+ .scenarios .rank img{display:none}
+ .scenarios .rank b{font-size:13px}
+ .scenarios .rank{gap:6px}
+ .scenarios .rank span{overflow-wrap:anywhere}
+ .scenarios .spread h2{font-size:22px}
+ #matches .match .portrait{min-height:146px}
+}
