@@ -350,6 +350,79 @@ class World(unittest.TestCase):
         p.click('[data-action=local-reset]')
         self.assertTrue(p.is_disabled('[data-action=map-out]'))
 
+    def test_climate_cycle(self):
+        p=self.page
+        p.goto(BASE+'lang=fr&view=seasons&m=6&temp=20&lite')
+        p.wait_for_selector('#year-months')
+        result=p.evaluate("""async()=>{
+          const {annualRoute,solveCycle}=await import('./lib/seasons.js')
+          const {distance}=await import('./lib/planet.js')
+          const {climate}=await import('./lib/facts.js')
+          // Exhaustively enumerate small directed cases, including closures and ties.
+          for(let seed=1;seed<90;seed++){
+            const km=Array.from({length:6},(_,i)=>Array.from({length:6},(_,j)=>i===j?0:(i*17+j*31+seed*3)%23))
+            const layers=Array.from({length:5},(_,i)=>Array.from({length:1+(i+seed)%3},(_,j)=>({index:(3*i+seed+j)%6,gap:(seed+i+j)%11})))
+            const costs=layers.reduce((a,l)=>a.flatMap(v=>l.map(r=>[...v,r])),[[]]).map(rows=>rows.reduce((sum,r,i)=>sum+r.gap+100000*km[r.index][rows[(i+1)%5].index],0))
+            const route=solveCycle(layers,km)
+            const actual=route.order.reduce((sum,r,i)=>sum+r.gap+100000*km[r.index][route.order[(i+1)%5].index],0)
+            if(Math.min(...costs)!==actual||Math.floor(actual/100000)!==route.km)return 'error '+seed
+          }
+          for(let temp=-5;temp<=32;temp++){
+            const strict=annualRoute({temp,band:1,precise:true})
+            let prev=Infinity
+            for(const band of [1,2,4]){
+              const r=annualRoute({temp,band})
+              if(r.km>prev||r.km>strict.km||r.error<strict.error-1e-8||r.order.length!==12)return 'order '+temp
+              const d=r.order.reduce((sum,x,i)=>sum+distance(x.p,r.order[(i+1)%12].p),0)
+              if(d!==r.km||!r.order.every((x,i)=>x.value===climate(x.p).months[i]))return 'distance'
+              prev=r.km
+            }
+          }
+          const r=annualRoute({temp:20,band:2})
+          return [r.count,r.km,r.inRange,r.order.map(v=>v.p.id)]
+        }""")
+        self.assertEqual(result[:3],[68,13807,12])
+        self.assertEqual(p.get_attribute('#weather-post [data-open]','data-open'),result[3][6])
+        p.click('#future-month')
+        self.assertIn('m=7',p.url)
+        p.click('#fixed')
+        p.fill('#search','lisbon')
+        p.click('#results [data-open=lisbon]')
+        p.locator('#degrees').press('Home')
+        p.wait_for_url('**/*temp=-5*')
+        self.assertTrue(p.query_selector('[data-period="7"].outside'))
+        self.assertEqual(p.get_attribute('#weather-post [data-open]','data-open'),'lisbon')
+        p.select_option('#pace','exact')
+        p.click('#season-info')
+        self.assertIn('NOAA',p.inner_text('#modal'))
+        p.keyboard.press('Escape')
+        p.click('#save-season')
+        p.click('#journal')
+        p.click('a[href*="view=seasons"]')
+        p.wait_for_selector('#weather-post [data-open=lisbon]')
+        self.assertEqual(p.input_value('#degrees'),'-5')
+        self.assertEqual(p.input_value('#pace'),'exact')
+        p.click('#season-talk')
+        p.wait_for_selector('.local-cover')
+        self.assertIn('id=lisbon',p.url)
+        self.assertNotIn('temp=',p.url)
+    def test_from_climate(self):
+        p=self.page
+        for lang,w in [('fr',1366),('en',768),('es',360)]:
+            p.set_viewport_size(dict(width=w,height=810))
+            p.goto(BASE+'lang='+lang+'&view=place&id=lisbon&lite')
+            p.click('[data-month="6"]')
+            p.click('[data-season=lisbon]')
+            self.assertEqual(p.get_attribute('#weather-post [data-open]','data-open'),'lisbon')
+            self.assertEqual(p.get_attribute('[data-period="6"]','aria-pressed'),'true')
+            p.click('[data-band="1"]')
+            p.click('#fixed')
+            p.click('[data-period="4"]')
+            self.assertEqual(p.evaluate('document.documentElement.scrollWidth'),w)
+            p.click('#season-money')
+            p.wait_for_selector('#bars')
+            self.assertNotIn('start=',p.url)
+
     def test_inputs(self):
         p=self.page
         p.goto(BASE+'lang=fr&view=compare')

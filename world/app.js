@@ -1,8 +1,9 @@
+import {seasons,seasonsTitle,drawSeason,routeLink} from './lib/seasons.js'
 import {checklist} from './lib/casebook.js'
 import {community} from './lib/community.js'
 import {readView,closeReader} from './lib/reader.js'
 import {landing,leave} from './lib/landing.js'
-import {prepare,latest,signal,mapped,label as measure,observations,thermal,bindThermal,ref} from './lib/facts.js'
+import {prepare,latest,climate,signal,mapped,label as measure,observations,thermal,bindThermal,ref} from './lib/facts.js'
 import {work,workTitle} from './lib/work.js'
 import {stories,storiesTitle} from './lib/stories.js'
 import {compass} from './lib/compass.js'
@@ -91,11 +92,11 @@ const more=t('Plus','More','Más')
 const shared=t('Vies parallèles','Parallel lives','Vidas paralelas')
 function menu(){
   const pages=[
-    ['globe','earth',n.globe],['stories','book-open',storiesTitle],['match','sparkles','WiggMatch'],
+    ['seasons','sunrise',seasonsTitle],['globe','earth',n.globe],['stories','book-open',storiesTitle],['match','sparkles','WiggMatch'],
     ['parallel','panels-top-left',shared],['work','briefcase-business',workTitle],['saved','bookmark',n.saved]
   ]
   popup('WiggMap',`<div class="page-menu">${pages.map(([key,glyph,label])=>
-    `<button data-nav="${key}">${icon(glyph,24)}${label}</button>`).join('')}</div>
+    `<button data-nav="${key}">${icon(glyph,24)}${label}${key==='seasons'?'<small>'+t('Imaginer un itinéraire selon le climat','Plan a trip around the climate','Planificar una ruta según el clima')+'</small>':''}</button>`).join('')}</div>
     <div class="spread wrap"><button class="text" data-action="about">${icon('info',16)}${n.source}</button>
     <a class="text" href="/${lang}/privacy.html">${t('Confidentialité','Privacy','Privacidad')} ↗</a></div>`)
 }
@@ -104,7 +105,7 @@ function heading(){
     <nav aria-label="WiggMap">${[['home','compass'],['compare','scale'],['connect','users-round'],['game','gamepad-2']].map(([key,glyph])=>{
       const active=key===view||key==='connect'&&view==='community'||key==='home'&&['place','globe'].includes(view)
       return `<button data-nav="${key==='connect'?'community':key}" ${active?'class="active" aria-current="page"':''}>${icon(glyph,19)}${n[key]}</button>`
-    }).join('')}<button data-action="menu" aria-haspopup="dialog" class="${['reader','archive','stories','match','work','parallel'].includes(view)?'active':''}">${icon('layout-grid',19)}<span>${more}</span></button></nav>
+    }).join('')}<button data-action="menu" aria-haspopup="dialog" class="${['seasons','reader','archive','stories','match','work','parallel'].includes(view)?'active':''}">${icon('layout-grid',19)}<span>${more}</span></button></nav>
     <div class="flex"><button data-action="lang" class="lang" aria-label="Language">${icon('globe',18)}${lang.toUpperCase()}${icon('chevron-down',14)}</button>
     <button class="pill" id="journal" data-nav="saved" aria-label="${n.saved}">${icon('bookmark',18)}<span>${n.saved}</span>${saved.size?'<i></i>':''}</button></div>`
 }
@@ -182,6 +183,7 @@ function clusters(model){
   $('#paths').innerHTML=lines.join('')
 }
 function drawLabels(model){
+  if(view==='seasons')return drawSeason(model)
   if(view==='place'&&pins.length)return clusters(model)
   const seen=[],nodes=$('#pins').children
   const size=model.size
@@ -239,7 +241,7 @@ function manual(text){
 function go(mode,id='',replace=false,params={}){
   const url=new URL(location.href)
   url.hash=''
-  for(const key of ['to','challenge','resume','topic','story'])url.searchParams.delete(key)
+  for(const key of ['to','challenge','resume','topic','story','temp','m','band','pace','start'])url.searchParams.delete(key)
   for(const [key,value] of Object.entries(params))url.searchParams.set(key,value)
   if(mode==='home')url.searchParams.delete('view')
   else url.searchParams.set('view',mode)
@@ -252,7 +254,7 @@ function render(){
   leave();closeReader()
   const url=new URL(location.href)
   const next=url.searchParams.get('view')
-  view=['community','reader','archive','stories','work','match','parallel','compare','game','saved','place','globe','connect'].includes(next)?next:'home'
+  view=['seasons','community','reader','archive','stories','work','match','parallel','compare','game','saved','place','globe','connect'].includes(next)?next:'home'
   current=db[url.searchParams.get('id')]
   target=db[url.searchParams.get('to')]
   if(view==='reader')current=db[url.searchParams.get('story')]
@@ -271,7 +273,8 @@ function render(){
   $('#tools').replaceChildren()
   earth.highlight=hovered=0
   if(view!=='globe'){earth.borders=false;earth.layer=false;earth.time=null;filter=''}
-  if(['home','place','globe','game'].includes(view))loadPlanet()
+  if(['home','place','globe','game','seasons'].includes(view))loadPlanet()
+  if(view==='seasons')seasons({stage,earth,search,popup,go,notify})
   if(view==='home')home()
   if(view==='reader'||view==='archive')readView({stage,go,popup,notify},view==='archive')
   if(view==='work')work({stage,current,go,notify})
@@ -297,6 +300,12 @@ document.addEventListener('click',e=>{
   const el=e.target.closest('button')
   if(!el||el.disabled)return
   const {nav,action,open,id,lang:locale}=el.dataset
+  if(el.dataset.season){
+    const from=+$('.therm-bars [aria-pressed=true]').dataset.month
+    const c=climate(db[el.dataset.season])
+    go('seasons',el.dataset.season,false,{start:from,m:from,temp:Math.min(32,Math.max(-5,Math.round(c.months[from])))})
+    return
+  }
   if(el.dataset.read){go('reader','',false,{story:el.dataset.read});return}
   if(nav){
     const focus=view==='stories'?db[new URL(location.href).searchParams.get('id')]:current
@@ -352,6 +361,7 @@ function layers(){
   if(view!=='globe')go('globe',current?.id)
   popup(n.layers,`<div class="stack">
     <div class="wrap">${Object.entries(layerLabels).map(([k,label])=>`<button data-layer="${k}" aria-pressed="${k===(filter||'natural')}" class="chip">${label}</button>`).join('')}</div>
+    <button class="pill" data-nav="seasons">${icon('sunrise',17)}${seasonsTitle} ↗</button>
     <label class="spread">${t('Frontières','Borders','Fronteras')}<input type="checkbox" id="borders" ${earth.borders?'checked':''}></label>
     <label class="spread">${sunLabel}<input type="checkbox" id="sunlight" ${earth.time===null?'':'checked'}></label>
     <p>${t('Le mode solaire calcule la lumière selon l’heure UTC. Les nuages et les lumières urbaines sont des textures fixes.','Solar mode calculates sunlight using UTC. Clouds and city lights are static textures.','El modo solar calcula la luz según la hora UTC. Las nubes y las luces urbanas son texturas fijas.')}</p>
@@ -526,12 +536,14 @@ function journal(){
       <div class="wrap">${short.map(id=>`<button class="chip" data-open="${id}">${esc(db[id].name)}</button>`).join('')}
       <button id="resume" class="text accent">${n.compare} →</button></div><div class="stack" id="next-steps"></div></div>`:''}
     <div class="spread wrap"><h3>${n.passport} · ${won.length}</h3><button class="pill" data-nav="game">${icon('gamepad-2',17)}${n.day}</button></div>
+    ${routeLink()}
     ${passport()}
     ${won.length?`<div class="wrap">${won.map(id=>`<button class="stamp" data-open="${id}">${icon('plane',27)}${esc(db[id].name)}<small>${parent(db[id]).iso} · ${Math.abs(db[id].lat).toFixed(2)}°</small></button>`).join('')}</div>`:`<div class="empty-note flex">${icon('ticket-check')}${t('Trouve le signal du jour pour obtenir ton premier tampon.','Find the daily signal to earn your first stamp.','Encuentra la señal del día y consigue tu primer sello.')}</div>`}
     <div class="wrap"><button class="text" data-action="about">${icon('info',17)}${n.source}</button>
     <button class="text" data-nav="stories">${storiesTitle} →</button><button class="text" data-nav="work">${workTitle} →</button>
     <a class="text" href="/${lang}/privacy.html">${t('Confidentialité','Privacy','Privacidad')} ↗</a></div>
     </div>`
+  if($('#unsave-season'))$('#unsave-season').onclick=()=>{store.write('season',null);journal()}
   checklist(short,go,notify)
   if($('#resume'))$('#resume').onclick=()=>go('compare','',false,{resume:1})
   if($('#clear-short'))$('#clear-short').onclick=()=>{store.write('shortlist',[]);store.write('checks',{});journal()}

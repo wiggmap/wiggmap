@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright
 
 base='http://localhost:3000/world/'
 axe=Path(sys.argv[1]).read_text()
-views=['home','place','globe','compare','parallel','connect','match','game','saved','stories','work','community','archive','reader&story=lisbon']
+views=['home','place','globe','compare','parallel','connect','match','game','saved','seasons','stories','work','community','archive','reader&story=lisbon']
 problems=[]
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=which('chromium'),args=['--enable-unsafe-swiftshader'])
@@ -27,6 +27,7 @@ with sync_playwright() as pw:
                   history.pushState({},'','?lite&view='+v+'&id=portugal&lang='+document.documentElement.lang)
                   dispatchEvent(new PopStateEvent('popstate'))
                 }""",view)
+                if view=='seasons':p.wait_for_selector('#year-months button')
                 if view=='connect':p.wait_for_selector('#join')
                 if view=='reader&story=lisbon':p.wait_for_selector('#chapter')
                 if view=='archive':p.wait_for_selector('.shelf button')
@@ -42,7 +43,7 @@ with sync_playwright() as pw:
             ]""")
             if info[0]>w or info[1] or info[2]:
                 problems.append((lang,view,info))
-            if lang=='fr' or view in ['reader&story=lisbon','match','compare','community','place']:
+            if lang=='fr' or view in ['seasons','reader&story=lisbon','match','compare','community','place']:
                 issues=p.evaluate("""async()=> (await axe.run(document,{
                   runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}
                 })).violations.map(i=>[i.id,i.nodes.map(n=>n.target[0]).slice(0,4)])""")
