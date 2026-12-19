@@ -33,7 +33,7 @@ def put(slug,key,vals,flag=None):
     item={'values':vals}
     if flag:item['flags']=flag
     stats[slug][key]=item
-wb={'pop':'SP.POP.TOTL','life':'SP.DYN.LE00.IN','net':'IT.NET.USER.ZS','jobless':'SL.UEM.TOTL.ZS','inflation':'FP.CPI.TOTL.ZG','urban':'SP.URB.TOTL.IN.ZS','health':'SH.XPD.OOPC.CH.ZS','school':'SE.XPD.TOTL.GD.ZS','electric':'EG.ELC.ACCS.ZS','sanitation':'SH.STA.BASS.ZS','ppp':'PA.NUS.PRVT.PP','fx':'PA.NUS.FCRF'}
+wb={'air':'EN.ATM.PM25.MC.M3','homicide':'VC.IHR.PSRC.P5','renewables':'EG.FEC.RNEW.ZS','pop':'SP.POP.TOTL','life':'SP.DYN.LE00.IN','net':'IT.NET.USER.ZS','jobless':'SL.UEM.TOTL.ZS','inflation':'FP.CPI.TOTL.ZG','urban':'SP.URB.TOTL.IN.ZS','health':'SH.XPD.OOPC.CH.ZS','school':'SE.XPD.TOTL.GD.ZS','electric':'EG.ELC.ACCS.ZS','sanitation':'SH.STA.BASS.ZS','ppp':'PA.NUS.PRVT.PP','fx':'PA.NUS.FCRF'}
 iso3={r['alpha-3']:r['alpha-2'] for r in read('iso','https://raw.githubusercontent.com/lukes/ISO-3166-Countries-with-Regional-Codes/master/all/all.json')}
 iso3['XKX']='XK'
 for key,code in wb.items():
@@ -41,7 +41,7 @@ for key,code in wb.items():
     header,rows=read(file,'https://api.worldbank.org/v2/country/all/indicator/'+code+'?format=json&per_page=20000')
     assert header['pages']==1 and rows[0]['indicator']['id']==code
     result={}
-    register(key,file,'World Bank · WDI',code,{'pop':'persons','life':'years','ppp':'LCU/Int$','fx':'LCU/USD'}.get(key,'%'),years,header['lastupdated'],'https://data.worldbank.org/indicator/'+code,rows[0]['indicator']['value'])
+    register(key,file,'World Bank · WDI',code,{'pop':'persons','life':'years','ppp':'LCU/Int$','fx':'LCU/USD','air':'µg/m³','homicide':'/100 000'}.get(key,'%'),years,header['lastupdated'],'https://data.worldbank.org/indicator/'+code,rows[0]['indicator']['value'])
     for row in rows:
         year=int(row['date'])
         iso=iso3.get(row['countryiso3code'])
@@ -119,7 +119,16 @@ for k,p in geo.items():
         break
 assert len(climate)>40
 assert stats['portugal']['food']['values'][0]>0
-index={'schema':1,'retrieved':str(datetime.date.today()),'sources':sources,'countries':stats,'climate':climate}
+# Use a single benchmark year per indicator. Recent provisional country observations
+# remain visible in individual profiles, even if too sparse for comparison.
+for key,source in sources.items():
+    source['basis']={'health':2023,'school':2022,'air':2023,'renewables':2021,'homicide':2022}.get(key,(source['period'] or [None])[-1])
+    source['type']='computed' if key=='climate' else 'classification' if key=='languages' else 'modelled' if key in ['air','jobless','life','ppp','sanitation'] else 'published'
+    if key=='air':
+        for row in stats.values():
+            if key in row:row[key]['values']=[row[key]['values'][3]]
+        source['period']=[2023]
+index={'schema':2,'retrieved':str(datetime.date.today()),'sources':sources,'countries':stats,'climate':climate}
 for name,d in [('evidence',index),('upstream',manifest)]:
     (out/(name+'.json')).write_text(json.dumps(d,ensure_ascii=False,sort_keys=True,separators=(',',':'))+'\n')
 print({key:sum(key in d for d in stats.values()) for key in sources},len(climate),'cities')

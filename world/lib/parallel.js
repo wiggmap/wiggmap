@@ -67,6 +67,7 @@ export function parallel({stage,current,search,go,share}){
       <div class="ranges">${group.map((p,i)=>`<div class="flex"><b>${esc(p.name)}</b>${[0,1].map(j=>`<select data-i="${i}" data-j="${j}" aria-label="${esc(p.name)} ${j?t('Fin','End','Fin'):t('Début','Start','Inicio')}">${options(ranges[i][j],j)}</select>`).join('')}</div>`).join('')}</div>
       <p class="small">${t('Images d’ambiance, éclairage solaire approximatif. Jour UTC en pas de 15 minutes. Des heures identiques couvrent 24 h. Le fichier calendrier crée un rappel personnel, sans invitation envoyée.','Illustrative scenes with approximate sunlight. UTC day in 15-minute steps. Equal start and end covers 24 hours. The calendar file creates a personal reminder and sends no invitations.','Imágenes ilustrativas con luz solar aproximada. Día UTC en pasos de 15 minutos. Horas iguales cubren 24 horas. El calendario crea un recordatorio personal sin enviar invitaciones.')}</p>
     </div>`
+  const localMonths=group.map(p=>new Intl.DateTimeFormat('en',{month:'numeric',timeZone:p.zone}))
   let lines,common
   const scrub=$('#scrub')
   function recalc(){
@@ -85,7 +86,7 @@ export function parallel({stage,current,search,go,share}){
       const p=group[i]
       const {hm,sun}=lines[i][minute]
       const night=sun<-.12
-      const normal=climate(p)?.months[new Date(time).getUTCMonth()]
+      const normal=climate(p)?.months[Number(localMonths[i].format(time))-1]
       $('.hh',el).textContent=hm
       $('.local',el).textContent=new Intl.DateTimeFormat(document.documentElement.lang,{weekday:'long',day:'numeric',month:'long',timeZone:p.zone}).format(time)+' · '+parent(p).name
       $('.daylight',el).innerHTML=icon(night?'moon':sun<.15?'sunrise':'sun',27)

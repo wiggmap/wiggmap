@@ -1,3 +1,4 @@
+import {corrections} from './editorial.js'
 import {$, $$, names as n, lang, t, icon, esc, button, db, parent, normalize, fetchJSON, mark, store, photo} from './catalog.js'
 import {observations,thermal,bindThermal} from './facts.js'
 
@@ -20,9 +21,9 @@ export async function readView({stage,go,popup,notify},archive=false){
     const article=Object.hasOwn(index,key)?index[key]:null
     if(!article&&!db[key])return browse(host)
     const p=db[article?.place||key]
-    let html
+    let html,review
     if(article){
-      html=await fetchJSON('./library/'+key+'-'+lang+'.json')
+      ;[html,review]=await Promise.all([fetchJSON('./library/'+key+'-'+lang+'.json'),corrections(key)])
     }else{
       const data=await fetchJSON('/data/details'+(lang==='en'?'':'-'+lang)+'/'+parent(p).id+'.json')
       html=data.article.split(/\n+/).map(line=>{
@@ -58,7 +59,7 @@ export async function readView({stage,go,popup,notify},archive=false){
             <button class="text" data-nav="compare">${icon('scale',18)}${n.compare}</button><button class="text" data-nav="community">${icon('users-round',17)}Connect</button>`:''}
           <small>${warning}</small>
         </aside>
-        <div class="book-flow"><section id="chapter">${html}</section>
+        <div class="book-flow">${review?.html||''}<section id="chapter">${html}</section>
           ${p?`<section class="surface" id="context"><h2>${details}</h2>${thermal(p)}${observations(p)}</section>`:''}
           <button data-read="${following}" class="next-read">${photo(index[following])}<span>${esc(index[following].title)}</span>${icon('arrow-right')}</button>
         </div>
@@ -66,6 +67,7 @@ export async function readView({stage,go,popup,notify},archive=false){
       <progress id="progress" max="1" value="0" aria-label="${readOn}"></progress></article>`
     if(p)bindThermal($('#context'),p)
     const chapter=$('#chapter'),sections=$$('h2,h3',chapter)
+    review?.annotate(chapter)
     $('#contents').hidden=!sections.length
     $('#contents').onclick=()=>{
       popup(book,sections.map((el,i)=>`<button class="result" data-chapter="${i}">${esc(el.textContent)}</button>`).join(''))

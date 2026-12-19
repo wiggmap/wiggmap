@@ -12,17 +12,17 @@ function times(zone){
 export function sundays(zone,hour){
   const now=new Date()
   const dates=[]
+  const local=new Intl.DateTimeFormat('en-GB',{timeZone:zone,year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',hourCycle:'h23'})
   for(let i=1;i<=12;i++){
     const date=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+i,1,hour))
     date.setUTCDate(1+(7-date.getUTCDay())%7)
     // Resolve the local afternoon time in its own zone; correct for DST.
     let utc=date.getTime()
     for(let k=0;k<3;k++){
-      const [hr,min]=times(zone).format(utc).split(':').map(Number)
-      let delta=hour*60-hr*60-min
-      if(delta>720)delta-=1440
-      if(delta< -720)delta+=1440
-      utc+=delta*60000
+      const parts=Object.fromEntries(local.formatToParts(utc).map(p=>[p.type,+p.value]))
+      const delta=date.getTime()-Date.UTC(parts.year,parts.month-1,parts.day,parts.hour,parts.minute)
+      if(!delta)break
+      utc+=delta
     }
     dates.push(utc)
   }
@@ -34,6 +34,8 @@ const criterion={
   job:t('Secteur professionnel','Professional field','Sector profesional'),call:t('Lien avec les proches','Keeping in touch','Cercanía familiar'),
   school:t('Éducation','Education','Educación'),net:t('Connexion','Connectivity','Conectividad'),
   health:t('Couverture des frais de santé','Health cost coverage','Cobertura de gastos de salud'),
+  homicide:t('Faible taux d’homicides','Low homicide rate','Tasa baja de homicidios'),
+  air:t('Qualité de l’air','Air quality','Calidad del aire'),renewables:t('Énergies renouvelables','Renewable energy','Energías renovables'),
   sea:t('Vivre près de la mer','Live near the sea','Vivir cerca del mar'),relief:t('Relief marqué','Hilly landscape','Relieve pronunciado'),
   light:t('Lumière en hiver','Winter daylight','Luz en invierno'),near:t('Proximité','Proximity','Proximidad')
 }
@@ -72,7 +74,7 @@ const method=t('Budget actuel × rapport des niveaux de prix nationaux (PPA de c
  'Gasto actual × relación entre niveles de precios nacionales (PPA de consumo / tipo de cambio oficial, Banco Mundial 2024). No predice el alquiler local. Los porcentajes nacionales describen un contexto, no una escuela, seguro o velocidad de conexión. El criterio laboral busca palabras en la guía nacional.')
 function baseWeight(key){
   if(key==='net'&&settings.goal==='remote'||key==='school'&&(settings.goal==='study'||plan.style==='family')||key==='health'&&(plan.style==='retire'||settings.goal==='retire')||key==='job'&&settings.goal==='work')return 4
-  if(['net','health','school','sea','relief'].includes(key))return 0
+  if(['net','health','school','sea','relief','air','renewables','homicide'].includes(key))return 0
   if(key==='call'||key==='near')return plan.style==='family'?2:0
   return {cost:4,climate:3,language:2,job:3,light:1}[key]
 }
@@ -100,10 +102,11 @@ export function evaluate(p,dates,home){
     if(!hit&&s.required)return
     add('job',hit?true:null,hit||t('Secteur non cité','Sector unmentioned','Sector no citado'),'WiggMap · '+scope.name)
   }
-  const limits={school:[5,true],net:[90,true],health:[25,false]}
+  const limits={homicide:[3,false],air:[10,false],renewables:[25,true],school:[5,true],net:[90,true],health:[25,false]}
   for(const [k,[x,more]] of Object.entries(limits)){
     const value=latest(p,k)
-    add(k,value===null?null:more?value>=x:value<=x,(value==null?missing:numeric(value)+' %')+' · '+signal[k]+' '+(more?'≥ ':'≤ ')+x+' %',ref(k))
+    const unit={air:' µg/m³',homicide:' /100 000'}[k]||' %'
+    add(k,value===null?null:more?value>=x:value<=x,(value==null?missing:numeric(value)+unit)+' · '+signal[k]+' '+(more?'≥ ':'≤ ')+x+unit,ref(k))
   }
   const {sea,relief}=outdoors[p.id]||{}
   add('sea',sea==null?null:sea<=25,(sea==null?missing:sea>50?'> 50 km':'≈ '+numeric(sea)+' km')+' · ≤ 25 km','Natural Earth · 1:10m')
@@ -185,6 +188,7 @@ export async function compass({stage,search,go,popup}){
       return `<article class="surface match"><div class="portrait">${photo(p)}${mark(p)}</div><div class="stack">
         <div class="spread wrap"><div><button data-open="${p.id}"><h3>${esc(p.name)}</h3>${icon('arrow-up-right',16)}</button><small class="block">${esc(parent(p).name)}</small></div>
         <strong class="accent score">${score}${high>score?'–'+high:''}<small> / 100</small></strong></div>
+        ${lines.some(l=>l.key==='cost')?`<small>${labels.basket} · ${esc(lines.find(l=>l.key==='cost').detail)}</small>`:''}
         <div class="wrap">${hit.slice(0,3).map(l=>`<small class="fit">${icon('check',14)} ${criterion[l.key]}</small>`).join('')}</div>
         ${fail.length?`<small class="negative">${t('Compromis','Trade-offs','Concesiones')} · ${fail.join(', ')}</small>`:''}
         ${unresolved.length?`<small>${missing} · ${unresolved.join(', ')}</small>`:''}
@@ -193,13 +197,14 @@ export async function compass({stage,search,go,popup}){
           <small>${s.scope==='verified'?labels.verified:labels.flags} · ${proof}</small>
           <div class="flex"><div class="matrix">${at.map(time=>`<i class="${time>='08:00'&&time<'22:00'?'ok':''}" title="${time}"></i>`).join('')}</div><small>${ok}/12</small></div>
         </div></details>
-        <div class="wrap"><button class="text accent" data-pair="${p.id}">WiggLife →</button><button class="text" data-duo="${p.id}">${t('Vies parallèles','Parallel lives','Vidas paralelas')}</button></div>
+        <div class="wrap"><button class="text" data-hub="${p.id}">Connect ↗</button><button class="text accent" data-pair="${p.id}">WiggLife →</button><button class="text" data-duo="${p.id}">${t('Vies parallèles','Parallel lives','Vidas paralelas')}</button></div>
         </div></article>`
     }).join('')||`<p class="surface">${t('Aucun résultat. Vérifie le périmètre, le métier et tes priorités.','No results. Check scope, sector and priorities.','Sin resultados. Revisa el ámbito, el sector y tus prioridades.')}</p>`
     if(list.length>limit){
       $('#matches').insertAdjacentHTML('beforeend',`<button class="pill" id="further">+ ${t('Voir plus','Show more','Ver más')}</button>`)
       $('#further').onclick=()=>{limit+=8;display()}
     }
+    $$('[data-hub]').forEach(b=>b.onclick=()=>go('community',b.dataset.hub))
     $$('[data-duo]').forEach(b=>b.onclick=()=>go('parallel',home.id,false,{to:b.dataset.duo}))
     $$('[data-pair]').forEach(b=>b.onclick=()=>go('compare',home.id,false,{to:b.dataset.pair}))
   }

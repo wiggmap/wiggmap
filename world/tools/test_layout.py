@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright
 
 base='http://localhost:3000/world/'
 axe=Path(sys.argv[1]).read_text()
-views=['home','place','globe','compare','parallel','connect','match','game','saved','stories','work']
+views=['home','place','globe','compare','parallel','connect','match','game','saved','stories','work','community','archive','reader&story=lisbon']
 problems=[]
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=which('chromium'),args=['--enable-unsafe-swiftshader'])
@@ -28,6 +28,11 @@ with sync_playwright() as pw:
                   dispatchEvent(new PopStateEvent('popstate'))
                 }""",view)
                 if view=='connect':p.wait_for_selector('#join')
+                if view=='reader&story=lisbon':p.wait_for_selector('#chapter')
+                if view=='archive':p.wait_for_selector('.shelf button')
+                if view=='match':p.wait_for_selector('.match')
+                if view=='community':p.wait_for_selector('#auth')
+                if view=='place':p.wait_for_selector('.geo-scene')
                 if view=='work':p.wait_for_selector('#work-count:not(:empty)')
             info=p.evaluate("""()=>[
               document.body.scrollWidth,

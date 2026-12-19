@@ -26,7 +26,7 @@ function input(key,override=false){
   return `<label>${fields[key]}<input type="number" step="0.01" min="0" max="${key==='tax'?100:99999999}" inputmode="decimal" autocomplete="off" ${override?'data-edit="'+key+'"':'id="'+key+'" data-cost="'+key+'"'} value="${esc(value)}" placeholder="${hint||'—'}"></label>`
 }
 function moneyFirst(){
-  const keys=['pay','rent','food','travel','health']
+  const keys=['pay','rent','food','travel','health','saving']
   if(s.style==='family')keys.push('care')
   if(s.style==='pair'||s.style==='family')keys.splice(1,0,'otherIncome')
   if(s.style==='retire')keys.splice(1,0,'cash')
@@ -117,6 +117,15 @@ export function life({stage,current,search,notify,popup,go}){
     })
     update();compare()
   }
+  function constraints(r){
+    if(r.ceiling==null)return ''
+    const label=r.ceiling<0?t('Objectif impossible même sans loyer','Target out of reach even at zero rent','Meta imposible incluso sin alquiler'):
+      t('Loyer maximal pour atteindre la cible','Maximum rent to hit your target','Alquiler máximo para cumplir la meta')+' · '+price(Math.floor(r.ceiling))
+    const holes=r.empty.filter(k=>k!=='rent')
+    return `<div class="lease"><b>${label}</b>
+      <small>${t('Après hausse des dépenses','After cost increase','Tras el aumento de gastos')} +${s.shock} % · ${fields.saving} ${price(r.values.saving)}</small>
+      ${holes.length?`<small class="negative">${t('Calcul partiel, hors','Partial calculation excluding','Cálculo parcial sin')} ${holes.map(k=>fields[k].toLowerCase()).join(', ')}</small>`:''}</div>`
+  }
   function update(){
     const bad=$$('[data-cost]').find(el=>!el.validity.valid)
     if(bad){$('#bars').textContent=bad.validationMessage;$('#forecast').replaceChildren();return}
@@ -126,7 +135,8 @@ export function life({stage,current,search,notify,popup,go}){
       ${rows.map(r=>`<div class="outcome"><div class="spread wrap"><button class="text" data-open="${r.id}">${esc(r.p.name)} ↗</button>
        <strong class="${r.left<0?'negative':'accent'}">${price(r.left)}</strong><button class="chip" data-adjust="${r.id}">${adjust}</button></div>
        <div class="track"><div style="width:${r.ready?Math.min(100,r.total*100/Math.max(1,r.net)):0}%"></div></div>
-       <div class="spread wrap"><small>${title} · ${price(r.ready?r.net:null)}</small><small>${t('Dépenses','Expenses','Gastos')} · ${price(r.total)}</small></div>
+       <div class="spread wrap"><small>${title} · ${price(r.incomeKnown?r.net:null)}</small><small>${t('Dépenses','Expenses','Gastos')} · ${price(r.total)}</small></div>
+       ${constraints(r)}
        <details><summary>${n.budget} · ${expenses.length-r.empty.length}/${expenses.length}</summary>
        ${[...expenses,...(s.gross?['tax']:[])].map(k=>`<div class="spread wrap"><small>${fields[k]} ${r.ratio[k]?'× '+numeric(r.ratio[k],3):''}</small><b>${r.empty.includes(k)?'—':price(k==='tax'?r.withheld:r.values[k])}</b></div>`).join('')}</details>
        ${r.missing.length?`<small class="negative">${t('Indice absent, base retenue','Missing index, base used','Falta índice, se usa la base')} · ${r.missing.map(k=>fields[k]).join(', ')}</small>`:''}</div>`).join('')}
@@ -141,7 +151,9 @@ export function life({stage,current,search,notify,popup,go}){
     $('#forecast').innerHTML=!valid.length?`<small>${warning}</small>`:`<svg viewBox="0 0 400 160" preserveAspectRatio="none" aria-hidden="true"><path d="M0 ${y(0)}H400" stroke="#8599aa" stroke-dasharray="4 5"/>
       ${valid.map((r,i)=>`<path d="M4 ${y(r.values.cash-r.values.move)}L396 ${y(r.end)}" stroke="${colors[i]}" stroke-width="2.5"/><circle cx="396" cy="${y(r.end)}" r="4" fill="${colors[i]}"/>`).join('')}</svg>
       <div class="spread"><small>0</small><small>${s.months} ${units}</small></div>
-      ${valid.map((r,i)=>`<div><div class="spread wrap"><b style="color:${colors[i]}">${esc(r.p.name)}</b><strong>${price(r.end)}</strong></div><small>${left} · ${price(r.stress)} · ${t('Écart à la cible','Above/below target','Diferencia con el objetivo')} ${price(r.margin)}</small></div>`).join('')}`
+      ${valid.map((r,i)=>`<div><div class="spread wrap"><b style="color:${colors[i]}">${esc(r.p.name)}</b><strong>${price(r.end)}</strong></div><small>${left} · ${price(r.stress)} · ${t('Écart à la cible','Above/below target','Diferencia con el objetivo')} ${price(r.margin)}</small>
+        ${r.gap!=null?`<small class="block">${t('Réserve à ajouter pour ne jamais passer sous zéro','Extra cash needed to stay above zero','Reserva adicional para evitar saldo negativo')} · ${price(r.gap)}</small>`:''}
+        ${r.breakEven?`<small class="block">${t('Délai pour reconstituer les frais de départ','Time to recoup moving costs','Plazo para recuperar los gastos de mudanza')} · ${r.breakEven} ${units}</small>`:''}</div>`).join('')}`
   }
   function compare(){
     const ranked=countries.filter(p=>latest(p,metric)!==null).sort((a,b)=>latest(b,metric)-latest(a,metric))

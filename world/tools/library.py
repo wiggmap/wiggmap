@@ -71,6 +71,7 @@ for lang in ['fr','en','es']:
         doc=read(Path(path[1:]))
         hero=doc.xpath('//h1') or doc.xpath('//title')
         title=text(hero[0]).split(' · WiggMap')[0].strip()
+        if key.startswith('1966-') and not title.startswith('1966'):title='1966 · '+title
         if key in cities:
             nodes=doc.xpath('//article')
         else:

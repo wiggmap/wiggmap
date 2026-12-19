@@ -6,7 +6,7 @@ import {work,workTitle} from './lib/work.js'
 import {stories,storiesTitle} from './lib/stories.js'
 import {compass} from './lib/compass.js'
 import {connect} from './lib/connect.js'
-import {game, guess, drawGuesses, stamps} from './lib/game.js'
+import {game, guess, drawGuesses, stamps, passport} from './lib/game.js'
 import {parallel} from './lib/parallel.js'
 import {life, shortlist} from './lib/life.js'
 import { $, $$, names as n, t, lang, icon, esc, button, row, tile, mark, parent, kind, field, number, byValue, db, places, countries, cities, saved, store, normalize, seed, dayKey, load, fmt, usd, clock } from './lib/catalog.js'
@@ -514,6 +514,7 @@ function journal(){
       <div class="wrap">${short.map(id=>`<button class="chip" data-open="${id}">${esc(db[id].name)}</button>`).join('')}
       <button id="resume" class="text accent">${n.compare} →</button></div></div>`:''}
     <div class="spread wrap"><h3>${n.passport} · ${won.length}</h3><button class="pill" data-nav="game">${icon('gamepad-2',17)}${n.day}</button></div>
+    ${passport()}
     ${won.length?`<div class="wrap">${won.map(id=>`<button class="stamp" data-open="${id}">${icon('plane',27)}${esc(db[id].name)}<small>${parent(db[id]).iso} · ${Math.abs(db[id].lat).toFixed(2)}°</small></button>`).join('')}</div>`:`<div class="empty-note flex">${icon('ticket-check')}${t('Trouve le signal du jour pour obtenir ton premier tampon.','Find the daily signal to earn your first stamp.','Encuentra la señal del día y consigue tu primer sello.')}</div>`}
     <div class="wrap"><button class="text" data-action="about">${icon('info',17)}${n.source}</button>
     <button class="text" data-nav="stories">${storiesTitle} →</button><button class="text" data-nav="work">${workTitle} →</button>

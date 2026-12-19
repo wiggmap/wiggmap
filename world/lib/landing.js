@@ -46,6 +46,16 @@ export function landing(p,notify){
       gazette.append(el)
       return {x:x/1000-.5,y:y/1000-.5,el,id,airport,width:Math.max(28,name.length*6+(id?36:4))}
     })
+    // Measure once, outside the pan loop. Keep labels inside the map and away from controls.
+    function measure(){
+      if(!panel.isConnected)return
+      const meter=document.createElement('canvas').getContext('2d')
+      for(const q of nodes){
+        const css=getComputedStyle(q.el)
+        meter.font=css.fontWeight+' '+css.fontSize+' '+css.fontFamily
+        q.width=Math.ceil(meter.measureText(q.el.textContent).width)+(q.id?48:10)
+      }
+    }
     function draw(){
       if(!panel.isConnected)return
       w=scene.clientWidth;h=scene.clientHeight;size=Math.max(w,h)*scale
@@ -56,7 +66,7 @@ export function landing(p,notify){
       const taken=[]
       for(const q of nodes){
         const x=q.x*size+tx+w/2,y=q.y*size+ty+h/2
-        q.el.hidden=x<4||x>w-4||y<30||y>h-60||(!q.id&&(x<q.width/2||x>w-q.width/2))||
+        q.el.hidden=x<q.width/2||x>w-q.width/2||y<(h<370?60:75)||y>h-(h<370?67:92)||
           (!q.id&&(q.airport?panel.classList.contains('no-transit'):panel.classList.contains('no-town')))||
           taken.some(r=>Math.abs(x-r.x)<(q.width+r.width)/2+9&&Math.abs(y-r.y)<(q.id?32:25))
         if(q.el.hidden)continue
@@ -71,19 +81,47 @@ export function landing(p,notify){
       $('[data-action=map-in]',panel).disabled=scale>=5
       $('[data-action=map-out]',panel).disabled=scale<=1
     }
-    function zoom(factor){
+    const pointsDown=new Map()
+    let last,frame=0
+    function zoom(factor,x=0,y=0){
       const next=Math.max(1,Math.min(5,scale*factor))
-      tx*=next/scale;ty*=next/scale;scale=next;draw()
+      tx=x+(tx-x)*next/scale;ty=y+(ty-y)*next/scale;scale=next;draw()
     }
-    let drag
+    function position(){
+      const [a,b=a]=pointsDown.values()
+      if(!a)return
+      return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}
+    }
     scene.onpointerdown=e=>{
       if(e.target.closest('button'))return
       scene.setPointerCapture(e.pointerId)
-      drag=[tx-e.clientX,ty-e.clientY]
+      pointsDown.set(e.pointerId,e)
+      last=position()
     }
-    scene.onpointermove=e=>{if(drag){tx=drag[0]+e.clientX;ty=drag[1]+e.clientY;draw()}}
-    scene.onpointerup=scene.onpointercancel=()=>{drag=null}
-    scene.ondblclick=()=>zoom(1.5)
+    scene.onpointermove=e=>{
+      if(!pointsDown.has(e.pointerId))return
+      pointsDown.set(e.pointerId,e)
+      if(!frame)frame=requestAnimationFrame(()=>{
+        frame=0
+        if(!last)return
+        const current=position()
+        tx+=current.x-last.x;ty+=current.y-last.y
+        if(last.d>3&&current.d){
+          const rect=scene.getBoundingClientRect()
+          zoom(current.d/last.d,current.x-rect.left-w/2,current.y-rect.top-h/2)
+        }else draw()
+        last=current
+      })
+    }
+    scene.onpointerup=scene.onpointercancel=scene.onlostpointercapture=e=>{
+      pointsDown.delete(e.pointerId)
+      last=position()
+    }
+    scene.ondblclick=e=>{
+      if(e.target.closest('button'))return
+      const rect=scene.getBoundingClientRect()
+      zoom(1.5,e.clientX-rect.left-w/2,e.clientY-rect.top-h/2)
+    }
     scene.onkeydown=e=>{
       const delta={ArrowLeft:[35,0],ArrowRight:[-35,0],ArrowUp:[0,35],ArrowDown:[0,-35]}[e.key]
       if(delta){e.preventDefault();tx+=delta[0];ty+=delta[1];draw()}
@@ -111,9 +149,10 @@ export function landing(p,notify){
       }
       input.oninput()
     }
-    const observer=new ResizeObserver(draw)
+    document.fonts.ready.then(()=>{measure();draw()})
+    const observer=new ResizeObserver(()=>{measure();draw()})
     observer.observe(scene)
-    panel.dispose=()=>observer.disconnect()
+    panel.dispose=()=>{observer.disconnect();cancelAnimationFrame(frame)}
     panel.classList.add('landed')
     $('#planet').inert=true;$('#tools').inert=true
     draw()

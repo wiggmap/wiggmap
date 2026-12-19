@@ -1,13 +1,13 @@
-import { $, $$, names as n, t, icon, esc, button, parent, db, cities, clock, photo, dayKey, seed, store, fmt, byValue, field, number, usd } from './catalog.js'
+import { $, $$, names as n, t, icon, esc, button, parent, db, cities, clock, photo, dayKey, seed, store, fmt, byValue, lang } from './catalog.js'
 import {distance,project,equidistant} from './planet.js'
+import {latest,ref,numeric,climate,context,language} from './facts.js'
 const limit=5,target=350
 const daily=t('Signal du jour','Daily signal','Señal del día')
 const practice=t('Vol libre','Free flight','Vuelo libre')
 const friend=t('Même défi','Same challenge','Mismo reto')
 const another=t('Nouvelle partie','New round','Nueva partida')
 const guessTitle=t('Proposer une ville','Guess a city','Proponer una ciudad')
-const duelTitle=t('Le juste loyer','Rent radar','Duelo de alquileres')
-const choose=t('Où le loyer indiqué est-il le plus bas ?','Which place has the lower listed rent?','¿Dónde es más bajo el alquiler indicado?')
+const duelTitle=t('Cinq escales','Five stops','Cinco escalas')
 const north=t('N NE E SE S SO O NO','N NE E SE S SW W NW','N NE E SE S SO O NO').split(' ')
 
 const cache={}
@@ -47,6 +47,7 @@ export function game(api){
     api.share(url.href)
   }
   refresh()
+  if(p==='five')duel(api)
   if(!journey.finished)earth.fly(points.at(-1)||{lat:15,lon:20},1,350)
 }
 function refresh(){
@@ -76,6 +77,8 @@ function refresh(){
     <div class="flex pair">${done?`<button class="cta" data-open="${dest.id}">${n.open}${icon('arrow-right',17)}</button><button class="pill" id="another">${another}</button>`:`<button class="cta" id="attempt">${icon('crosshair',18)}${guessTitle}</button>`}</div>`
   if(done){
     if(won&&!stamps().includes(dest.id))store.write('stamps',[dest.id,...stamps()])
+    result.insertAdjacentHTML('beforeend',`<div class="wrap"><button class="text" data-read="${dest.id}">${n.read} ↗</button><button class="text" id="play-local">Connect ↗</button></div>`)
+    $('#play-local').onclick=()=>go('community',dest.id)
     world.fly(dest,1.24,900)
     $('#another').onclick=()=>go('game','',false,{challenge:crypto.getRandomValues(new Uint32Array(1))[0].toString(36)})
     $('#mission [data-nav=saved]').innerHTML=icon('ticket-check',18)+n.passport+' · '+stamps().length
@@ -93,6 +96,7 @@ export function guess(p){
   cache[key]={points,key}
   if(key===today)store.write('daily',cache[key])
   refresh()
+  if(p==='five')duel(api)
   if(!journey.finished)world.fly(p,Math.max(1,world.zoom),480)
 }
 export function drawGuesses(){
@@ -115,27 +119,96 @@ export function drawGuesses(){
   }).join('')
 }
 // Short evidence-based game. Only use same-source city rows with single USD values.
+const logbook=()=>{
+  const results=store.read('trails',[])
+  return Array.isArray(results)?results.filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.day)&&Number.isInteger(x.score)&&x.score>=0&&x.score<=5&&Array.isArray(x.ids)&&x.ids.length===5&&x.ids.every(id=>typeof id==='string'&&db[id]?.zone)):[]
+}
+export function passport(){
+  const pages=logbook()
+  if(!pages.length)return ''
+  return `<section class="surface stack" id="trails"><div class="spread wrap"><h3>${duelTitle}</h3>
+   <span class="accent">${t('Parcours','Journeys','Recorridos')} · ${pages.length}</span></div>
+   ${pages.slice(0,7).map(r=>`<div class="stack"><div class="spread"><b>${esc(r.day)}</b> <span>${r.score} / 5</span></div>
+    <div class="wrap">${r.ids.map(k=>`<button class="chip" data-open="${k}">${esc(db[k].name)}</button>`).join(' → ')}</div></div>`).join('')}</section>`
+}
+function winter(p){
+  const rad=Math.PI/180
+  return Math.round(1440/Math.PI*Math.acos(Math.max(-1,Math.min(1,Math.tan(p.lat*rad)*Math.tan(23.44*rad)))))
+}
+function chart(p){
+  const values=climate(p).months
+  return `<div class="game-chart" role="img" aria-label="${values.join(', ')} °C">
+    ${values.map((v,m)=>`<span><i style="height:${Math.max(3,28+v)}px;background:hsl(${Math.max(28,192-5*v)} 72% 72%)"></i>${new Intl.DateTimeFormat(lang,{month:'narrow',timeZone:'UTC'}).format(Date.UTC(2025,m,1))}</span>`).join('')}</div>
+    <small>1 · ${numeric(values[0])} °C　7 · ${numeric(values[6])} °C</small>`
+}
+// Canonical IDs, independent of user language. Only comparable pairs enter a round.
+export function itinerary(day){
+  const sorted=cities.filter(p=>p.lead).sort((a,b)=>a.id<b.id?-1:1)
+  const used=new Set()
+  const stops=[]
+  const prices=p=>latest(p,'food')
+  const ls=p=>context(p).languages
+  function add(ok,build){
+    const pool=sorted.filter(p=>!used.has(p.id))
+    const pairs=pool.flatMap(a=>pool.filter(b=>parent(a)!==parent(b)&&ok(a,b)).map(b=>[a,b]))
+    if(!pairs.length)throw Error('Missing comparable pairs')
+    const salt=day+'-'+stops.length
+    const [a,b]=pairs[seed(salt)%pairs.length]
+    used.add(a.id);used.add(b.id)
+    const pair=(seed('order-'+salt)&1)?[a,b]:[b,a]
+    stops.push({target:a,pair,...build(a,b)})
+  }
+  add((a,b)=>climate(a)&&climate(b)&&Math.abs(climate(a).months[0]-climate(b).months[0])>=9,a=>({
+    ask:t('À quelle escale appartient cette année de températures moyennes ?','Which city matches this year of monthly means?','¿A qué ciudad corresponde este año de temperaturas medias?'),
+    graphic:chart(a),source:'NOAA · 1991–2020',
+    value:p=>[0,6].map(m=>numeric(climate(p).months[m])+' °C').join(' / ')
+  }))
+  add((a,b)=>prices(a)>0&&prices(b)>prices(a)+8,()=>({
+    ask:t('Dans quel pays l’indice des prix alimentaires est-il le plus bas ?','Which country has the lower food price index?','¿En qué país es menor el índice de precios de alimentos?'),
+    source:ref('food')+' · EU27 = 100',
+    value:p=>parent(p).name+' · '+numeric(prices(p))
+  }))
+  add((a,b)=>ls(b).length&&ls(a).some(l=>!ls(b).includes(l)),(a,b)=>({
+    ask:t('Quelle destination a cette langue officielle ou de fait ?','Which destination has this official or de facto language?','¿Qué destino tiene este idioma oficial o de hecho?'),
+    graphic:`<h2 class="accent">${esc(language(ls(a).find(l=>!ls(b).includes(l))))}</h2>`,source:'Unicode CLDR 49',
+    value:p=>ls(p).map(language).join(', ')
+  }))
+  const origin=stops[2].target
+  add((a,b)=>distance(a,origin)+800<distance(b,origin),()=>({
+    ask:t('Quelle escale est la plus proche de ','Which stop is closest to ','¿Qué escala está más cerca de ')+origin.name+' ?',
+    source:t('À vol d’oiseau · sphère','Great circle · sphere','En línea recta · esfera'),
+    value:p=>fmt(distance(p,origin))+' km'
+  }))
+  add((a,b)=>winter(a)>winter(b)+120,()=>({
+    ask:t('Où le jour est-il le plus long au solstice de décembre ?','Where is there more daylight at the December solstice?','¿Dónde dura más el día en el solsticio de diciembre?'),
+    source:t('Estimation · horizon plat','Estimate · flat horizon','Estimación · horizonte plano'),
+    value:p=>Math.floor(winter(p)/60)+' h '+String(winter(p)%60).padStart(2,'0')
+  }))
+  return stops
+}
 function duel({popup,go}){
-  let round=0,score=0
-  const pool=cities.filter(p=>p.lead&&number(p,'rent')>0)
-  const pick=()=>pool[Math.floor(Math.random()*pool.length)]
+  let round=0,score=0,day=dayKey(),stops=itinerary(day),practice=false
   function next(){
-    let a=pick(),b=pick()
-    while(number(a,'rent')===number(b,'rent'))b=pick()
-    const pair=[a,b]
-    popup(duelTitle,`<div class="stack"><div class="spread"><b>${round+1} / 5</b><span>${score} pts</span></div>
-      <p>${choose}</p><div class="duel">${pair.map((p,i)=>`<button data-choice="${i}">${photo(p)}<b>${esc(p.name)}</b></button>`).join('')}</div>
-      <p class="small">${t('Habitations et quartiers variables. Estimations mensuelles WiggMap en USD.','Housing and areas vary. WiggMap monthly estimates in USD.','Viviendas y barrios diferentes. Estimaciones mensuales de WiggMap en USD.')}</p><div id="reveal"></div></div>`)
+    const {target,pair,ask,graphic,source,value}=stops[round]
+    popup(duelTitle,`<div class="stack round-game"><div class="spread"><b>${practice?another:day} · ${round+1} / 5</b><span>${score} pts</span></div>
+      <p>${esc(ask)}</p>${graphic||''}<div class="duel">${pair.map((p,i)=>`<button data-choice="${i}">${photo(p)}<b>${esc(p.name)}</b><small>${esc(parent(p).name)}</small></button>`).join('')}</div>
+      <small>${esc(source)}</small><div id="reveal" aria-live="polite"></div></div>`)
+    $('#modal').scrollTop=0
     $$('[data-choice]').forEach((el,i)=>el.onclick=()=>{
-      $$('[data-choice]').forEach(b=>b.disabled=true)
-      const right=number(pair[i],'rent')<number(pair[1-i],'rent')
+      $$('[data-choice]').forEach((b,j)=>{b.disabled=true;b.classList.toggle('correct',pair[j]===target)})
+      const right=pair[i]===target
       if(right)score++
       round++
-      $('#reveal').innerHTML=`<div class="stack"><h3 class="${right?'accent':'negative'}">${right?t('Bien vu !','Correct!','¡Correcto!'):t('Presque…','Not quite','Casi…')} · ${score}/${round}</h3>
-        ${pair.map(p=>`<div><b>${esc(p.name)} · ${usd(number(p,'rent'))}</b><p class="small">${esc(field(p,'rent').hint)}</p></div>`).join('')}
+      if(round===5&&!practice){
+        const pages=logbook()
+        if(!pages.some(r=>r.day===day))store.write('trails',[{day,score,ids:stops.map(s=>s.target.id)},...pages].slice(0,365))
+      }
+      $('#reveal').innerHTML=`<div class="stack"><h3 class="${right?'accent':'negative'}">${right?t('Bien vu !','Correct!','¡Correcto!'):t('À découvrir','Worth exploring','Por descubrir')} · ${score}/${round}</h3>
+        ${pair.map(p=>`<div class="spread wrap"><button data-open="${p.id}" class="text">${p===target?'✓ ':''}${esc(p.name)} ↗</button><b>${esc(value(p))}</b></div>`).join('')}
+        <div class="wrap"><button data-read="${target.id}" class="text accent">${n.read} ↗</button>${round===5?`<button data-nav="saved" class="chip">${n.passport}</button>`:''}</div>
         <div class="flex pair"><button class="pill" id="comparePair">${n.compare}</button><button class="cta" id="more">${round<5?t('Suite','Next','Siguiente'):another}</button></div></div>`
-      $('#more').onclick=round<5?next:()=>{round=score=0;next()}
-      $('#comparePair').onclick=()=>go('compare',a.id,false,{to:b.id})
+      $('#more').onclick=round<5?next:()=>{round=score=0;practice=true;stops=itinerary(crypto.getRandomValues(new Uint32Array(1))[0]);next()}
+      $('#comparePair').onclick=()=>go('compare',pair[0].id,false,{to:pair[1].id})
       $('#more').focus()
     })
   }

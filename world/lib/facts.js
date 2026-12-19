@@ -5,11 +5,18 @@ export async function prepare(){release=await fetchJSON('./data/evidence.json')}
 export const context=p=>release.countries[parent(p).id]
 export const climate=p=>release.climate[p.id]
 export const series=(p,k)=>context(p)?.[k]?.values||[]
-export const latest=(p,k)=>series(p,k).at(-1)??null
+// Comparison value always refers to a common period, never the latest non-null observation.
+export const latest=(p,k)=>{
+  const src=release.sources[k]
+  return src?series(p,k)[src.period.indexOf(src.basis)]??null:null
+}
 export const money=(x,unit='USD')=>x==null?'—':new Intl.NumberFormat(lang,{style:'currency',currency:unit,maximumFractionDigits:0}).format(x)
 export const numeric=(x,d=1)=>x==null?'—':x.toLocaleString(lang,{maximumFractionDigits:d})
 export const language=code=>new Intl.DisplayNames(lang,{type:'language'}).of(code)
 export const signal={
+ air:t('Exposition annuelle moyenne aux PM₂,₅','Annual mean exposure to PM₂.₅','Exposición media anual a PM₂,₅'),
+ homicide:t('Homicides intentionnels','Intentional homicides','Homicidios intencionales'),
+ renewables:t('Énergies renouvelables dans la consommation finale','Renewables in final energy use','Energías renovables en el consumo final'),
  annual:t('Salaire annuel en équivalent temps plein','Annual full-time equivalent salary','Salario anual equivalente a tiempo completo'),
  wage:t('Salaire annuel à pouvoir d’achat égal','Annual wage at purchasing power parity','Salario anual en paridad de poder adquisitivo'),
  minimum:t('Minimum mensuel brut','Gross monthly minimum','Mínimo mensual bruto'),
@@ -29,7 +36,7 @@ export const signal={
  climate:t('Températures mensuelles','Monthly temperatures','Temperaturas mensuales')
 }
 export const missing=t('Donnée manquante','Missing data','Dato no disponible')
-export const mapped=['wage','annual','prices','pop','life','net','jobless','inflation','urban']
+export const mapped=['wage','annual','prices','pop','life','net','jobless','inflation','urban','air','renewables','homicide']
 export function label(k,x){
   if(x==null)return '—'
   const unit=release.sources[k].unit
@@ -38,7 +45,7 @@ export function label(k,x){
   if(unit==='persons')return numeric(x,0)
   return numeric(x,k==='wage'?0:1)+(unit==='%'?' %':unit==='EU27=100'?'':' '+unit)
 }
-export const ref=k=>release.sources[k].source+' · '+release.sources[k].period.at(-1)
+export const ref=k=>release.sources[k].source+' · '+release.sources[k].basis
 const sub=t('Niveau national','Country level','Ámbito nacional')
 export function citation(k){
   const r=release.sources[k]
@@ -47,10 +54,14 @@ export function citation(k){
     wage:t('Moyenne en équivalent temps plein, dollars PPA constants de 2025. Ce montant ne se convertit pas en revenu disponible.','Full-time equivalent mean in constant 2025 PPP dollars. This is not take-home pay.','Media equivalente a tiempo completo en dólares PPA constantes de 2025. No es renta disponible.'),
     minimum:t('Minimum national brut harmonisé sur douze mois, premier semestre.','Gross national minimum adjusted to twelve months, first semester.','Mínimo nacional bruto ajustado a doce meses, primer semestre.'),
     climate:t('Calcul WiggMap sur les températures mensuelles NOAA sans drapeau de contrôle. Station la plus proche à 40 km au plus, au moins 24 années par mois de 1991 à 2020.','WiggMap means using unflagged NOAA monthly observations at the nearest station within 40 km with at least 24 years per month in 1991–2020.','Medias WiggMap de registros mensuales NOAA sin alerta, estación más cercana hasta 40 km con al menos 24 años por mes en 1991–2020.'),
+    homicide:t('Nombre pour 100 000 habitants. La couverture des registres varie. Cet indicateur national ne prédit pas la sécurité d’un quartier.','Per 100,000 people. Records vary in coverage. This national rate cannot predict neighborhood safety.','Por cada 100 000 habitantes. La cobertura de registros varía. La tasa nacional no predice la seguridad de un barrio.'),
+    air:t('Exposition moyenne de la population du pays aux particules fines. Aucune mesure locale en temps réel.','Population exposure to fine particles across the country. No live local measurements.','Exposición media nacional de la población a partículas finas. Sin mediciones locales en tiempo real.'),
+    languages:t('Statut national officiel ou de fait. Les langues régionales et le niveau individuel ne sont pas déduits.','Official or de facto national status. Regional languages and individual fluency are not inferred.','Estatus nacional oficial o de hecho. No se infieren idiomas regionales ni dominio individual.'),
     health:t('Part du financement national de la santé, distincte du prix d’une consultation.','Share of national health spending. A doctor’s fee cannot be inferred.','Proporción del gasto nacional en salud. No indica el precio de una consulta.'),
   }
-  const note=assumptions[k]||(r.unit==='EU27=100'?t('Indice national des prix. Union européenne = 100. Les prix locaux peuvent différer.','National price level relative to EU = 100. Local prices may differ.','Índice nacional de precios. Unión Europea = 100. Los precios locales pueden diferir.'):r.method)
-  return `<div class="footnote"><p>${esc(note)}</p><a class="text accent" target="_blank" rel="noopener noreferrer" href="${esc(r.href)}">${r.source} · ${esc(r.series)} ↗</a>
+  const note=assumptions[k]||(r.unit==='EU27=100'?t('Indice national des prix. Union européenne = 100. Les prix locaux peuvent différer.','National price level relative to EU = 100. Local prices may differ.','Índice nacional de precios. Unión Europea = 100. Los precios locales pueden diferir.'):signal[k]||r.method)
+  const kind={modelled:t('Estimation publiée','Published estimate','Estimación publicada'),computed:t('Calcul WiggMap','WiggMap calculation','Cálculo WiggMap'),classification:t('Répertoire','Directory','Directorio'),published:t('Série publiée','Published series','Serie publicada')}[r.type]
+  return `<div class="footnote"><b>${kind} · ${esc(r.unit)}</b><p>${esc(note)}</p><a class="text accent" target="_blank" rel="noopener noreferrer" href="${esc(r.href)}">${r.source} · ${esc(r.series)} ↗</a>
     <small>${r.release?t('Édition','Release','Edición')+' '+r.release+' · ':''}${t('Consulté le','Accessed','Consulta')} ${release.retrieved}</small></div>`
 }
 function fact(p,k){

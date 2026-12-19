@@ -48,7 +48,8 @@ export function budget(p,s=plan){
     }
   }
   const supplied=key=>int(override[key])||int(s[key])
-  const ready=supplied('pay')&&supplied('rent')&&(!s.gross||supplied('tax'))
+  const incomeKnown=supplied('pay')&&(!s.gross||supplied('tax'))
+  const ready=incomeKnown&&supplied('rent')
   const withheld=s.gross?cents(values.pay*values.tax/100):0
   const net=cents(values.pay-withheld+values.otherIncome)
   const total=cents(expenses.reduce((n,k)=>n+values[k],0))
@@ -56,5 +57,10 @@ export function budget(p,s=plan){
   const stress=ready?cents(net-total*(1+s.shock/100)):null
   const end=ready?cents(values.cash-values.move+stress*s.months):null
   const margin=ready?cents(stress-values.saving):null
-  return {values,net,total,left,stress,end,margin,withheld,missing,ratio,ready,empty:expenses.filter(k=>!supplied(k))}
+  // Invert the stress scenario. Round a rent ceiling downward so that a displayed
+  // ceiling never overstates affordability. A blank non-rent line remains a caveat.
+  const ceiling=incomeKnown&&supplied('saving')?Math.floor((100*(net-values.saving)/(100+s.shock)-total+values.rent)*100+1e-7)/100:null
+  const gap=ready&&supplied('move')&&supplied('cash')?cents(Math.max(0,values.move-values.cash,values.move-values.cash-stress*s.months)):null
+  const breakEven=ready&&supplied('move')&&values.move>0&&stress>0?Math.ceil(Math.round(values.move*100)/Math.round(stress*100)):null
+  return {values,net,total,left,stress,end,margin,withheld,missing,ratio,ready,incomeKnown,ceiling,gap,breakEven,empty:expenses.filter(k=>!supplied(k))}
 }
