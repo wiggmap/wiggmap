@@ -21,7 +21,7 @@ export function stories({stage,current,go}){
   let pick=current?.lead?current:current?.children.find(p=>p.lead)||order[seed(dayKey())%order.length]
   stage.innerHTML=`<section class="page-heading spread">
     <div><div class="eyebrow">${today} · ${order.length}</div><h1>${headline}</h1></div>
-    <a class="pill" href="/${lang}/indexchronicles.html">${archive} ↗</a>
+    <button class="pill" data-nav="archive">${archive} ↗</button>
     </section>
     <section id="story-focus"></section>
     <section class="story-library stack">
@@ -44,7 +44,7 @@ export function stories({stage,current,go}){
         <div class="spread"><div class="eyebrow">${String(index+1).padStart(2,'0')} / ${order.length}</div>
           <div class="flex">${button('prev-story','chevron-left',prev)}${button('next-story','chevron-right',next)}</div></div>
         <p>${esc(p.lead)}</p>
-        <div class="wrap"><a class="cta" href="${esc(p.guide)}">${n.read} ↗</a>
+        <div class="wrap"><button class="cta" data-read="${p.id}">${n.read} ↗</button>
         <button class="pill" id="storymap">${icon('earth',17)}${n.globe}</button></div>
       </div></article>`
     $('[data-action=prev-story]').onclick=()=>step(-1)

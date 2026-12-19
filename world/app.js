@@ -1,3 +1,6 @@
+import {readView,closeReader} from './lib/reader.js'
+import {landing,leave} from './lib/landing.js'
+import {prepare,latest,signal,mapped,label as measure,observations,thermal,bindThermal,ref} from './lib/facts.js'
 import {work,workTitle} from './lib/work.js'
 import {stories,storiesTitle} from './lib/stories.js'
 import {compass} from './lib/compass.js'
@@ -20,7 +23,7 @@ const earth=new Planet($('#planet'),{
     const p=byValue[hit?.value]
     hint.hidden=!p||view==='game'||!!e.target.closest('button')
     if(hint.hidden)return
-    hint.textContent=p.name+(filter && field(p,filter)?.value?' · '+field(p,filter).value:'')
+    hint.textContent=p.name+(filter?' · '+measure(filter,latest(p,filter)):'')
     hint.style.left=Math.min(e.clientX+16,innerWidth-hint.offsetWidth-12)+'px'
     hint.style.top=Math.min(e.clientY+18,innerHeight-65)+'px'
   },
@@ -99,7 +102,7 @@ function heading(){
     <nav aria-label="WiggMap">${[['home','compass'],['compare','scale'],['connect','users-round'],['game','gamepad-2']].map(([key,glyph])=>{
       const active=key===view||key==='home'&&['place','globe'].includes(view)
       return `<button data-nav="${key}" ${active?'class="active" aria-current="page"':''}>${icon(glyph,19)}${n[key]}</button>`
-    }).join('')}<button data-action="menu" aria-haspopup="dialog" class="${['stories','match','work','parallel'].includes(view)?'active':''}">${icon('layout-grid',19)}<span>${more}</span></button></nav>
+    }).join('')}<button data-action="menu" aria-haspopup="dialog" class="${['reader','archive','stories','match','work','parallel'].includes(view)?'active':''}">${icon('layout-grid',19)}<span>${more}</span></button></nav>
     <div class="flex"><button data-action="lang" class="lang" aria-label="Language">${icon('globe',18)}${lang.toUpperCase()}${icon('chevron-down',14)}</button>
     <button class="pill" id="journal" data-nav="saved" aria-label="${n.saved}">${icon('bookmark',18)}<span>${n.saved}</span>${saved.size?'<i></i>':''}</button></div>`
 }
@@ -224,7 +227,7 @@ function manual(text){
 function go(mode,id='',replace=false,params={}){
   const url=new URL(location.href)
   url.hash=''
-  for(const key of ['to','challenge','resume','topic'])url.searchParams.delete(key)
+  for(const key of ['to','challenge','resume','topic','story'])url.searchParams.delete(key)
   for(const [key,value] of Object.entries(params))url.searchParams.set(key,value)
   if(mode==='home')url.searchParams.delete('view')
   else url.searchParams.set('view',mode)
@@ -234,11 +237,13 @@ function go(mode,id='',replace=false,params={}){
   render()
 }
 function render(){
+  leave();closeReader()
   const url=new URL(location.href)
   const next=url.searchParams.get('view')
-  view=['stories','work','match','parallel','compare','game','saved','place','globe','connect'].includes(next)?next:'home'
+  view=['reader','archive','stories','work','match','parallel','compare','game','saved','place','globe','connect'].includes(next)?next:'home'
   current=db[url.searchParams.get('id')]
   target=db[url.searchParams.get('to')]
+  if(view==='reader')current=db[url.searchParams.get('story')]
   flight=view==='globe'&&current&&target&&current!==target?arc(current,target):[]
   cancelAnimationFrame(earth.frame)
   $('#planet').ariaLabel=n.globe+' · '+t('Flèches pour tourner, entrée pour sélectionner','Arrows to rotate, enter to select','Flechas para girar, intro para elegir')
@@ -256,6 +261,7 @@ function render(){
   if(view!=='globe'){earth.borders=false;earth.layer=false;earth.time=null;filter=''}
   if(['home','place','globe','game'].includes(view))loadPlanet()
   if(view==='home')home()
+  if(view==='reader'||view==='archive')readView({stage,go,popup,notify},view==='archive')
   if(view==='work')work({stage,current,go,notify})
   if(view==='stories')stories({stage,current,go})
   if(view==='match')compass({stage,search,go,popup})
@@ -278,6 +284,7 @@ document.addEventListener('click',e=>{
   const el=e.target.closest('button')
   if(!el||el.disabled)return
   const {nav,action,open,id,lang:locale}=el.dataset
+  if(el.dataset.read){go('reader','',false,{story:el.dataset.read});return}
   if(nav){
     const focus=view==='stories'?db[new URL(location.href).searchParams.get('id')]:current
     go(nav,['connect','compare','parallel','work','stories','globe'].includes(nav)?focus?.id:'')
@@ -320,13 +327,13 @@ function loadPlanet(){
     notify(t('Globe indisponible · recherche active','Globe unavailable · search is available','Globo no disponible · búsqueda activa'))
   })
 }
-if(!['work','stories','match','compare','connect','saved','parallel'].includes(new URL(location.href).searchParams.get('view')))loadPlanet()
-load().then(render).catch(error=>{
+if(!['reader','archive','work','stories','match','compare','connect','saved','parallel'].includes(new URL(location.href).searchParams.get('view')))loadPlanet()
+Promise.all([prepare(),load()]).then(render).catch(error=>{
   console.error(error)
   stage.innerHTML='<a href="" id="debug">'+t('Réessayer','Retry','Reintentar')+'</a>'
 })
 
-const layerLabels={natural:t('Terre','Earth','Tierra'),meal:t('Repas · USD','Meal · USD','Comida · USD'),rent:n.rent,sun:n.sun,crime:n.crime}
+const layerLabels={natural:t('Terre','Earth','Tierra'),...Object.fromEntries(mapped.map(k=>[k,signal[k]]))}
 const sunLabel=t('Jour et nuit','Day & night','Día y noche')
 function layers(){
   if(view!=='globe')go('globe',current?.id)
@@ -357,21 +364,21 @@ function globe(){
   }else earth.fly(current||earth,1,490)
 }
 function updateMap(){
-  const metrics=countries.map(p=>number(p,filter)).filter(Number.isFinite).sort((a,b)=>a-b)
+  const metrics=countries.map(p=>latest(p,filter)).filter(Number.isFinite).sort((a,b)=>a-b)
   const scale=new Uint8Array(1024)
   for(const p of countries){
-    const value=number(p,filter)
+    const value=latest(p,filter)
     if(value===null)continue
     const ratio=metrics.indexOf(value)/Math.max(1,metrics.length-1)
     scale.set([42+210*ratio,85+139*ratio,188-74*ratio,208],4*p.value)
   }
   earth.palette=scale
   earth.layer=!!filter
-  const label=v=>['salary','rent'].includes(filter)?usd(v):fmt(v)
+  const label=v=>measure(filter,v)
   const last=metrics.at(-1)
   $('#legend').innerHTML=`<div class="layers-box stack">
     ${filter?`<div><div class="spread"><b>${layerLabels[filter]}</b><button data-action="layers" aria-label="${n.layers}">${icon('sliders-horizontal',16)}</button></div>
-    <div class="spectrum"></div><div class="spread"><small>${label(metrics[0])}</small><small>${label(last)}</small></div><small>${t('Rang · estimations nationales','Rank · national estimates','Rango · estimaciones nacionales')}</small></div>`:''}
+    <div class="spectrum"></div><div class="spread"><small>${label(metrics[0])}</small><small>${label(last)}</small></div><small>${ref(filter)} · ${metrics.length}/${countries.length}</small></div>`:''}
     ${earth.time!==null?`<div><label>${sunLabel} · <output id="utc">${clock('UTC',earth.time)}</output> UTC<input id="time" type="range" min="0" max="1440" step="10" value="${solar}"></label></div>`:''}
     ${!filter&&earth.time===null?`<button class="chip" data-action="solar">${icon('sun',17)}${sunLabel}</button>`:''}
   </div>`
@@ -422,25 +429,31 @@ function place(){
   tools()
   earth.highlight=parent(p).value
   earth.borders=true
-  earth.fly(p,p.parent?3.5:p.children.length?2.2:1.55)
+  earth.fly(p,p.parent?2.32:1.8)
+  landing(p,notify)
 }
 function placeTab(){
   const p=current
-  const options={overview:t('Repères','Overview','Resumen'),cost:t('Quotidien','Daily life','Vida diaria'),read:t('Récit','Story','Relato')}
+  const options={overview:t('Repères','Overview','Resumen'),data:t('Données','Data','Datos'),cost:t('Quotidien','Daily life','Vida diaria'),read:t('Récit','Story','Relato')}
   $('#tabs').innerHTML=Object.entries(options).map(([k,label])=>`<button data-tab="${k}" aria-pressed="${tab===k}">${label}</button>`).join('')
   $$('[data-tab]').forEach(el=>el.onclick=()=>{tab=el.dataset.tab;placeTab()})
   const node=$('#facts')
   const near=parent(p).children.filter(k=>k!==p)
   const src=`<button class="text" data-action="about">${icon('info',15)}${estimate} · ${esc(p.updated||(!p.lead?'2026-03-17':n.source))}</button>`
-  const more=`<a class="text accent" href="${esc(p.guide)}">${p.lead?n.read:n.guide}${icon('arrow-up-right',16)}</a>`
+  const more=`<button class="text accent" data-read="${p.lead?p.id:parent(p).id}">${p.lead?n.read:n.guide}${icon('arrow-up-right',16)}</button>`
   if(tab==='overview'){
-    node.innerHTML=`${metricsHTML(p,['salary','rent','sun'])}
-      ${!field(p,'rent')?'<p>'+t('Les données structurées manquent pour cette ville. Consulte sa chronique.','This city has no structured estimates. Read its story.','Esta ciudad no tiene cifras estructuradas. Lee su crónica.')+'</p>':src}
+    node.innerHTML=`${p.zone?thermal(p):''}
       ${near.length?`<h3>${n.cities} · ${esc(parent(p).name)}</h3><div class="city-row">${near.map(k=>`<button data-open="${k.id}">${photo(k)}${esc(k.name)}</button>`).join('')}</div>`:''}
-      <p class="small">${esc(p.subtitle||'')}</p>
-      ${p.zone||p.children.length?`<div><button class="text accent" data-nav="parallel">${icon('clock-3',16)}${t('Vies parallèles','Parallel lives','Vidas paralelas')} →</button></div>`:''}${more}`
+      <div class="wrap reading-actions">${more}
+      ${p.zone||p.children.length?`<button class="text accent" data-nav="parallel">${icon('clock-3',16)}${shared} →</button>`:''}</div>
+      ${observations(p)}
+      <button class="text" id="see-data">${n.source} →</button>`
+    bindThermal(node,p)
+    $('#see-data').onclick=()=>$('[data-tab=data]').click()
+  }else if(tab==='data'){
+    node.innerHTML=observations(p,true)+src
   }else if(tab==='cost'){
-    node.innerHTML=`<p class="small">${esc(p.subtitle||estimate)}</p>
+    node.innerHTML=`<p class="small">${t('Archives éditoriales · périmètres et dates variables. Valeurs écartées des comparaisons.','Editorial archive · dates and definitions vary. Excluded from comparisons.','Archivo editorial · fechas y definiciones variables. No se usa para comparar.')}</p>
       ${metricsHTML(p,['salary','rent','utilities_monthly','electricity','mobile','transport_pass','coffee','meal','price_sqm','internet_mbps','sun','crime','health','healthcare','pollution','airport_access','english_level','expat_scene','min_wage','income_tax','vat','immigration','population'])}
       ${src}<div class="wrap"><button class="text accent" data-nav="work">${icon('briefcase-business',18)}${workTitle} →</button>${more}</div>`
   }else{
@@ -458,8 +471,11 @@ function placeTab(){
 }
 function about(){
   popup(n.source,`<div class="stack credits">
+    <p>${t('Données nationales issues de la Banque mondiale, de l’OCDE et d’Eurostat. Les couches représentent un seul indicateur à période constante. Les traces cartographiques proviennent de Natural Earth et GeoNames.','National data from World Bank, OECD and Eurostat. Layers show one measure for a fixed period. Cartography by Natural Earth and GeoNames.','Datos nacionales del Banco Mundial, la OCDE y Eurostat. Las capas muestran una medida para un periodo fijo. Cartografía de Natural Earth y GeoNames.')}</p>
+    <a class="text accent" href="./data/upstream.json">${n.source} · JSON ↗</a>
+    <h3>${t('Anciennes fiches','Legacy guides','Fichas anteriores')}</h3>
     <p>${t('Les chiffres sont des estimations éditoriales. Les tables pays sont datées du 17 mars 2026 dans Git. Les millésimes des observations peuvent différer. Ouvre une ligne pour voir la note d’origine.','These editorial estimates come from country tables dated March 17, 2026 in Git. Observation dates vary. Expand each row for its original note.','Las estimaciones proceden de tablas nacionales del 17 de marzo de 2026 en Git. Las fechas de observación varían. Abre cada fila para leer la nota original.')}</p>
-    <div class="wrap"><a class="chip" href="${source}">WiggMap · ${n.country} ↗</a>${current?`<a class="chip" href="${current.guide}">${esc(current.name)} ↗</a>`:''}</div>
+    <div class="wrap"><a class="chip" href="${source}">WiggMap · ${n.country} ↗</a>${current?`<a class="chip" href="?lang=${lang}&view=place&id=${current.id}">${esc(current.name)} ↗</a>`:''}</div>
     <p>${t('Sur 148 salaires chiffrés dans les résumés SEO, 145 diffèrent du tableau. Ces chiffres sont exclus des calculs, comme le loyer soudanais d’avant-guerre. L’accord entre langues ne constitue pas une vérification indépendante.', '145 of 148 pay figures in SEO summaries differ from the tables. These figures and the pre-war rent for Sudan are excluded from calculations. Agreement across translations is not independent verification.', '145 de los 148 salarios de los resúmenes SEO difieren de las tablas. Estas cifras y el alquiler anterior a la guerra en Sudán quedan excluidos de los cálculos. Las traducciones no son una verificación independiente.')}</p>
     <p>${t('La couleur indique le rang de la valeur parmi les pays renseignés. Les zones sans données conservent leur aspect naturel. Les frontières et les repères sont indicatifs.','Color shows rank among countries with data. Missing areas retain natural colors. Borders and markers are approximate.','El color indica el rango entre los países con datos. Las zonas sin datos mantienen sus colores naturales. Fronteras y marcadores orientativos.')}</p>
     <small>${t('Illustrations de destinations','Destination illustrations','Ilustraciones de destinos')} · WiggMap<br>
