@@ -4,7 +4,7 @@ const rad = Math.PI / 180, pad = 1.14
 const {sin, cos, asin, atan2, sqrt, abs, min, max} = Math
 export const clamp = (x, a, b) => min(b, max(a, x))
 export const wrap = x => ((x + 180) % 360 + 360) % 360 - 180
-export const reduce = matchMedia('(prefers-reduced-motion: reduce)')
+export const reduce = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')??{matches:true}
 export function project(p, lat, lon) {
   const a = lat*rad, b = p.lat*rad, l = (p.lon-lon)*rad
   return [cos(b)*sin(l), cos(a)*sin(b)-sin(a)*cos(b)*cos(l), sin(a)*sin(b)+cos(a)*cos(b)*cos(l)]
@@ -88,7 +88,7 @@ void main() {
   outColor=vec4(color,1.);
 }`
 
-function gpu(canvas, gl, images, cells) {
+export function gpu(canvas, gl, images, cells) {
   const prog = gl.createProgram()
   function compile(kind, code) {
     const shader=gl.createShader(kind)
@@ -124,7 +124,7 @@ function gpu(canvas, gl, images, cells) {
   const u=Object.fromEntries(['center','sun','picked','layer','borders'].map(k=>[k,uniform(k)]))
   let previous
   return (state, sun, moving)=>{
-    const size = min(moving?850:1680,Math.round(state.size*min(2,devicePixelRatio)))
+    const size = min(moving?850:1680,Math.round(state.size*min(2,state.dpr||globalThis.devicePixelRatio||1)))
     if(canvas.width!==size)canvas.height=canvas.width=size
     gl.viewport(0,0,size,size)
     if(previous!==state.palette){
@@ -143,10 +143,10 @@ function gpu(canvas, gl, images, cells) {
 function cellAt(x,y){ return clamp(Math.floor(y*2048),0,2047)*4096+(Math.floor(x*4096)&4095) }
 // A lower-resolution CPU renderer keeps navigation, data, and day/night usable
 // even without a GPU. It draws only when the view changes.
-function software(canvas, images, cells){
+export function software(canvas, images, cells){
   const ctx=canvas.getContext('2d')
   const textures=images.map(img=>{
-    const temp=document.createElement('canvas')
+    const temp=typeof document==='undefined'?new OffscreenCanvas(1536,768):document.createElement('canvas')
     temp.width=1536;temp.height=768
     const c=temp.getContext('2d')
     c.drawImage(img,0,0,1536,768)
@@ -164,9 +164,10 @@ function software(canvas, images, cells){
       const index=(Math.floor(u*1536)+min(767,Math.floor(v*768))*1536)*4
       const cell=cellAt(u,v),id=cells[cell],light=clamp(x*sun[0]+y*sun[1]+z*sun[2],0,1)
       const edge=s.borders && (id!==cells[cell+1]||id!==cells[cell+4096])
+      const shade=sqrt(light),rim=(1-z)**4*58
       for(let j=0;j<3;j++){
         const day=textures[0][index+j],night=textures[1][index+j],cloud=textures[2][index]
-        let c=(day+cloud*.46)*sqrt(light)+night*(1-light)+((1-z)**4)*(j+1)*58
+        let c=(day+cloud*.46)*shade+night*(1-light)+rim*(j+1)
         if(id && id!==255 && s.layer && s.palette[id*4+3]) c=.27*c+.73*s.palette[id*4+j]
         if(id===s.highlight&&id)c=.62*c+[15,97,76][j]
         frame.data[i*4+j]=edge?175:c
@@ -203,14 +204,90 @@ export class Planet {
   }
   async load(){
     const forceCPU=new URLSearchParams(location.search).has('lite')
+    const lean=forceCPU||navigator.connection?.saveData||innerWidth<600
+    const raster=loadRaster()
+    if(this.canvas.transferControlToOffscreen&&globalThis.Worker&&globalThis.createImageBitmap){
+      try{
+        const [cells,...blobs]=await Promise.all([raster,...['daymap','nightmap','clouds'].map(async name=>{
+          const response=await fetch('./media/'+name+(lean?'-small':'')+'.webp')
+          if(!response.ok)throw Error('Globe texture')
+          return response.blob()
+        })])
+        this.cells=cells
+        await this.offscreen(blobs,forceCPU)
+        return
+      }catch{
+        // A browser can support canvas transfer but lack a usable worker context.
+      }
+    }
+    return this.inline(await raster,forceCPU)
+  }
+  offscreen(blobs,lite){
+    return new Promise((resolve,reject)=>{
+      const worker=new Worker(new URL('./orbit-worker.js',import.meta.url),{type:'module'})
+      let active=true,started=false,busy=false,next
+      const timer=setTimeout(restore,10000)
+      const planet=this
+      function restore(){
+        if(!active)return
+        active=false
+        clearTimeout(timer)
+        worker.terminate()
+        planet.renderer=null
+        const replacement=document.createElement('canvas')
+        planet.canvas.replaceWith(replacement)
+        planet.canvas=replacement
+        delete planet.host.dataset.engine
+        if(started)planet.inline(planet.cells,lite).catch(err=>console.error(err))
+        else reject(Error('Using in-page globe'))
+      }
+      function send(){
+        if(!active||busy||!next)return
+        busy=true
+        worker.postMessage(next)
+        next=null
+      }
+      worker.onerror=e=>{e.preventDefault();restore()}
+      worker.onmessageerror=restore
+      worker.onmessage=({data})=>{
+        if(!active)return
+        if(data==='fallback')return restore()
+        if(data==='initialized'){
+          this.renderer=({lat,lon,zoom,size,highlight,layer,borders,palette},sun,moving)=>{
+            // While the worker is drawing, keep just the latest requested pose.
+            next={state:{lat,lon,zoom,size,highlight,layer,borders,palette,dpr:devicePixelRatio},sun,moving}
+            send()
+          }
+          if(this.size>0)this.paint()
+          else this.renderer({...this,size:1},[0,0,1],false)
+          return
+        }
+        if(!started){
+          started=true
+          clearTimeout(timer)
+          this.host.dataset.thread='worker'
+          this.host.dataset.engine=data
+          resolve()
+        }
+        busy=false
+        send()
+      }
+      try{
+        const canvas=this.canvas.transferControlToOffscreen()
+        worker.postMessage({canvas,lite,blobs,cells:this.cells},[canvas])
+      }catch{restore()}
+    })
+  }
+  async inline(cells,forceCPU){
+    this.host.dataset.thread='page'
     const gl=!forceCPU && this.canvas.getContext('webgl2',{alpha:true,antialias:false,premultipliedAlpha:false,depth:false})
     const small=!gl||navigator.connection?.saveData||innerWidth<600||gl.getParameter(gl.MAX_TEXTURE_SIZE)<4096
-    const [cells,...images]=await Promise.all([loadRaster(),...['daymap','nightmap','cloud'].map(async name=>{
+    const images=await Promise.all(['daymap','nightmap','cloud'].map(async name=>{
       const img=new Image()
       img.src='./media/'+(name==='cloud'?'clouds':name)+(small?'-small':'')+'.webp'
       await img.decode()
       return img
-    })])
+    }))
     this.cells=cells
     const fallback=()=>{
       if(gl && this.canvas.parentNode){
@@ -222,12 +299,12 @@ export class Planet {
       this.host.dataset.engine='2d'
       this.paint()
     }
-    if(!gl || gl.getParameter(gl.MAX_TEXTURE_SIZE)<4096) fallback()
+    if(!gl || gl.getParameter(gl.MAX_TEXTURE_SIZE)<4096)return fallback()
     else try{
       this.renderer=gpu(this.canvas,gl,images,cells)
       this.canvas.addEventListener('webglcontextlost',fallback,{once:true})
       this.host.dataset.engine='3d'
-    }catch(error){console.warn(error);fallback()}
+    }catch(error){console.warn(error);return fallback()}
     this.paint()
   }
   paint(moving=false){

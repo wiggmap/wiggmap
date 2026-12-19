@@ -12,17 +12,20 @@ with sync_playwright() as pw:
         }).observe({type:'longtask',buffered:true})""")
         page.goto('http://localhost:3000/world/?lang=fr'+('&lite' if lite else ''))
         page.wait_for_selector('#planet[data-engine]')
+        ready=page.evaluate("Math.round(performance.now())")
         page.wait_for_timeout(1200)
         sample=page.evaluate("""()=>{
           const a=performance.getEntriesByType('resource')
           return {
             engine:document.querySelector('#planet').dataset.engine,
+            thread:document.querySelector('#planet').dataset.thread,
             requests:a.length,bytes:a.reduce((s,v)=>s+v.decodedBodySize,0),
             external:a.filter(e=>new URL(e.name).origin!==location.origin).length,
             legacy:a.filter(e=>e.name.includes('/data/countries')||e.name.includes('/lib/cities-')).length,
             longTasks:window.delays||[],firstContent:Math.round(performance.getEntriesByName('first-contentful-paint')[0]?.startTime)
           }
         }""")
+        sample['ready']=ready
         print(width,json.dumps(sample),flush=True)
         assert not sample['external'] and not sample['legacy']
         assert sample['engine']==('2d' if lite else '3d')
