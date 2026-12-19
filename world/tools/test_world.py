@@ -406,6 +406,89 @@ class World(unittest.TestCase):
         p.wait_for_selector('.local-cover')
         self.assertIn('id=lisbon',p.url)
         self.assertNotIn('temp=',p.url)
+    def test_two_bases(self):
+        p=self.page
+        p.goto(BASE+'lang=fr&view=seasons&m=6&temp=20&lite')
+        p.wait_for_selector('#year-months')
+        status=p.evaluate("""async()=>{
+          const {annualRoute,solveSeasons}=await import('./lib/seasons.js')
+          // Independent oracle. One city for January and optionally one
+          // uninterrupted block elsewhere, including a December departure.
+          for(let seed=1;seed<=96;seed++){
+            const km=Array.from({length:5},(_,i)=>Array.from({length:5},(_,j)=>i===j?0:((17*i+31*j+seed)%100)+1))
+            const rows=Array.from({length:12},(_,m)=>km.map((_,i)=>({index:i,gap:(seed*i+13*m+seed)%44,inside:(seed+11*m+7*i)%5<3})))
+            const pin=seed%6-1,start=(seed*5)%12,limit=(seed*13)%191
+            const score=path=>{
+              if(pin!==-1&&path[start]!==pin)return Infinity
+              const distance=path.reduce((sum,id,m)=>sum+km[id][path[(m+1)%12]],0)
+              if(distance>limit)return Infinity
+              return path.reduce((total,id,m)=>total+(rows[m][id].inside?0:1e6)+rows[m][id].gap*1000,distance)
+            }
+            let best=Infinity
+            for(let a=0;a<5;a++){
+              best=Math.min(best,score(Array(12).fill(a)))
+              for(let b=0;b<5;b++)for(let m=1;m<=9;m++)for(let len=3;len<=9&&m+len<=12;len++){
+                best=Math.min(best,score(Array(12).fill(a).fill(b,m,m+len)))
+              }
+            }
+            const r=solveSeasons(rows,km,pin,start,limit)
+            if(score(r.order.map(x=>x.index))!==best||r.km!==best%1000)return ['incorrect split',seed]
+          }
+          for(let temp=-5;temp<=32;temp++)for(const band of [1,2,4]){
+            let feasible=-1
+            for(const limit of [0,5000,Infinity]){
+              const r=annualRoute({temp,band,pair:true,limit})
+              const ids=r.order.map(x=>x.p.id)
+              const moves=ids.filter((v,i)=>ids[(i+1)%12]!==v).length
+              if(r.inRange<feasible||r.km>limit||moves>2||ids.some(id=>ids.filter(k=>k===id).length<3))return [temp,band,limit]
+              feasible=r.inRange
+            }
+          }
+          return 'ok'
+        }""")
+        self.assertEqual(status,'ok')
+        p.click('#try-pair')
+        self.assertEqual(p.input_value('#pace'),'pair')
+        self.assertIn('Melbourne',p.inner_text('#change-year'))
+        p.fill('#km-limit','5000')
+        self.assertIn('8/12',p.inner_text('#stats-year'))
+        self.assertIn('Buenos Aires',p.inner_text('#change-year'))
+        self.assertIn('São Paulo',p.inner_text('#change-year'))
+        self.assertIn('3350',p.inner_text('#stats-year').replace('\u202f',''))
+        p.click('#try-pair')
+        self.assertEqual(p.locator('.base-run .base-0').count(),6)
+        p.fill('#pay','2700')
+        p.fill('#rent','1100')
+        p.fill('#food','300')
+        p.fill('#saving','950')
+        p.click('#between .base-1[data-base]')
+        p.fill('[data-edit=rent]','900')
+        p.click('#specific button.cta')
+        p.fill('#transfer','1800.50')
+        # 6 * 1300 + 6 * 1500 - 1800.50, relative to 12 * 1300.
+        def amounts():
+            return [x.replace('\u202f','').replace('\xa0','').replace('€','').replace(',','.') for x in p.locator('#annual-results b').all_inner_texts()]
+        self.assertEqual(amounts(),['14999.5','-600.5','5400'])
+        self.assertIn('partiel',p.inner_text('#annual-results'))
+        p.eval_on_selector('#shock',"el=>{el.value=10;el.dispatchEvent(new Event('input'))}")
+        self.assertEqual(amounts(),['13439.5','-480.5','3840'])
+        p.fill('#transfer','')
+        self.assertEqual(amounts(),['15240','3840'])
+        self.assertNotIn('2700',p.url)
+        self.assertNotIn('1800',p.evaluate('JSON.stringify(localStorage)'))
+        p.click('#back-year')
+        self.assertEqual(p.input_value('#km-limit'),'5000')
+        p.fill('#km-limit','0')
+        self.assertIn('1 ville',p.inner_text('#stats-year'))
+        p.click('#fixed')
+        p.fill('#search','lisbon')
+        p.click('#results [data-open=lisbon]')
+        self.assertEqual(p.locator('#year-months span').all_inner_texts(),['Lisbonne']*12)
+        p.click('#unlimited')
+        self.assertEqual(p.locator('[data-period="6"] span').inner_text(),'Lisbonne')
+        p.click('#season-talk')
+        self.assertNotIn('limit=',p.url)
+
     def test_from_climate(self):
         p=self.page
         for lang,w in [('fr',1366),('en',768),('es',360)]:

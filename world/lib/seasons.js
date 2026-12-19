@@ -8,6 +8,10 @@ const span=t('Tolérance','Tolerance','Margen')
 const pin=t('Fixer une escale','Pin a stop','Fijar escala')
 const short=t('Moins de kilomètres','Shorter trip','Menos kilómetros')
 const exact=t('Au plus près des degrés','Closest temperature','Temperatura más cercana')
+const pair=t('Deux villes max.','Up to two cities','Dos ciudades máx.')
+const settledRule=t('Un seul aller-retour au maximum. Chaque séjour dure au moins trois mois consécutifs, y compris à cheval sur le Nouvel An. Priorité au nombre de mois dans la marge, puis à l’écart moyen, puis aux kilomètres. Une seule ville peut gagner.',
+ 'At most one round trip. Each stay lasts at least three consecutive months and may span New Year. We maximize months in range, then minimize mean temperature error, then distance. A single city can win.',
+ 'Como máximo un viaje de ida y vuelta. Cada estancia dura al menos tres meses seguidos y puede cruzar el Año Nuevo. Se maximizan los meses dentro del margen, luego se minimizan la desviación media y la distancia. Puede ganar una sola ciudad.')
 const notes=t('La température est la moyenne du mois, nuits comprises. Elle provient des stations NOAA en 1991–2020. À défaut de valeur dans la marge, la ville la plus proche de la cible est indiquée en orange. L’escale fixée est toujours conservée.',
  'The monthly mean includes nights, using 1991–2020 NOAA station records. Where no city falls within the chosen range, the closest available temperature is shown in amber. A pinned stop always stays.',
  'La media mensual incluye las noches y procede de estaciones NOAA de 1991 a 2020. Si ningún destino entra en el margen, se muestra en ámbar la temperatura disponible más cercana. Una escala fijada siempre se mantiene.')
@@ -55,19 +59,58 @@ export function solveCycle(layers,km){
   }
   return {order,km:Math.floor(best/100000)}
 }
-export function annualRoute({temp,band,id,start,precise}){
+// One circular stay per city. Prefix sums let us evaluate every split without
+// allocating a calendar per candidate. One missed month outweighs all 12 gaps.
+export function solveSeasons(rows,km,pinned=-1,start=0,limit=Infinity){
+  const size=km.length
+  const sums=km.map((_,i)=>{
+    const a=[0]
+    for(let m=0;m<24;m++){
+      const r=rows[m%12][i]
+      a.push(a[m]+r.gap+(r.inside?0:100000))
+    }
+    return a
+  })
+  let score=Infinity,best
+  for(let i=0;i<size;i++){
+    const a=sums[i]
+    if((pinned<0||i===pinned)&&(a[12]<score||(a[12]===score&&best.km>0))){
+      score=a[12]
+      best={i,j:i,from:0,len:12,km:0}
+    }
+    for(let j=i+1;j<size;j++){
+      if(pinned>=0&&pinned!==i&&pinned!==j)continue
+      const b=sums[j],trip=km[i][j]+km[j][i]
+      if(trip>limit)continue
+      for(let from=0;from<12;from++){
+        const fixed=b[12]-a[from]+b[from]
+        for(let len=3;len<=9;len++){
+          if(pinned>=0&&(((start-from+12)%12<len?i:j)!==pinned))continue
+          const value=fixed+a[from+len]-b[from+len]
+          if(value<score||(value===score&&trip<best.km)){
+            score=value
+            best={i,j,from,len,km:trip}
+          }
+        }
+      }
+    }
+  }
+  const order=rows.map((r,m)=>r[(m-best.from+12)%12<best.len?best.i:best.j])
+  return {order,km:best.km}
+}
+export function annualRoute({temp,band,id,start,precise,pair,limit}){
   const pool=measured(),km=distances(pool)
-  const layers=Array.from({length:12},(_,m)=>{
-    const rows=pool.map((p,index)=>{
+  const calendar=Array.from({length:12},(_,m)=>pool.map((p,index)=>{
       const value=climate(p).months[m]
       const gap=Math.abs(Math.round(value*10)-temp*10)
       return {p,index,value,gap,inside:gap<=band*10}
-    })
-    if(id&&m===start)return rows.filter(r=>r.p.id===id)
+  }))
+  const pinned=pool.findIndex(p=>p.id===id)
+  const result=pair?solveSeasons(calendar,km,pinned,start,limit):solveCycle(calendar.map((rows,m)=>{
+    if(pinned>=0&&m===start)return [rows[pinned]]
     const minimum=Math.min(...rows.map(r=>r.gap))
     return rows.filter(r=>r.gap===minimum||(!precise&&r.inside))
-  })
-  const result=solveCycle(layers,km)
+  }),km)
   result.count=pool.length
   result.inRange=result.order.filter(r=>r.inside).length
   result.error=result.order.reduce((s,r)=>s+r.gap,0)/120
@@ -80,8 +123,8 @@ function parse(url){
   }
   const m=value('m',0,11,currentMonth()),band=value('band',1,4,2)
   const p=db[url.get('id')]
-  return {m,temp:value('temp',-5,32,20),band:[1,2,4].includes(band)?band:2,precise:url.get('pace')==='exact',
-    id:p&&climate(p)?p.id:'',start:value('start',0,11,m)}
+  return {m,temp:value('temp',-5,32,20),band:[1,2,4].includes(band)?band:2,precise:url.get('pace')==='exact',pair:url.get('pace')==='pair',
+    id:p&&climate(p)?p.id:'',start:value('start',0,11,m),limit:value('limit',0,40032,Infinity)}
 }
 export function storedRoute(){
   const raw=store.read('season',null)
@@ -89,9 +132,16 @@ export function storedRoute(){
   return parse(new URLSearchParams(raw))
 }
 function params(s){
-  const values={m:s.m,temp:s.temp,band:s.band,pace:s.precise?'exact':'short'}
+  const values={m:s.m,temp:s.temp,band:s.band,pace:s.pair?'pair':s.precise?'exact':'short'}
+  if(Number.isFinite(s.limit))values.limit=s.limit
   if(s.id){values.id=s.id;values.start=s.start}
   return values
+}
+export function seasonalPlan(query){
+  const s=parse(query)
+  if(!s.pair)return null
+  const route=annualRoute(s)
+  return {params:params(s),ids:route.order.map(r=>r.p.id)}
 }
 export function routeLink(){
   const s=storedRoute()
@@ -133,7 +183,7 @@ export function drawSeason(model){
 
 export function seasons({stage,earth,search,popup,go,notify}){
   const s=parse(new URL(location.href).searchParams)
-  let result,precise,compact
+  let result,precise,compact,settled
   const label=t('Une année en mouvement','A year in motion','Un año en movimiento')
   const target=t('Moyenne souhaitée','Target mean','Media deseada')
   const archive=t('Moyennes mensuelles','Monthly means','Medias mensuales')
@@ -146,7 +196,7 @@ export function seasons({stage,earth,search,popup,go,notify}){
     <label class="sr-season" for="degrees">${target}</label>
     <div class="temp-slider"><span>−5°</span><input id="degrees" min="-5" max="32" value="${s.temp}" type="range"><span>32°</span></div>
     <div class="spread wrap"><div class="wrap" aria-label="${span}" role="group">${[1,2,4].map(v=>`<button class="chip" data-band="${v}">± ${v}°</button>`).join('')}</div>
-    <select id="pace" aria-label="${t('Priorité','Priority','Prioridad')}"><option value="short">${short}</option><option value="exact">${exact}</option></select></div>
+    <select id="pace" aria-label="${t('Priorité','Priority','Prioridad')}"><option value="short">${short}</option><option value="pair">${pair}</option><option value="exact">${exact}</option></select></div>
     <div id="weather-post" aria-live="polite"></div>
     <div id="season-links" class="spread wrap"></div>
     </section>
@@ -157,8 +207,14 @@ export function seasons({stage,earth,search,popup,go,notify}){
      <button class="text" id="save-season">${icon('bookmark',16)}${n.saved}</button></div>
     <div id="year-months"></div>
     <div class="spread wrap"><small id="mileage"></small>
-    <small>${archive} · NOAA 1991–2020</small></div></section>`
-  $('#pace').value=s.precise?'exact':'short'
+    <small>${archive} · NOAA 1991–2020</small></div>
+    <div id="change-year" class="spread wrap"></div>
+    <div class="wrap" id="range-limit">
+      <label for="km-limit">${t('Aller-retour maximal','Round-trip limit','Límite de ida y vuelta')} · km</label>
+      <input id="km-limit" type="number" step="1" min="0" max="40032" inputmode="numeric" placeholder="${t('Sans limite','No limit','Sin límite')}" value="${Number.isFinite(s.limit)?s.limit:''}">
+      <button class="text" id="unlimited">${t('Sans limite','No limit','Sin límite')}</button>
+    </div></section>`
+  $('#pace').value=params(s).pace
   function present(){
     const {p,value,inside}=result.order[s.m]
     chosen=p
@@ -174,10 +230,11 @@ export function seasons({stage,earth,search,popup,go,notify}){
       <div class="spread wrap"><div><small>${esc(parent(p).name)}</small><button data-open="${p.id}">${esc(p.name)} ↗</button></div>
       <div class="season-number ${inside?'accent':'negative'}">${temperature(value)}</div></div></div>`
     if(!inside)$('#weather-post .season-number').insertAdjacentHTML('beforeend','<small class="block">'+outside+'</small>')
-    $('#season-links').innerHTML=`<button class="text" data-read="${p.id}">${icon('book-open',16)}${n.read}</button>
+    $('#season-links').innerHTML=`<button class="text" data-read="${p.lead?p.id:parent(p).id}">${icon('book-open',16)}${p.lead?n.read:n.guide}</button>
       <button class="text" id="season-money">WiggLife ↗</button><button class="text" id="season-talk">Connect ↗</button>`
     $('#season-talk').onclick=()=>go('community',p.id)
     $('#season-money').onclick=()=>{
+      if(s.pair)return go('compare',s.id,false,params(s))
       const other=result.order.slice(s.m+1).concat(result.order.slice(0,s.m)).find(r=>r.p!==p)?.p
       go('compare',p.id,false,other?{to:other.id}:{})
     }
@@ -190,8 +247,20 @@ export function seasons({stage,earth,search,popup,go,notify}){
     $('#year-months').innerHTML=result.order.map((r,i)=>`<button data-period="${i}" aria-label="${esc(month(i)+' · '+r.p.name+' · '+temperature(r.value)+(r.inside?'':' · '+outside))}" aria-pressed="${s.m===i}" class="${r.inside?'':'outside'}">
       <small>${month(i,'short')}</small><strong>${numeric(r.value)}°</strong><span>${esc(r.p.name)}</span></button>`).join('')
     $$('[data-period]').forEach(b=>b.onclick=()=>step(+b.dataset.period))
-    const difference=precise.km-compact.km
-    $('#mileage').textContent=(s.precise?exact:short)+' · '+t('Écart moyen','Mean deviation','Desviación media')+' '+temperature(result.error)+(difference>0?' · '+fmt(difference)+' km '+t('de différence entre les deux parcours','between the two routes','de diferencia entre las rutas'):'')
+    const difference=s.pair?0:precise.km-compact.km
+    $('#mileage').textContent=(s.pair?pair:s.precise?exact:short)+' · '+t('Écart moyen','Mean deviation','Desviación media')+' '+temperature(result.error)+(difference>0?' · '+fmt(difference)+' km '+t('de différence entre les deux parcours','between the two routes','de diferencia entre las rutas'):'')
+    const bases=[...new Set(settled.order.map(row=>row.p))]
+    const split=bases.map(city=>esc(city.name)+' · '+settled.order.filter(r=>r.p===city).length+' '+t('mois','mo.','meses')).join('  /  ')
+    $('#range-limit').hidden=!s.pair
+    $('#change-year').innerHTML=`<div aria-live="polite"><div class="eyebrow">${t('Un aller-retour maximum','One round trip at most','Como máximo una ida y vuelta')}</div>
+     <h2>${split}</h2><small>${s.pair?settledRule:fmt(settled.km)+' km · '+settled.inRange+'/12 '+t('mois dans la marge','months in range','meses dentro del margen')}</small></div>
+     <button id="try-pair" class="pill">${s.pair?t('Chiffrer mon année','Budget my year','Calcular mi año'):t('Essayer ce rythme','Try this pace','Probar este ritmo')} ${icon('arrow-right',16)}</button>`
+    $('#try-pair').onclick=()=>{
+      if(s.pair)return $('#season-money').click()
+      $('#pace').value='pair';choose()
+      $('#year-months').scrollIntoView({block:'center'})
+      $('#try-pair').focus({preventScroll:true})
+    }
     positions=[result.order[s.m],...result.order.filter(r=>r.p!==p)].filter((r,i,rows)=>rows.findIndex(x=>x.p===r.p)===i)
     legs=result.order.flatMap(({p},i)=>{
       const other=result.order[(i+1)%12].p
@@ -207,13 +276,19 @@ export function seasons({stage,earth,search,popup,go,notify}){
     if(!key&&$('#weather-post').getBoundingClientRect().top<0)$('#weather-post').scrollIntoView({block:'center'})
     $(key?'#'+key:'[data-period="'+m+'"]').focus({preventScroll:true})
   }
-  function compute(){
-    compact=annualRoute({...s,precise:false})
-    precise=annualRoute({...s,precise:true})
-    result=s.precise?precise:compact
+  function choose(){
+    s.pair=$('#pace').value==='pair'
+    s.precise=$('#pace').value==='exact'
+    result=s.pair?settled:s.precise?precise:compact
     present()
   }
-  $('#season-info').onclick=()=>popup(n.source,`<div class="stack"><p>${notes}</p><p>${math}</p>
+  function compute(){
+    compact=annualRoute({...s,pair:false,precise:false})
+    precise=annualRoute({...s,pair:false,precise:true})
+    settled=annualRoute({...s,pair:true})
+    choose()
+  }
+  $('#season-info').onclick=()=>popup(n.source,`<div class="stack"><p>${s.pair?settledRule:notes}</p><p>${math}</p>
    <b>${result.count} / ${cities.length} · ${n.cities}</b>
    <p>${esc(chosen.name)} · ${esc(climate(chosen).name)} · ${numeric(climate(chosen).distance)} km · ${climate(chosen).samples[s.m]}/30</p>${citation('climate')}</div>`)
   let requested
@@ -224,7 +299,20 @@ export function seasons({stage,earth,search,popup,go,notify}){
       if(e.target.isConnected)compute()
     })
   }
-  $('#pace').onchange=e=>{s.precise=e.target.value==='exact';result=s.precise?precise:compact;present()}
+  $('#pace').onchange=choose
+  const limit=$('#km-limit')
+  limit.onchange=()=>{
+    if(limit.validity.valid)return
+    limit.value=Number.isFinite(s.limit)?s.limit:''
+    $('#try-pair').disabled=false
+  }
+  limit.oninput=()=>{
+    if(!limit.validity.valid){limit.reportValidity();$('#try-pair').disabled=true;return}
+    s.limit=limit.value===''?Infinity:+limit.value
+    settled=annualRoute({...s,pair:true})
+    choose()
+  }
+  $('#unlimited').onclick=()=>{limit.value='';limit.oninput();limit.focus()}
   $$('[data-band]').forEach(b=>b.onclick=()=>{s.band=+b.dataset.band;compute()})
   $('#fit-path').onclick=()=>earth.fly(chosen,1.05,500)
   $('#fixed').onclick=()=>{

@@ -93,7 +93,7 @@ export function number(p,metric){
   if(!/^~?\$\d{1,4}(?:[., \u00a0]\d{3})?(?:\/(?:mo|mois|mes))?$/.test(text))return null
   return Number(text.replace(/\D/g,''))
 }
-export const photo=(p,cls='')=>`<img alt="" class="${cls}" src="${esc(p.photo)}" loading="lazy" decoding="async">`
+export const photo=(p,cls='',hero=false)=>`<img alt="" class="${cls}" src="${esc(p.photo)}" ${hero?'loading="eager" fetchpriority="high"':'loading="lazy"'} decoding="async">`
 export const mark=p=>button('save',saved.has(p.id)?'bookmark-check':'bookmark',saved.has(p.id)?t('Retirer du carnet','Remove from journal','Quitar del cuaderno'):t('Garder dans mon carnet','Save to journal','Guardar en mi cuaderno'),'round mark','data-id="'+p.id+'" aria-pressed="'+saved.has(p.id)+'"')
 export function tile(p){
   return `<article class="tile">${photo(p)}<button class="tilelink" data-open="${p.id}"><b>${esc(p.name)}</b><span>${icon('map-pin',14)} ${esc(kind(p))}</span></button>${mark(p)}</article>`

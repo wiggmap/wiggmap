@@ -70,8 +70,8 @@
 @media(max-width:900px){.profile-cut{bottom:54px;padding:8px}.profile-cut svg{height:40px}.map-base a{font-size:10px}.profile-cut small{font-size:11px}}
 .reading-head{padding:18px 0}
 .portrait-lede{isolation:isolate;position:relative;overflow:hidden;border-radius:26px;min-height:clamp(350px,53svh,700px);padding:clamp(22px,4vw,82px);align-items:flex-end}
-.portrait-lede img,.portrait-lede:before{content:'';position:absolute;inset:0;width:100%;height:100%;z-index:-2}
-.portrait-lede:before{background:linear-gradient(6deg,#020b16 2%,#06121dad 42%,transparent 99%);z-index:-1}
+.portrait-lede img,.portrait-lede:before{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
+.portrait-lede:before{content:'';background:linear-gradient(6deg,#020b16 2%,#06121dad 42%,transparent 99%);z-index:-1}
 .portrait-lede h1{font:italic clamp(44px,5.1vw,104px)/1.01 Instrument,Georgia,serif;letter-spacing:-.02em;max-width:23ch;margin:18px 0 24px;text-wrap:balance}
 .reader{max-width:1650px;margin:auto}
 .book-grid{display:grid;grid-template-columns:clamp(200px,19vw,285px) minmax(0,765px);gap:clamp(26px,5vw,120px);align-items:start;padding:56px 2vw 120px}
@@ -297,3 +297,30 @@ body[data-view=seasons] #stage{padding:0 var(--margin)}
 .page-menu [data-nav=seasons] small{font-weight:450;color:#e3edf8;font-size:14px}
 #year-title em{margin-left:.06em}
 .season-number small{font-size:12px}
+/* Annual stays share their colour with the monthly budget ribbon. */
+#change-year{margin-top:24px;padding-top:24px;border-top:1px solid var(--hair);gap:18px}
+#change-year>div{flex:1 1 540px;min-width:0}
+#change-year h2{margin:12px 0;font-size:clamp(23px,2.1vw,38px)}
+#change-year small{display:block;max-width:84ch;line-height:1.55}
+#range-limit{font-size:14px;margin-top:18px;gap:12px}
+#km-limit{max-width:10em;padding:8px 12px}
+#range-limit .text{color:var(--mint)}
+#between{background:linear-gradient(115deg,#113237eb,#121f31ed);gap:14px}
+#between .wrap{gap:12px 20px}
+#between .text{text-align:left;min-height:32px;flex-wrap:wrap}
+#between label{font-size:14px}
+#between input{display:block;width:100%;margin-top:6px;padding:8px 12px}
+#annual-results{gap:10px;font-size:15px}
+#annual-results b{font-size:19px;font-variant-numeric:tabular-nums}
+.base-run{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;text-align:center}
+.base-run>span{border-top:5px solid currentColor;padding-top:6px;font-size:13px;border-radius:4px}
+.base-0{color:var(--mint)}
+.base-1{color:#ffcd94}
+@media(max-width:1130px){
+ .base-run{grid-template-columns:repeat(6,minmax(0,1fr));row-gap:12px}
+}
+@media(max-width:520px){
+ #range-limit label{width:100%}
+ #annual-results .spread{align-items:flex-start}
+ .base-run>span{font-size:12px}
+}

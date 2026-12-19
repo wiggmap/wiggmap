@@ -241,7 +241,7 @@ function manual(text){
 function go(mode,id='',replace=false,params={}){
   const url=new URL(location.href)
   url.hash=''
-  for(const key of ['to','challenge','resume','topic','story','temp','m','band','pace','start'])url.searchParams.delete(key)
+  for(const key of ['to','challenge','resume','topic','story','temp','m','band','pace','start','limit'])url.searchParams.delete(key)
   for(const [key,value] of Object.entries(params))url.searchParams.set(key,value)
   if(mode==='home')url.searchParams.delete('view')
   else url.searchParams.set('view',mode)
@@ -252,6 +252,9 @@ function go(mode,id='',replace=false,params={}){
 }
 function render(){
   leave();closeReader()
+  clearTimeout(noticeTimer)
+  $('#toast').classList.remove('visible')
+  $('#toast').textContent=''
   const url=new URL(location.href)
   const next=url.searchParams.get('view')
   view=['seasons','community','reader','archive','stories','work','match','parallel','compare','game','saved','place','globe','connect'].includes(next)?next:'home'

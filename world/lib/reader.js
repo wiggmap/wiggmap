@@ -20,7 +20,7 @@ export async function readView({stage,go,popup,notify},archive=false){
     if(archive||!key)return browse(host)
     const article=Object.hasOwn(index,key)?index[key]:null
     if(!article&&!db[key])return browse(host)
-    const p=db[article?.place||key]
+    const p=article?db[article.place||key]:parent(db[key])
     let html,review
     if(article){
       ;[html,review]=await Promise.all([fetchJSON('./library/'+key+'-'+lang+'.json'),corrections(key)])
@@ -48,7 +48,7 @@ export async function readView({stage,go,popup,notify},archive=false){
         <button class="pill" data-nav="archive">${icon('book-open',17)}${title}</button>
         <div class="flex">${depth>.03&&depth<.98?`<button id="resume-reading" class="chip">${readOn} ${Math.round(depth*100)}%</button>`:''}
         ${button('share','share-2',n.link)}${p?mark(p):''}</div></div>
-      <header class="spread portrait-lede">${photo(article||p)}
+      <header class="spread portrait-lede">${photo(article||p,'',true)}
         <div><div class="eyebrow">WiggMap · ${article?t('Les Chroniques','Chronicles','Crónicas'):n.guide}</div>
         <h1>${esc(caption)}</h1>
         <div class="wrap"><b>Wigg</b> · ${article?.date||t('Archive','Archive','Archivo')} · ~${minutes} min · ${t('Illustration','Illustration','Ilustración')}</div></div></header>

@@ -62,5 +62,19 @@ export function budget(p,s=plan){
   const ceiling=incomeKnown&&supplied('saving')?Math.floor((100*(net-values.saving)/(100+s.shock)-total+values.rent)*100+1e-7)/100:null
   const gap=ready&&supplied('move')&&supplied('cash')?cents(Math.max(0,values.move-values.cash,values.move-values.cash-stress*s.months)):null
   const breakEven=ready&&supplied('move')&&values.move>0&&stress>0?Math.ceil(Math.round(values.move*100)/Math.round(stress*100)):null
-  return {values,net,total,left,stress,end,margin,withheld,missing,ratio,ready,incomeKnown,ceiling,gap,breakEven,empty:expenses.filter(k=>!supplied(k))}
+  return {values,net,total,left,stress,end,margin,withheld,missing,ratio,ready,incomeKnown,ceiling,gap,breakEven,hasGoal:supplied('saving'),empty:expenses.filter(k=>!supplied(k))}
+}
+// A seasonal plan occupies one home at a time. Compare the same 12 months
+// to staying in January's city, independent of the static forecast horizon.
+export function mobility(ids,rows,overhead){
+  const stops=ids.map(id=>rows.find(r=>r.id===id))
+  if(ids.length!==12||stops.some(r=>!r?.ready))return null
+  const sum=f=>cents(stops.reduce((a,r)=>a+f(r),0))
+  const before=sum(r=>r.stress),cost=int(overhead)?+overhead:null
+  const base=cents(12*stops[0].stress)
+  const target=stops.every(r=>r.margin!==null&&r.hasGoal)?sum(r=>r.values.saving):null
+  const net=cost===null?null:cents(before-cost)
+  return {before,base,net,delta:net===null?null:cents(net-base),
+    allowance:target===null?null:cents(before-target),
+    empty:[...new Set(stops.flatMap(r=>r.empty))],missing:[...new Set(stops.flatMap(r=>r.missing))]}
 }

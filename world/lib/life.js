@@ -1,7 +1,8 @@
 import {plans,casebook} from './casebook.js'
-import {$, $$, names as n,t,icon,esc,button,kind,db,places,countries,saved,store,photo,parent} from './catalog.js'
+import {$, $$, names as n,t,lang,icon,esc,button,kind,db,places,countries,saved,store,photo,parent} from './catalog.js'
 import {latest,signal,mapped,label,ref,citation,money,numeric} from './facts.js'
-import {plan as s,profiles,homeTypes,fields,expenses,budget} from './plan.js'
+import {plan as s,profiles,homeTypes,fields,expenses,budget,mobility} from './plan.js'
+import {seasonalPlan} from './seasons.js'
 
 const safe=items=>Array.isArray(items)?[...new Set(items.filter(id=>typeof id==='string'&&db[id]))].slice(0,4):[]
 export function shortlist(){return safe(store.read('shortlist',[]))}
@@ -42,7 +43,10 @@ export function life({stage,current,search,notify,popup,go}){
   const other=db[url.searchParams.get('to')]
   if(current&&other&&current!==other)selection=[current.id,other.id]
   else if(current&&!selection.includes(current.id))selection=safe([current.id,...(current.parent?parent(current).children.map(c=>c.id):[]),...selection]).slice(0,3)
-  if(selection.length===1)selection.push(selection[0]==='lisbon'?'kyoto':'lisbon')
+  const season=seasonalPlan(url.searchParams)
+  const bases=[...new Set(season?.ids)]
+  if(season)selection=[...bases]
+  else if(selection.length===1)selection.push(selection[0]==='lisbon'?'kyoto':'lisbon')
   stage.innerHTML=`<section class="page-heading spread">
     <div><div class="eyebrow">WiggLife</div><h1>${t('Vivre où','Where to live','Dónde vivir')}<em>${t(' demain ?',' next?',' mañana?')}</em></h1></div>
     <div class="wrap"><button class="pill" id="casebook">${icon('file-text',17)}${casebook}</button><button class="pill" data-nav="match">${icon('sparkles',18)}WiggMatch</button><button class="cta" id="keep">${icon('bookmark',17)}${save}</button></div></section>
@@ -50,6 +54,7 @@ export function life({stage,current,search,notify,popup,go}){
     <aside class="surface stack" id="calculator"></aside>
     <div class="stack life-right">
       <div id="short"></div>
+      <section id="between" class="surface stack" hidden></section>
       <section id="bars" class="surface stack"></section>
       <section class="surface stack">
         <div class="spread wrap"><h2>${trajectory}</h2><select aria-label="${trajectory}" id="months">${options(Object.fromEntries([6,12,24,36,60].map(m=>[m,m+' '+units])),s.months)}</select></div>
@@ -61,6 +66,48 @@ export function life({stage,current,search,notify,popup,go}){
       <select id="measure" aria-label="${indicator}">${options(Object.fromEntries([...mapped,'minimum','food','travel','fun','school','health','electric'].map(k=>[k,signal[k]])),metric)}</select>
       <div id="pairs"></div><details><summary>${n.source}</summary><div id="foot"></div></details><div id="ranking"></div></section>
     </div></div>`
+  const between=$('#between')
+  const clearFare=()=>{if($('#transfer'))$('#transfer').value=''}
+  if(season){
+    const months=new Intl.DateTimeFormat(lang,{month:'short',timeZone:'UTC'})
+    between.innerHTML=`<div class="spread wrap"><h2>${t('Mon année à','My year at','Mi año a')} ${season.params.temp} °C</h2>
+      <button id="back-year" class="text accent">${icon('earth',17)}${t('Retour au parcours','Back to route','Volver a la ruta')}</button></div>
+      <div class="base-run">${season.ids.map((id,i)=>`<span class="base-${bases.indexOf(id)}" title="${esc(db[id].name)}">${months.format(Date.UTC(2020,i,1))}<span class="sr-season"> · ${esc(db[id].name)}</span></span>`).join('')}</div>
+      <div class="wrap">${bases.map((id,i)=>`<button class="text base-${i}" data-base="${id}">${esc(db[id].name)} · ${season.ids.filter(k=>k===id).length} ${units} ${icon('sliders-horizontal',15)} ${adjust}</button>`).join('')}</div>
+      <label>${t('Tous les frais de mobilité sur un an','Total mobility costs this year','Gastos de movilidad de todo el año')} · <span id="fare-unit"></span>
+      <input id="transfer" type="number" step=".01" min="0" max="99999999" inputmode="decimal" autocomplete="off"></label>
+      <div id="annual-results" class="stack" aria-live="polite"></div>
+      <small>${t('Un loyer par mois. Inclus ici les trajets, les installations et tout double loyer. Ce montant temporaire reste hors du dossier exporté. Réserve et installation des scénarios fixes exclues.',
+      'One home each month. Include travel, moving costs and any overlapping rent here. This temporary amount is excluded from file exports. Fixed-scenario cash and moving costs are excluded.',
+      'Un alquiler al mes. Incluye viajes, mudanzas y alquileres simultáneos aquí. Este importe temporal queda fuera del archivo exportado. No se incluyen la reserva ni la mudanza de los escenarios fijos.')}</small>`
+    $('#back-year').onclick=()=>go('seasons',season.params.id,false,season.params)
+    $$('[data-base]').forEach(b=>b.onclick=()=>customize(b.dataset.base))
+    $('#transfer').oninput=update
+  }
+  function yearBudget(rows,bad){
+    if(!season)return
+    between.hidden=!bases.every(id=>selection.includes(id))
+    if(between.hidden)return
+    const result=$('#annual-results'),fare=$('#transfer')
+    $('#fare-unit').textContent=s.currency
+    const invalid=bad||(!fare.validity.valid&&fare)
+    if(invalid){result.textContent=invalid.validationMessage;return}
+    const r=mobility(season.ids,rows,fare.value)
+    if(!r){result.innerHTML=`<small>${warning}</small>`;return}
+    const line=(label,v)=>`<div class="spread wrap"><span>${label}</span><b class="${v<0?'negative':'accent'}">${money(v,s.currency,2)}</b></div>`
+    const annual=t('Solde annuel avec mobilité','Annual balance including mobility','Saldo anual con movilidad')
+    const prior=t('Solde hors mobilité','Balance before mobility','Saldo antes de movilidad')
+    const cap=t('Mobilité maximale pour atteindre la cible','Mobility budget to hit your target','Movilidad máxima para alcanzar tu meta')
+    const gap=t('Manque à gagner avant mobilité','Shortfall before mobility','Déficit antes de movilidad')
+    const relative=t('Écart avec un an à','Compared with a year in','Diferencia con un año en')
+    const partial=t('Calcul partiel, hors','Partial result excluding','Cálculo parcial sin')
+    result.innerHTML=`<small>${t('Dépenses mensuelles','Monthly costs','Gastos mensuales')} +${s.shock} % · ${s.currency}</small>
+     ${r.empty.length?`<small class="negative">${partial} ${r.empty.map(k=>fields[k].toLowerCase()).join(', ')}</small>`:''}
+     ${r.missing.length?`<small class="negative">${t('Indices absents, base retenue','Missing indices, base used','Faltan índices, se usa la base')} · ${r.missing.map(k=>fields[k]).join(', ')}</small>`:''}
+     ${line(r.net===null?prior:annual,r.net??r.before)}
+     ${r.delta!==null?line(relative+' '+esc(db[bases[0]].name),r.delta):''}
+     ${r.allowance!==null?line(r.allowance<0?gap:cap,r.allowance):''}`
+  }
   function sidebar(){
     const keys=moneyFirst()
     $('#calculator').innerHTML=`<div class="spread"><h3>${basis}</h3><select id="currency" aria-label="${n.budget}">${options({USD:'USD',EUR:'EUR',GBP:'GBP',CAD:'CAD',CHF:'CHF',JPY:'JPY'},s.currency)}</select></div>
@@ -75,13 +122,13 @@ export function life({stage,current,search,notify,popup,go}){
     <button class="text negative" id="reset-plan">${t('Effacer les montants','Clear amounts','Borrar importes')}</button>`
     $$('[data-profile]').forEach(b=>b.onclick=()=>{s.style=b.dataset.profile;sidebar();update()})
     $('#origin').onclick=()=>search(p=>{s.origin=p.id;sidebar();update()})
-    $('#currency').onchange=e=>{s.currency=e.target.value;notify(same);update()}
+    $('#currency').onchange=e=>{s.currency=e.target.value;clearFare();notify(same);update()}
     $('#housing').onchange=e=>{s.housing=e.target.value;s.rent='';for(const val of Object.values(s.changes))delete val.rent;sidebar();update()}
     $('#gross').onchange=e=>{s.gross=e.target.checked;sidebar();update()}
     $('#indexed').onchange=e=>{s.index=e.target.checked;update()}
     $('#reset-plan').onclick=()=>{
       for(const k of Object.keys(fields))s[k]=''
-      s.changes={};sidebar();update()
+      s.changes={};clearFare();sidebar();update()
     }
     $$('[data-cost]').forEach(el=>el.oninput=()=>{s[el.dataset.cost]=el.validity.valid?el.value:'';update()})
   }
@@ -129,8 +176,9 @@ export function life({stage,current,search,notify,popup,go}){
   }
   function update(){
     const bad=$$('[data-cost]').find(el=>!el.validity.valid)
-    if(bad){$('#bars').textContent=bad.validationMessage;$('#forecast').replaceChildren();return}
+    if(bad){yearBudget([],bad);$('#bars').textContent=bad.validationMessage;$('#forecast').replaceChildren();return}
     const rows=selection.map(id=>({id,p:db[id],...budget(db[id])}))
+    yearBudget(rows)
     $('#bars').innerHTML=`<div class="spread wrap"><h2>${left}</h2><small>${s.currency} · ${homeTypes[s.housing]}</small></div>
       <small>${warning}</small>
       ${rows.map(r=>`<div class="outcome"><div class="spread wrap"><button class="text" data-open="${r.id}">${esc(r.p.name)} ↗</button>
@@ -179,6 +227,7 @@ export function life({stage,current,search,notify,popup,go}){
     if(bad){bad.reportValidity();return}
     plans(selection,popup,notify,ids=>{
       selection=ids
+      clearFare()
       $('#months').value=s.months
       $('#shock').value=s.shock
       sidebar();overview()

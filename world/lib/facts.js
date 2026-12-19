@@ -10,7 +10,7 @@ export const latest=(p,k)=>{
   const src=release.sources[k]
   return src?series(p,k)[src.period.indexOf(src.basis)]??null:null
 }
-export const money=(x,unit='USD')=>x==null?'—':new Intl.NumberFormat(lang,{style:'currency',currency:unit,maximumFractionDigits:0}).format(x)
+export const money=(x,unit='USD',digits=0)=>x==null?'—':new Intl.NumberFormat(lang,{style:'currency',currency:unit,minimumFractionDigits:0,maximumFractionDigits:digits}).format(x)
 export const numeric=(x,d=1)=>x==null?'—':x.toLocaleString(lang,{maximumFractionDigits:d})
 export const language=code=>new Intl.DisplayNames(lang,{type:'language'}).of(code)
 export const signal={
