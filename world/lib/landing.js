@@ -1,5 +1,5 @@
 import {$, $$, t, esc, icon, button, parent, names as n, fetchJSON} from './catalog.js'
-import {wrap,reduce} from './planet.js'
+import {wrap} from './planet.js'
 const terrain=t('Territoire','Terrain','Territorio')
 const region=t('Autour de','Around','Alrededor de')
 const roads=t('Axes routiers et aéroports','Main roads and airports','Carreteras y aeropuertos')
@@ -9,8 +9,7 @@ export function landing(p,notify){
   panel.className='landing'
   panel.ariaLabel=title
   host.append(panel)
-  const wait=new Promise(resolve=>setTimeout(resolve,reduce.matches?0:890))
-  Promise.all([wait,fetchJSON('./terrain/'+p.id+'.json')]).then(([,data])=>{
+  fetchJSON('./terrain/'+p.id+'.json').then(data=>{
     if(!panel.isConnected)return
     const hasImage=data.km>220||data.height
     const cross=t('Coupe ouest-est','West–east profile','Perfil oeste-este')
