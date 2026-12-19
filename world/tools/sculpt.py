@@ -44,6 +44,8 @@ def region(key,p):
 def build(cache,fetch):
     geo=json.loads((ROOT/'lib/locations.json').read_text())
     past=json.loads((ROOT/'data/geography.json').read_text())['dem']['files']
+    manifest=ROOT/'data/mesh-sources.json'
+    recorded=json.loads(manifest.read_text())['sha256'] if manifest.exists() else {}
     regions={k:region(k,v) for k,v in geo.items()}
     keys=sorted({key for *_,tiles in regions.values() for row in tiles for key in row})
     def locate(key):
@@ -51,6 +53,7 @@ def build(cache,fetch):
         if z=='9' and (x+'-'+y) in past:return cache/'dem'/(x+'-'+y+'.png')
         return cache/'mesh'/('-'.join((z,x,y))+'.png')
     (cache/'mesh').mkdir(parents=True,exist_ok=True)
+    (cache/'dem').mkdir(parents=True,exist_ok=True)
     def grab(key):
         file=locate(key)
         if not file.exists() and fetch:
@@ -61,10 +64,13 @@ def build(cache,fetch):
             with Image.open(tmp) as check:
                 if check.size!=(256,256):raise ValueError(key)
                 check.verify()
+            if key in recorded and hashlib.sha256(tmp.read_bytes()).hexdigest()!=recorded[key]:
+                raise ValueError(f'Updated tile requires review: {key}')
             tmp.replace(file)
         if not file.exists():return None
         digest=hashlib.sha256(file.read_bytes()).hexdigest()
         if file.parent.name=='dem' and digest!=past[file.stem]:raise ValueError(key)
+        if key in recorded and digest!=recorded[key]:raise ValueError(key)
         return digest
     print(len(keys),'tiles,',sum(not locate(k).exists() for k in keys),'missing',flush=True)
     with ThreadPoolExecutor(5) as pool:
@@ -97,7 +103,7 @@ def build(cache,fetch):
         index[slug]=[k for row in tiles for k in row]
         if h.max()<=15:print(slug,int(h.min()),int(h.max()),flush=True)
     info={'source':'Mapzen Terrarium','url':URL,'compiled':str(datetime.date.today()),'sha256':checks,'windows':index}
-    (ROOT/'data/mesh-sources.json').write_text(json.dumps(info,separators=(',',':'))+'\n')
+    manifest.write_text(json.dumps(info,separators=(',',':'))+'\n')
     print(len(index),'meshes',sum(p.stat().st_size for p in out.glob('*.json')),'bytes')
 if __name__=='__main__':
     parser=argparse.ArgumentParser()

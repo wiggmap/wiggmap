@@ -149,6 +149,8 @@ export function relief({stage,p,mesh,go,popup,share}){
   const lines=$('#lines-toggle'),view=$('#pose-switch'),axis=$('#sun-axis')
   const paintProfile=profile(mesh)
   let engine,canvas,raf=0,dead=false,flat=false,last=0,drag=null,rendered=-1
+  let level=matchMedia('(pointer:coarse)').matches?1:0,late=0,previousFrame=0
+  let scrubbing=false,settled=0
   const nudge=()=>{
     if(!raf&&!dead)raf=requestAnimationFrame(frame)
   }
@@ -167,7 +169,14 @@ export function relief({stage,p,mesh,go,popup,share}){
     for(const k of ['row','col','lines','lamp'])state[k]=target[k]
     const key=state.row*mesh.n+state.col
     if(rendered!==key){paintProfile(state.row,state.col);rendered=key}
-    engine.draw(state)
+    const active=!flat&&(moving||drag||scrubbing)
+    if(active&&previousFrame&&ts-previousFrame>38){
+      if(++late>=2){level=Math.min(2,level+1);late=0}
+    }
+    previousFrame=active?ts:0
+    const detail=active?level:0
+    resolution(detail)
+    engine.draw(state,detail)
     if(!flat){
       rose.firstElementChild.style.transform='rotate('+state.yaw+'deg)'
       canvas.ariaLabel=move+' '+position+' '+circle(Math.round(state.yaw))+'° / '+Math.round(state.pitch)+'°'
@@ -187,11 +196,21 @@ export function relief({stage,p,mesh,go,popup,share}){
     $('#degrees').textContent=target.lamp+'°'
     nudge()
   }
-  function size(){
-    const w=host.clientWidth,h=host.clientHeight
+  let w=0,h=0
+  function resolution(detail){
     if(!w||!h)return
-    const ratio=Math.min(devicePixelRatio,1.8,2048/w,1320/h)
-    canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio)
+    const ratio=Math.min(devicePixelRatio,1.8,[2048,890,550][detail]/w,[1320,670,400][detail]/h)
+    const width=Math.round(w*ratio),height=Math.round(h*ratio)
+    if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
+  }
+  function size(){
+    w=host.clientWidth;h=host.clientHeight
+    nudge()
+  }
+  function scrub(){
+    scrubbing=true
+    clearTimeout(settled)
+    settled=setTimeout(()=>{scrubbing=false;nudge()},130)
     nudge()
   }
   function fallback(){
@@ -221,7 +240,7 @@ export function relief({stage,p,mesh,go,popup,share}){
       target.pitch=drag.pitch+(e.clientY-drag.y)*.33
       update()
     }
-    canvas.onlostpointercapture=()=>{drag=null}
+    canvas.onlostpointercapture=()=>{drag=null;nudge()}
     canvas.onkeydown=e=>{
       const {key}=e
       if(key==='ArrowRight')target.yaw+=12
@@ -257,9 +276,9 @@ export function relief({stage,p,mesh,go,popup,share}){
     <p>${method}</p><p>${caveat}</p>
     <a target="_blank" rel="noopener" class="accent" href="./data/terrain-credits.txt">Mapzen · ${n.source} ↗</a>
     <a target="_blank" rel="noopener" class="text" href="./data/mesh-sources.json">Terrarium · 2026-12-19 · SHA-256 ↗</a></div>`)
-  $('#cut-row').oninput=e=>{target.row=+e.target.value;nudge()}
-  $('#cut-probe').oninput=e=>{target.col=+e.target.value;nudge()}
-  axis.oninput=e=>{target.lamp=+e.target.value;$('#degrees').textContent=target.lamp+'°';nudge()}
+  $('#cut-row').oninput=e=>{target.row=+e.target.value;scrub()}
+  $('#cut-probe').oninput=e=>{target.col=+e.target.value;scrub()}
+  axis.oninput=e=>{target.lamp=+e.target.value;$('#degrees').textContent=target.lamp+'°';scrub()}
   lines.onclick=()=>{target.lines=!target.lines;update()}
   view.onclick=()=>{
     const top=target.pitch<78
@@ -269,5 +288,5 @@ export function relief({stage,p,mesh,go,popup,share}){
   zoomIn.onclick=()=>{target.zoom+=.2;update()}
   zoomOut.onclick=()=>{target.zoom-=.2;update()}
   $('[data-action=restore]').onclick=()=>{Object.assign(target,home);update()}
-  return ()=>{dead=true;watch.disconnect();cancelAnimationFrame(raf);engine.close()}
+  return ()=>{dead=true;watch.disconnect();cancelAnimationFrame(raf);clearTimeout(settled);engine.close()}
 }

@@ -138,6 +138,22 @@ function geometry(mesh){
   return {raw,index}
 }
 const rad=Math.PI/180
+// Coarser index buffers address the same vertices, with no second texture or
+// mesh download. Full resolution is restored whenever a gesture settles.
+function previewGrid(n,stride){
+  const cells=(n-1)/stride
+  const result=new Uint32Array(6*(cells*cells+4*cells))
+  let k=0
+  function face(i,dx,dy){
+    result[k++]=i;result[k++]=i+dy;result[k++]=i+dx
+    result[k++]=i+dx;result[k++]=i+dy;result[k++]=i+dx+dy
+  }
+  for(let z=0;z<n-1;z+=stride){
+    for(let x=0;x<n-1;x+=stride)face(z*n+x,stride,stride*n)
+    for(let edge=0;edge<4;edge++)face(n*n+(edge*n+z)*2,1,2*stride)
+  }
+  return result
+}
 function program(gl){
   const result=gl.createProgram()
   for(const [type,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
@@ -164,7 +180,10 @@ export function solid(canvas,mesh,theme){
     gl.bufferData(target,array,gl.STATIC_DRAW)
     return buffer
   }
-  const points=data(gl.ARRAY_BUFFER,raw),indices=data(gl.ELEMENT_ARRAY_BUFFER,index)
+  const points=data(gl.ARRAY_BUFFER,raw)
+  const grids=[index,previewGrid(mesh.n,2),previewGrid(mesh.n,4)].map(a=>({
+    buffer:data(gl.ELEMENT_ARRAY_BUFFER,a),count:a.length
+  }))
   for(const [i,count,offset] of [[0,3,0],[1,3,12],[2,2,24]]){
     gl.enableVertexAttribArray(i)
     gl.vertexAttribPointer(i,count,gl.FLOAT,false,32,offset)
@@ -174,7 +193,7 @@ export function solid(canvas,mesh,theme){
   gl.uniform3fv(u['hues[0]'],palette(theme).flat())
   gl.uniform2f(u.band,mesh.base,mesh.span)
   gl.uniform1f(u.interval,mesh.step)
-  function draw({yaw,pitch,zoom,lamp,row,col,lines}){
+  function draw({yaw,pitch,zoom,lamp,row,col,lines},quality=0){
     const a=canvas.width/canvas.height
     const x=yaw*rad,y=pitch*rad,l=lamp*rad
     const focal=4*Math.min(.624*a,.88/(1.42*Math.sin(y)+.29))*zoom
@@ -186,10 +205,11 @@ export function solid(canvas,mesh,theme){
     gl.uniform1f(u.slice,row*2/(mesh.n-1)-1)
     gl.uniform1f(u.probe,col*2/(mesh.n-1)-1)
     gl.uniform1f(u.contour,+lines)
-    gl.drawElements(gl.TRIANGLES,index.length,gl.UNSIGNED_INT,0)
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,grids[quality].buffer)
+    gl.drawElements(gl.TRIANGLES,grids[quality].count,gl.UNSIGNED_INT,0)
   }
   return {draw,close(){
-    gl.deleteBuffer(points);gl.deleteBuffer(indices);gl.deleteProgram(id)
+    gl.deleteBuffer(points);grids.forEach(item=>gl.deleteBuffer(item.buffer));gl.deleteProgram(id)
     gl.getExtension('WEBGL_lose_context')?.loseContext()
   }}
 }
