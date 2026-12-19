@@ -77,7 +77,7 @@ function refresh(){
     <div class="flex pair">${done?`<button class="cta" data-open="${dest.id}">${n.open}${icon('arrow-right',17)}</button><button class="pill" id="another">${another}</button>`:`<button class="cta" id="attempt">${icon('crosshair',18)}${guessTitle}</button>`}</div>`
   if(done){
     if(won&&!stamps().includes(dest.id))store.write('stamps',[dest.id,...stamps()])
-    result.insertAdjacentHTML('beforeend',`<div class="wrap"><button class="text" data-read="${dest.id}">${n.read} ↗</button><button class="text" id="play-local">Connect ↗</button></div>`)
+    result.insertAdjacentHTML('beforeend',`<div class="wrap"><button class="text" data-read="${dest.id}">${n.read} ↗</button><button class="text" data-live="${dest.id}">${n.live} ↗</button><button class="text" id="play-local">Connect ↗</button></div>`)
     $('#play-local').onclick=()=>go('community',dest.id)
     world.fly(dest,1.24,900)
     $('#another').onclick=()=>go('game','',false,{challenge:crypto.getRandomValues(new Uint32Array(1))[0].toString(36)})
@@ -205,7 +205,7 @@ function duel({popup,go}){
       }
       $('#reveal').innerHTML=`<div class="stack"><h3 class="${right?'accent':'negative'}">${right?t('Bien vu !','Correct!','¡Correcto!'):t('À découvrir','Worth exploring','Por descubrir')} · ${score}/${round}</h3>
         ${pair.map(p=>`<div class="spread wrap"><button data-open="${p.id}" class="text">${p===target?'✓ ':''}${esc(p.name)} ↗</button><b>${esc(value(p))}</b></div>`).join('')}
-        <div class="wrap"><button data-read="${target.id}" class="text accent">${n.read} ↗</button>${round===5?`<button data-nav="saved" class="chip">${n.passport}</button>`:''}</div>
+        <div class="wrap"><button data-read="${target.id}" class="text accent">${n.read} ↗</button><button class="text" data-live="${target.id}">${n.live} ↗</button>${round===5?`<button data-nav="saved" class="chip">${n.passport}</button>`:''}</div>
         <div class="flex pair"><button class="pill" id="comparePair">${n.compare}</button><button class="cta" id="more">${round<5?t('Suite','Next','Siguiente'):another}</button></div></div>`
       $('#more').onclick=round<5?next:()=>{round=score=0;practice=true;stops=itinerary(crypto.getRandomValues(new Uint32Array(1))[0]);next()}
       $('#comparePair').onclick=()=>go('compare',pair[0].id,false,{to:pair[1].id})

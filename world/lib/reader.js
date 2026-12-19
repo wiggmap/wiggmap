@@ -56,6 +56,7 @@ export async function readView({stage,go,popup,notify},archive=false){
         <aside class="book-side stack"><button class="text accent" id="contents">${icon('list',19)}${book}</button>
           <button class="text" id="magnify" aria-pressed="false">${icon('scan',18)}${lens}</button>
           ${p?`<button class="text" data-open="${p.id}">${icon('earth',17)}${esc(p.name)}</button><button class="text" id="figures">${icon('chart-no-axes-column',17)}${details}</button>
+            ${p.zone?`<button class="text" data-live="${p.id}">${icon('sunrise',17)}${n.live}</button>`:''}
             <button class="text" data-nav="compare">${icon('scale',18)}${n.compare}</button><button class="text" data-nav="community">${icon('users-round',17)}Connect</button>`:''}
           <small>${warning}</small>
         </aside>

@@ -2,6 +2,12 @@ import {$,$$,t,lang,esc,icon,parent,db,names as n,photo,clock,seed,dayKey,mark,f
 
 export const title=t('Les communautés','Communities','Comunidades')
 const mirrors=t('Trajets miroirs','Mirror routes','Rutas espejo')
+const questions={
+  transport:t('Pour gagner du temps sur les trajets, où chercherais-tu un logement et quelle correspondance éviterais-tu ?','To keep commutes short, where would you look for a home and which transfer would you avoid?','Para ahorrar tiempo en el trayecto, ¿dónde buscarías vivienda y qué transbordo evitarías?'),
+  night:t('Quand on finit tard, comment rentre-t-on chez soi et où peut-on encore dîner ?','If you finish late, how do you get home and where can you still eat?','Si sales tarde del trabajo, ¿cómo vuelves a casa y dónde puedes cenar todavía?'),
+  walk:t('Si tu avais deux heures de jour devant toi, quelle promenade ferais-tu dans ton quartier ?','With two hours of daylight left, where would you go for a walk in your neighbourhood?','Si te quedaran dos horas de luz, ¿por dónde pasearías en tu barrio?'),
+  hours:t('Où vas-tu quand tu as juste une demi-heure à toi dans la journée ?','Where do you go when you have just half an hour to yourself?','¿Adónde vas cuando solo tienes media hora para ti?')
+}
 const categories={
  ask:t('Question','Question','Pregunta'),journal:t('Journal de vie','Life journal','Diario de vida'),
  skill:t('Échange de savoirs','Skill exchange','Intercambio de saberes'),
@@ -56,7 +62,10 @@ export function community({stage,current,search,go,notify}){
   const host=document.createElement('section')
   stage.replaceChildren(host)
   const choices=p.parent?prompts:national
-  const prompt=choices[seed(p.id+dayKey())%choices.length]
+  const topic=new URLSearchParams(location.search).get('topic')
+  let pending=p.zone&&Object.hasOwn(questions,topic)?questions[topic]:null
+  const prompt=pending||choices[seed(p.id+dayKey())%choices.length]
+  const draftTitle=t('Ta question · brouillon privé','Your question · private draft','Tu pregunta · borrador privado')
   host.innerHTML=`<section class="page-heading spread">
     <div><div class="eyebrow">WiggMap Connect</div><h1>${t('La vie <em>sur place.</em>','Life <em>on the ground.</em>','La vida <em>local.</em>')}</h1></div>
     <div class="wrap"><button class="pill" data-nav="connect">${icon('arrow-left-right',17)}${mirrors}</button>
@@ -66,10 +75,11 @@ export function community({stage,current,search,go,notify}){
     <div class="hub-grid"><div class="stack">
     <section class="local-cover">${photo(p)}<div class="spread">${mark(p)}<span>${p.zone?clock(p.zone)+' · '+esc(area.name):esc(p.iso)}</span></div>
     <div><button class="local-name" data-open="${p.id}">${esc(p.name)} ↗</button>
-    <div class="eyebrow">${t('La question de Wigg','Wigg’s question','La pregunta de Wigg')} · ${dayKey()}</div>
+    <div id="prompt-title" class="eyebrow">${pending?draftTitle:t('La question de Wigg','Wigg’s question','La pregunta de Wigg')+' · '+dayKey()}</div>
     <h2>${prompt}</h2></div></section>
     <div class="spread wrap"><h2>${p.parent?t('Vie quotidienne','Daily life','Vida cotidiana'):t('S’installer','Settling in','Instalarse')}</h2><button class="text" id="refresh">${icon('rotate-ccw',16)}${t('Actualiser','Refresh','Actualizar')}</button></div>
-    <div id="feed" class="stack" aria-live="polite"></div><div id="local-read" class="wrap"></div></div>
+    <div id="feed" class="stack" aria-live="polite"></div><div class="wrap"><div id="local-read" class="wrap"></div>
+    ${p.zone?`<button class="text" data-live="${p.id}">${icon('sunrise',17)}${n.live} ↗</button>`:''}</div></div>
     <aside class="surface stack" id="member"></aside></div>`
   $('#pick-hub').onclick=()=>search(item=>go('community',item.id))
   $$('[data-hub]').forEach(b=>b.onclick=()=>go('community',b.dataset.hub))
@@ -160,6 +170,13 @@ function render(){
       if(body.op==='invite')roomId=state.rooms[0]?.id
       if(['send','accept'].includes(body.op))roomId=body.id
       render()
+      if(result.me&&pending){
+        $('#compose textarea').value=pending
+        $('#compose select').value='ask'
+        pending=null
+        $('#compose').scrollIntoView({block:'center'})
+      }
+      if(body.op==='publish')$('#prompt-title').textContent=t('La question de Wigg','Wigg’s question','La pregunta de Wigg')
       if(same&&draft&&body.op!=='publish'){$('#compose textarea').value=draft;$('#compose select').value=kind}
       if(['invite','accept','send'].includes(body.op))$('#rooms').scrollIntoView({block:'nearest'})
       if(['publish','reply','read'].includes(body.op)&&same)feed.scrollIntoView({block:'nearest'})

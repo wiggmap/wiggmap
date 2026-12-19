@@ -231,6 +231,7 @@ export function seasons({stage,earth,search,popup,go,notify}){
       <div class="season-number ${inside?'accent':'negative'}">${temperature(value)}</div></div></div>`
     if(!inside)$('#weather-post .season-number').insertAdjacentHTML('beforeend','<small class="block">'+outside+'</small>')
     $('#season-links').innerHTML=`<button class="text" data-read="${p.lead?p.id:parent(p).id}">${icon('book-open',16)}${p.lead?n.read:n.guide}</button>
+      <button class="text accent" data-live="${p.id}" data-season-month="${s.m+1}">${n.live} ↗</button>
       <button class="text" id="season-money">WiggLife ↗</button><button class="text" id="season-talk">Connect ↗</button>`
     $('#season-talk').onclick=()=>go('community',p.id)
     $('#season-money').onclick=()=>{

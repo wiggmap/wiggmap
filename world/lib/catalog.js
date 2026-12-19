@@ -25,6 +25,7 @@ export function clock(zone,when=Date.now()){
   return new Intl.DateTimeFormat(lang,{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(when)
 }
 export const names={
+  live:t('Vivre une journée','Spend a day here','Vivir un día'),
   home:t('Explorer','Explore','Explorar'),compare:t('Comparer','Compare','Comparar'),
   connect:'Connect',game:t('Jeux','Play','Juegos'),saved:t('Mon carnet','My journal','Mi cuaderno'),
   country:t('Pays','Country','País'),city:t('Ville','City','Ciudad'),all:t('Tout','All','Todo'),

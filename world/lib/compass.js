@@ -202,7 +202,9 @@ export async function compass({stage,search,go,popup,notify}){
           <small>${s.scope==='verified'?labels.verified:labels.flags} · ${proof}</small>
           <div class="flex"><div class="matrix">${at.map(time=>`<i class="${time>='08:00'&&time<'22:00'?'ok':''}" title="${time}"></i>`).join('')}</div><small>${ok}/12</small></div>
         </div></details>
-        <div class="wrap"><button class="text" data-hub="${p.id}">Connect ↗</button><button class="text accent" data-pair="${p.id}">WiggLife →</button><button class="text" data-duo="${p.id}">${t('Vies parallèles','Parallel lives','Vidas paralelas')}</button></div>
+        <div class="wrap"><button class="text" data-hub="${p.id}">Connect ↗</button><button class="text accent" data-pair="${p.id}">WiggLife →</button>
+        <button class="text" data-live="${p.id}" data-origin="${home.id}">${icon('sunrise',17)}${n.live}</button>
+        <button class="text" data-duo="${p.id}">${t('Vies parallèles','Parallel lives','Vidas paralelas')}</button></div>
         </div></article>`
     }).join('')||`<p class="surface">${t('Aucun résultat. Vérifie le périmètre, le métier et tes priorités.','No results. Check scope, sector and priorities.','Sin resultados. Revisa el ámbito, el sector y tus prioridades.')}</p>`
     if(list.length>limit){

@@ -65,6 +65,7 @@ export function parallel({stage,current,search,go,share}){
       <div class="wrap"><button id="nextSlot" class="pill">${icon('arrow-right',18)}${slot}</button>
       <button id="calendar" class="cta">${icon('calendar-days',17)}${t('Réserver 15 min','Block 15 min','Reservar 15 min')} · .ics</button></div></div>
       <div class="ranges">${group.map((p,i)=>`<div class="flex"><b>${esc(p.name)}</b>${[0,1].map(j=>`<select data-i="${i}" data-j="${j}" aria-label="${esc(p.name)} ${j?t('Fin','End','Fin'):t('Début','Start','Inicio')}">${options(ranges[i][j],j)}</select>`).join('')}</div>`).join('')}</div>
+      <div class="wrap">${group.map((p,i)=>`<button class="text accent" data-live="${p.id}" data-origin="${group[1-i].id}">${icon('sunrise',16)}${n.live} · ${esc(p.name)} ↗</button>`).join('')}</div>
       <p class="small">${t('Images d’ambiance, éclairage solaire approximatif. Jour UTC en pas de 15 minutes. Des heures identiques couvrent 24 h. Le fichier calendrier crée un rappel personnel, sans invitation envoyée.','Illustrative scenes with approximate sunlight. UTC day in 15-minute steps. Equal start and end covers 24 hours. The calendar file creates a personal reminder and sends no invitations.','Imágenes ilustrativas con luz solar aproximada. Día UTC en pasos de 15 minutos. Horas iguales cubren 24 horas. El calendario crea un recordatorio personal sin enviar invitaciones.')}</p>
     </div>`
   const localMonths=group.map(p=>new Intl.DateTimeFormat('en',{month:'numeric',timeZone:p.zone}))

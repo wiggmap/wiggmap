@@ -97,7 +97,7 @@ export function measure(frame,s,detail=false){
     for(let t=start;t<end;t+=stride){
       const lt=t+bias,ht=t+there
       const clock=lt%day,home=ht%day
-      const awake=active(clock,s.wake,s.bed)
+      const awake=active(clock,s.wake,s.bed%1440)
       const duty=s.anchor==='home'?ht:lt
       const shift=Math.floor((duty+s.commute-s.start)/day)
       const since=duty-shift*day-s.start

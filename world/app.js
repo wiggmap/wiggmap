@@ -90,9 +90,28 @@ function search(callback,options={}){
 }
 const more=t('Plus','More','Más')
 const shared=t('Vies parallèles','Parallel lives','Vidas paralelas')
+const imagine=t('Une journée ailleurs','A day elsewhere','Un día en otro lugar')
+let endDay
+function loadDay(){
+  const pending=document.createElement('span')
+  pending.className='loading';pending.textContent='WiggLife'
+  stage.replaceChildren(pending)
+  let style=$('#day-style')
+  if(!style){
+    style=document.createElement('link')
+    style.id='day-style';style.rel='stylesheet';style.href='./day.css'
+    document.head.append(style)
+  }
+  import('./lib/day.js').then(({dayView})=>{
+    if(pending.isConnected)endDay=dayView({stage,current,search,go,popup,share})
+  }).catch(err=>{
+    console.error(err)
+    if(view==='day')stage.innerHTML=`<a href="" id="debug">${t('Réessayer','Retry','Reintentar')}</a>`
+  })
+}
 function menu(){
   const pages=[
-    ['seasons','sunrise',seasonsTitle],['globe','earth',n.globe],['stories','book-open',storiesTitle],['match','sparkles','WiggMatch'],
+    ['day','sun',imagine],['seasons','sunrise',seasonsTitle],['globe','earth',n.globe],['stories','book-open',storiesTitle],['match','sparkles','WiggMatch'],
     ['parallel','panels-top-left',shared],['work','briefcase-business',workTitle],['saved','bookmark',n.saved]
   ]
   popup('WiggMap',`<div class="page-menu">${pages.map(([key,glyph,label])=>
@@ -105,7 +124,7 @@ function heading(){
     <nav aria-label="WiggMap">${[['home','compass'],['compare','scale'],['connect','users-round'],['game','gamepad-2']].map(([key,glyph])=>{
       const active=key===view||key==='connect'&&view==='community'||key==='home'&&['place','globe'].includes(view)
       return `<button data-nav="${key==='connect'?'community':key}" ${active?'class="active" aria-current="page"':''}>${icon(glyph,19)}${n[key]}</button>`
-    }).join('')}<button data-action="menu" aria-haspopup="dialog" class="${['seasons','reader','archive','stories','match','work','parallel'].includes(view)?'active':''}">${icon('layout-grid',19)}<span>${more}</span></button></nav>
+    }).join('')}<button data-action="menu" aria-haspopup="dialog" class="${['day','seasons','reader','archive','stories','match','work','parallel'].includes(view)?'active':''}">${icon('layout-grid',19)}<span>${more}</span></button></nav>
     <div class="flex"><button data-action="lang" class="lang" aria-label="Language">${icon('globe',18)}${lang.toUpperCase()}${icon('chevron-down',14)}</button>
     <button class="pill" id="journal" data-nav="saved" aria-label="${n.saved}">${icon('bookmark',18)}<span>${n.saved}</span>${saved.size?'<i></i>':''}</button></div>`
 }
@@ -115,7 +134,7 @@ function home(){
     <h1>${t('Une planète.','One planet.','Un planeta.')}<em>${t('Mille vies.','A thousand lives.','Mil vidas.')}</em></h1>
     <p>${t('Explore le monde, compare le quotidien et imagine ta vie ailleurs.','Explore the world, compare everyday life and imagine a new home.','Explora el mundo, compara el día a día e imagina tu vida en otro lugar.')}</p>
     <button class="find" data-action="find">${icon('search',22)} ${n.find} <i>${icon('arrow-right',23)}</i></button>
-    <div class="flex quick"><button data-action="random">${icon('shuffle')}${n.surprise}</button><button data-nav="parallel">${icon('panels-top-left')}${t('Vies parallèles','Parallel lives','Vidas paralelas')}</button></div></section>
+    <div class="flex quick"><button data-action="random">${icon('shuffle')}${n.surprise}</button><button data-nav="day">${icon('sunrise')}${imagine}</button></div></section>
     <section id="rail"><div class="spread">
     <h2>${icon('sunrise',24)}${t('Escales du jour','Today’s stops','Escalas del día')}</h2>
     <div class="flex rail-actions"><button class="text" data-nav="match">${icon('sparkles',16)}WiggMatch</button><button class="text" data-action="find">${t('Tout voir','View all','Ver todo')}${icon('arrow-up-right',16)}</button>
@@ -241,7 +260,7 @@ function manual(text){
 function go(mode,id='',replace=false,params={}){
   const url=new URL(location.href)
   url.hash=''
-  for(const key of ['to','challenge','resume','topic','story','temp','m','band','pace','start','limit'])url.searchParams.delete(key)
+  for(const key of ['to','challenge','resume','topic','story','temp','m','band','pace','start','limit','month','date','at'])url.searchParams.delete(key)
   for(const [key,value] of Object.entries(params))url.searchParams.set(key,value)
   if(mode==='home')url.searchParams.delete('view')
   else url.searchParams.set('view',mode)
@@ -252,12 +271,13 @@ function go(mode,id='',replace=false,params={}){
 }
 function render(){
   leave();closeReader()
+  endDay?.();endDay=null
   clearTimeout(noticeTimer)
   $('#toast').classList.remove('visible')
   $('#toast').textContent=''
   const url=new URL(location.href)
   const next=url.searchParams.get('view')
-  view=['seasons','community','reader','archive','stories','work','match','parallel','compare','game','saved','place','globe','connect'].includes(next)?next:'home'
+  view=['day','seasons','community','reader','archive','stories','work','match','parallel','compare','game','saved','place','globe','connect'].includes(next)?next:'home'
   current=db[url.searchParams.get('id')]
   target=db[url.searchParams.get('to')]
   if(view==='reader')current=db[url.searchParams.get('story')]
@@ -277,6 +297,7 @@ function render(){
   earth.highlight=hovered=0
   if(view!=='globe'){earth.borders=false;earth.layer=false;earth.time=null;filter=''}
   if(['home','place','globe','game','seasons'].includes(view))loadPlanet()
+  if(view==='day')loadDay()
   if(view==='seasons')seasons({stage,earth,search,popup,go,notify})
   if(view==='home')home()
   if(view==='reader'||view==='archive')readView({stage,go,popup,notify},view==='archive')
@@ -303,6 +324,11 @@ document.addEventListener('click',e=>{
   const el=e.target.closest('button')
   if(!el||el.disabled)return
   const {nav,action,open,id,lang:locale}=el.dataset
+  if(el.dataset.live){
+    const {live,seasonMonth:month,origin:base}=el.dataset
+    go('day',live,false,{...(month?{month}:{}),...(base?{to:base}:{})})
+    return
+  }
   if(el.dataset.season){
     const from=+$('.therm-bars [aria-pressed=true]').dataset.month
     const c=climate(db[el.dataset.season])
@@ -312,7 +338,7 @@ document.addEventListener('click',e=>{
   if(el.dataset.read){go('reader','',false,{story:el.dataset.read});return}
   if(nav){
     const focus=view==='stories'?db[new URL(location.href).searchParams.get('id')]:current
-    go(nav,['community','connect','compare','parallel','work','stories','globe'].includes(nav)?focus?.id:'')
+    go(nav,['day','community','connect','compare','parallel','work','stories','globe'].includes(nav)?focus?.id:'')
     return
   }
   if(open){
@@ -352,7 +378,7 @@ function loadPlanet(){
     notify(t('Globe indisponible · recherche active','Globe unavailable · search is available','Globo no disponible · búsqueda activa'))
   })
 }
-if(!['community','reader','archive','work','stories','match','compare','connect','saved','parallel'].includes(new URL(location.href).searchParams.get('view')))loadPlanet()
+if(!['day','community','reader','archive','work','stories','match','compare','connect','saved','parallel'].includes(new URL(location.href).searchParams.get('view')))loadPlanet()
 Promise.all([prepare(),load()]).then(render).catch(error=>{
   console.error(error)
   stage.innerHTML='<a href="" id="debug">'+t('Réessayer','Retry','Reintentar')+'</a>'
@@ -448,6 +474,7 @@ function place(){
     <div class="dossier-body"><div class="flex pair">
       <button class="cta" data-nav="compare">${icon('scale',18)}${n.compare}</button>
       <button class="pill" data-nav="community">${icon('users-round',18)}Connect</button></div>
+      ${p.zone||p.children.length?`<button class="live-entry" data-live="${p.zone?p.id:p.children[0].id}">${icon('sunrise',19)} ${t('Vivre une journée à','Spend a day in','Vivir un día en')} ${esc(p.zone?p.name:p.children[0].name)} ${icon('arrow-right',16)}</button>`:''}
       <div id="tabs"></div><div id="facts"></div></div></article>`
   tab='overview'
   placeTab()
@@ -531,7 +558,7 @@ function journal(){
   stage.innerHTML=`<section class="page-heading spread">
     <div><div class="eyebrow">WiggMap</div><h1>${n.saved}<em>.</em></h1></div>
     <div class="wrap"><button class="pill" data-nav="match">${icon('sparkles',18)}WiggMatch</button><button class="cta" data-action="find">${icon('search',18)}${n.search}</button></div></section>
-    <div class="notebook stack">
+    <div class="notebook stack"><div id="live-days" hidden></div>
     <p class="small">${t('Tes favoris et tes tampons restent dans ce navigateur.','Your places and stamps stay in this browser.','Tus favoritos y sellos se guardan en este navegador.')}</p>
     <h3>${t('Lieux à garder','Saved places','Lugares guardados')} · ${saved.size}</h3>
     ${saved.size?`<div class="tiles bookshelf">${[...saved].map(k=>tile(db[k])).join('')}</div>`:`<div class="empty-note flex">${icon('bookmark')}${t('Marque une destination pour la retrouver ici.','Bookmark a destination to keep it here.','Marca un destino para guardarlo aquí.')}</div>`}
@@ -548,6 +575,23 @@ function journal(){
     </div>`
   if($('#unsave-season'))$('#unsave-season').onclick=()=>{store.write('season',null);journal()}
   checklist(short,go,notify)
+  const entry=$('#live-days')
+  if(store.read('diary',null)?.length)import('./lib/diary.js').then(({journalDays,restoreDay,forget})=>{
+    if(!entry.isConnected)return
+    const pages=journalDays()
+    entry.hidden=!pages.length
+    entry.className='surface stack'
+    entry.innerHTML=`<h3>${imagine}</h3>`+pages.map((d,i)=>`<div class="spread wrap"><button class="text" data-restore="${i}">${icon('sunrise',16)} ${esc(db[d.city].name)} · ${d.date} ↗</button>
+      <button class="text negative" data-forget="${i}">${n.remove}</button></div>`).join('')
+    $$('[data-restore]',entry).forEach(b=>b.onclick=()=>{
+      const d=pages[+b.dataset.restore]
+      restoreDay(d);go('day',d.city,false,{date:d.date})
+    })
+    $$('[data-forget]',entry).forEach(b=>b.onclick=()=>{
+      if(forget(+b.dataset.forget))journal()
+      else notify(t('Stockage indisponible','Storage unavailable','Almacenamiento no disponible'))
+    })
+  })
   if($('#resume'))$('#resume').onclick=()=>go('compare','',false,{resume:1})
   if($('#clear-short'))$('#clear-short').onclick=()=>{store.write('shortlist',[]);store.write('checks',{});journal()}
 }

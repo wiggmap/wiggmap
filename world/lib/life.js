@@ -186,6 +186,7 @@ export function life({stage,current,search,notify,popup,go}){
        <div class="track"><div style="width:${r.ready?Math.min(100,r.total*100/Math.max(1,r.net)):0}%"></div></div>
        <div class="spread wrap"><small>${title} · ${price(r.incomeKnown?r.net:null)}</small><small>${t('Dépenses','Expenses','Gastos')} · ${price(r.total)}</small></div>
        ${constraints(r)}
+       ${r.p.zone?`<button class="text accent" data-live="${r.id}" data-origin="${rows.find(other=>other!==r&&other.p.zone)?.id||''}">${icon('sunrise',16)}${n.live} ↗</button>`:''}
        <details><summary>${n.budget} · ${expenses.length-r.empty.length}/${expenses.length}</summary>
        ${[...expenses,...(s.gross?['tax']:[])].map(k=>`<div class="spread wrap"><small>${fields[k]} ${r.ratio[k]?'× '+numeric(r.ratio[k],3):''}</small><b>${r.empty.includes(k)?'—':price(k==='tax'?r.withheld:r.values[k])}</b></div>`).join('')}</details>
        ${r.missing.length?`<small class="negative">${t('Indice absent, base retenue','Missing index, base used','Falta índice, se usa la base')} · ${r.missing.map(k=>fields[k]).join(', ')}</small>`:''}</div>`).join('')}
