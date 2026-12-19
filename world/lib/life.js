@@ -1,3 +1,4 @@
+import {plans,casebook} from './casebook.js'
 import {$, $$, names as n,t,icon,esc,button,kind,db,places,countries,saved,store,photo,parent} from './catalog.js'
 import {latest,signal,mapped,label,ref,citation,money,numeric} from './facts.js'
 import {plan as s,profiles,homeTypes,fields,expenses,budget} from './plan.js'
@@ -44,7 +45,7 @@ export function life({stage,current,search,notify,popup,go}){
   if(selection.length===1)selection.push(selection[0]==='lisbon'?'kyoto':'lisbon')
   stage.innerHTML=`<section class="page-heading spread">
     <div><div class="eyebrow">WiggLife</div><h1>${t('Vivre où','Where to live','Dónde vivir')}<em>${t(' demain ?',' next?',' mañana?')}</em></h1></div>
-    <div class="wrap"><button class="pill" data-nav="match">${icon('sparkles',18)}WiggMatch</button><button class="cta" id="keep">${icon('bookmark',17)}${save}</button></div></section>
+    <div class="wrap"><button class="pill" id="casebook">${icon('file-text',17)}${casebook}</button><button class="pill" data-nav="match">${icon('sparkles',18)}WiggMatch</button><button class="cta" id="keep">${icon('bookmark',17)}${save}</button></div></section>
     <div class="life-layout scenarios">
     <aside class="surface stack" id="calculator"></aside>
     <div class="stack life-right">
@@ -173,6 +174,16 @@ export function life({stage,current,search,notify,popup,go}){
   $('#shock').oninput=e=>{s.shock=+e.target.value;update()}
   $('#months').onchange=e=>{s.months=+e.target.value;update()}
   $('#measure').onchange=e=>{metric=e.target.value;compare()}
+  $('#casebook').onclick=()=>{
+    const bad=$$('[data-cost]').find(el=>!el.validity.valid)
+    if(bad){bad.reportValidity();return}
+    plans(selection,popup,notify,ids=>{
+      selection=ids
+      $('#months').value=s.months
+      $('#shock').value=s.shock
+      sidebar();overview()
+    })
+  }
   $('#keep').onclick=()=>notify(store.write('shortlist',selection)?t('Lieux enregistrés sans montants.','Saved places without amounts.','Lugares guardados sin importes.'):t('Stockage indisponible','Storage unavailable','Almacenamiento no disponible'))
   sidebar();overview()
 }

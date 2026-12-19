@@ -1,3 +1,4 @@
+import {checklist} from './lib/casebook.js'
 import {community} from './lib/community.js'
 import {readView,closeReader} from './lib/reader.js'
 import {landing,leave} from './lib/landing.js'
@@ -11,7 +12,7 @@ import {parallel} from './lib/parallel.js'
 import {life, shortlist} from './lib/life.js'
 import { $, $$, names as n, t, lang, icon, esc, button, row, tile, mark, parent, kind, field, number, byValue, db, places, countries, cities, saved, store, normalize, seed, dayKey, load, fmt, usd, clock } from './lib/catalog.js'
 import { Planet, arc, distance } from './lib/planet.js'
-import { fetchJSON, source, photo } from './lib/catalog.js'
+import { fetchJSON, source, photo, loadLegacy } from './lib/catalog.js'
 
 const stage=$('#stage'), modal=$('#modal'), head=$('#head'), hint=$('#hint')
 let flight=[],target,loading
@@ -181,7 +182,7 @@ function clusters(model){
   $('#paths').innerHTML=lines.join('')
 }
 function drawLabels(model){
-  if(view==='place'&&pins.length>1)return clusters(model)
+  if(view==='place'&&pins.length)return clusters(model)
   const seen=[],nodes=$('#pins').children
   const size=model.size
   for(let i=0;i<pins.length;i++){
@@ -275,7 +276,7 @@ function render(){
   if(view==='reader'||view==='archive')readView({stage,go,popup,notify},view==='archive')
   if(view==='work')work({stage,current,go,notify})
   if(view==='stories')stories({stage,current,go})
-  if(view==='match')compass({stage,search,go,popup})
+  if(view==='match')compass({stage,search,go,popup,notify})
   if(view==='parallel')parallel({stage,current,search,go,share})
   if(view==='globe')globe()
   if(view==='place')place()
@@ -465,6 +466,17 @@ function placeTab(){
   }else if(tab==='data'){
     node.innerHTML=observations(p,true)+src
   }else if(tab==='cost'){
+    if(!p.fields){
+      node.innerHTML='<div class="loading">WiggMap</div>'
+      loadLegacy().then(()=>{
+        if(node.isConnected&&tab==='cost')placeTab()
+      }).catch(()=>{
+        if(!node.isConnected||tab!=='cost')return
+        node.innerHTML=`<button class="pill">${t('Réessayer','Retry','Reintentar')}</button>`
+        $('button',node).onclick=placeTab
+      })
+      return
+    }
     node.innerHTML=`<p class="small">${t('Archives éditoriales · périmètres et dates variables. Valeurs écartées des comparaisons.','Editorial archive · dates and definitions vary. Excluded from comparisons.','Archivo editorial · fechas y definiciones variables. No se usa para comparar.')}</p>
       ${metricsHTML(p,['salary','rent','utilities_monthly','electricity','mobile','transport_pass','coffee','meal','price_sqm','internet_mbps','sun','crime','health','healthcare','pollution','airport_access','english_level','expat_scene','min_wage','income_tax','vat','immigration','population'])}
       ${src}<div class="wrap"><button class="text accent" data-nav="work">${icon('briefcase-business',18)}${workTitle} →</button>${more}</div>`
@@ -512,7 +524,7 @@ function journal(){
     ${saved.size?`<div class="tiles bookshelf">${[...saved].map(k=>tile(db[k])).join('')}</div>`:`<div class="empty-note flex">${icon('bookmark')}${t('Marque une destination pour la retrouver ici.','Bookmark a destination to keep it here.','Marca un destino para guardarlo aquí.')}</div>`}
     ${short.length?`<div class="surface stack"><div class="spread wrap"><h3>WiggLife</h3><button class="text negative" id="clear-short">${n.remove}</button></div>
       <div class="wrap">${short.map(id=>`<button class="chip" data-open="${id}">${esc(db[id].name)}</button>`).join('')}
-      <button id="resume" class="text accent">${n.compare} →</button></div></div>`:''}
+      <button id="resume" class="text accent">${n.compare} →</button></div><div class="stack" id="next-steps"></div></div>`:''}
     <div class="spread wrap"><h3>${n.passport} · ${won.length}</h3><button class="pill" data-nav="game">${icon('gamepad-2',17)}${n.day}</button></div>
     ${passport()}
     ${won.length?`<div class="wrap">${won.map(id=>`<button class="stamp" data-open="${id}">${icon('plane',27)}${esc(db[id].name)}<small>${parent(db[id]).iso} · ${Math.abs(db[id].lat).toFixed(2)}°</small></button>`).join('')}</div>`:`<div class="empty-note flex">${icon('ticket-check')}${t('Trouve le signal du jour pour obtenir ton premier tampon.','Find the daily signal to earn your first stamp.','Encuentra la señal del día y consigue tu primer sello.')}</div>`}
@@ -520,6 +532,7 @@ function journal(){
     <button class="text" data-nav="stories">${storiesTitle} →</button><button class="text" data-nav="work">${workTitle} →</button>
     <a class="text" href="/${lang}/privacy.html">${t('Confidentialité','Privacy','Privacidad')} ↗</a></div>
     </div>`
+  checklist(short,go,notify)
   if($('#resume'))$('#resume').onclick=()=>go('compare','',false,{resume:1})
-  if($('#clear-short'))$('#clear-short').onclick=()=>{store.write('shortlist',[]);journal()}
+  if($('#clear-short'))$('#clear-short').onclick=()=>{store.write('shortlist',[]);store.write('checks',{});journal()}
 }

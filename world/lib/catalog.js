@@ -49,10 +49,20 @@ export async function fetchJSON(url){
   if(!res.ok)throw Error(String(res.status))
   return res.json()
 }
+let legacy
+export async function loadLegacy(){
+  if(!legacy)legacy=Promise.all([fetchJSON(source),fetchJSON('./lib/cities-'+lang+'.json')]).then(([national,urban])=>{
+    for(const entry of places){
+      entry.fields=(urban[entry.id]||national[entry.id]).fields
+      localize(lang,entry)
+    }
+  }).catch(e=>{legacy=null;throw e})
+  return legacy
+}
 export async function load(){
-  const [coords,national,urban,review]=await Promise.all([fetchJSON('./lib/locations.json'),fetchJSON(source),fetchJSON('./lib/cities-'+lang+'.json'),fetchJSON('./lib/review.json')])
+  const [coords,essentials,review]=await Promise.all([fetchJSON('./lib/locations.json'),fetchJSON('./data/places-'+lang+'.json'),fetchJSON('./lib/review.json')])
   for(const [id,geo] of Object.entries(coords)){
-    const row=urban[id]||national[id]
+    const row=essentials[id]
     const entry=db[id]={...row,...geo,id,review:review[id]||{},photo:row.photo||'/assets/hero-'+id+'.webp',guide:row.guide||'/countries/'+id+'-'+lang+'.html',children:[]}
     localize(lang,entry)
     places.push(entry)
@@ -71,7 +81,7 @@ export const parent=p=>db[p.parent]||p
 export const kind=p=>p.parent?parent(p).name:names.country
 export function field(p,metric){
   const pair={salary:['avg_salary','salary_local'],rent:['rent_studio','studio'],sun:['sun','sun_days'],crime:['crime','safety'],meal:['dish','meal_mid'],coffee:['coffee','coffee']}
-  return p.fields[pair[metric]?.[p.lead?1:0]||metric]
+  return p.fields?.[pair[metric]?.[p.lead?1:0]||metric]
 }
 // Parse only unambiguous single monthly USD amounts, never ranges.
 export function number(p,metric){

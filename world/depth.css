@@ -198,3 +198,21 @@
 @media(prefers-reduced-motion:reduce){.landing.landed{animation:none}}
 .lease{display:grid;gap:6px;border-left:2px solid var(--mint);padding:4px 12px;margin:9px 0}
 .lease b{font-size:15px;line-height:1.35}
+#next-steps{gap:7px}
+#next-steps details{padding:10px 0;border-top:1px solid var(--hair)}
+#next-steps summary{cursor:pointer}
+#next-steps output{color:var(--mint);margin-left:8px}
+#next-steps details>div{padding-top:14px}
+#next-steps input{margin:0}
+#next-steps button{font-size:14px}
+#jump-results{display:none}
+#copy-life,#modal #backup,#modal #restore{white-space:normal}
+#reload{font-size:14px}
+@media(max-width:800px){#jump-results{display:flex;color:var(--mint)}#match-count{scroll-margin:20px}}
+/* Stop rendering the orbit labels as soon as the local chart takes over. */
+[data-view=place] #system{overflow-clip-margin:0}
+[data-view=place] #planet[inert] :is(#pins,#paths),[data-view=place] #tools[inert]{display:none}
+[data-view=place] #planet[inert]{opacity:0;transition:opacity .55s ease}
+[data-view=place] .cover{height:auto;min-height:clamp(210px,31svh,360px);gap:18px}
+[data-view=place] .cover h1{overflow-wrap:anywhere}
+@media(max-width:900px){[data-view=place] .cover{min-height:clamp(174px,24svh,260px)}}

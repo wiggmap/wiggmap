@@ -64,6 +64,7 @@ export function localize(lang,entry){
   entry.name=titles[lang][id]||entry.name
   if(!captions[id])return
   entry.subtitle=captions[id][i]
+  if(!entry.fields)return
   const words={'None':['Aucun','Ninguno'],'Collapsed':['Effondré','Colapsado'],'Very Limited':['Très limité','Muy limitado'],'Minimal':['Minimal','Mínimo']}
   const keys=['rent_studio','electricity','mobile','coffee','dish','vat','income_tax','immigration','sun','health','crime']
   for(const [j,key] of keys.entries()){

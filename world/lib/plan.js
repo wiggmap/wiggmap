@@ -1,7 +1,7 @@
 import {t,db,parent} from './catalog.js'
 import {latest} from './facts.js'
 
-// No financial or household data are written to URLs, storage or the network.
+// Sensitive figures live in memory. An explicit local file export is available in casebook.js.
 export const plan={origin:'paris',currency:'EUR',style:'single',housing:'one',pay:'',otherIncome:'',rent:'',food:'',travel:'',fun:'',health:'',care:'',bills:'',other:'',saving:'',move:'',cash:'',tax:'',gross:false,index:false,shock:0,months:12,changes:{}}
 export const profiles={single:t('Solo','Solo','Solo'),pair:t('À deux','Couple','En pareja'),family:t('Famille','Family','Familia'),retire:t('Retraite','Retirement','Jubilación')}
 export const homeTypes={room:t('Chambre','Room','Habitación'),one:t('Logement · 1 chambre','1-bedroom home','Casa de 1 dormitorio'),two:t('Logement · 2 chambres','2-bedroom home','Casa de 2 dormitorios'),large:t('Logement · 3 chambres et plus','3+ bedroom home','Casa de 3 dormitorios o más')}

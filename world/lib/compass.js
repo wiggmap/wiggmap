@@ -2,7 +2,7 @@ import { $, $$, names as n, t, icon, esc, mark, parent, db, cities, countries, p
 import {signal,ref,climate,context,latest,numeric,language,money,missing} from './facts.js'
 import {distance} from './planet.js'
 import {sectorQuery} from './work.js'
-import {plan,profiles,costRatio} from './plan.js'
+import {plan,profiles,costRatio,budget} from './plan.js'
 const calcs=new Map()
 const h=m=>Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')
 function times(zone){
@@ -126,7 +126,7 @@ export function evaluate(p,dates,home){
   const score=percent(lines.filter(r=>r.ok===true)),high=percent(lines.filter(r=>r.ok!==false))
   return {p,score,high,lines,total,at,ok,km,ratio}
 }
-export async function compass({stage,search,go,popup}){
+export async function compass({stage,search,go,popup,notify}){
   const s=settings
   const job=sectorQuery()
   if(job){s.job=job;s.required=true;s.goal='work'}
@@ -137,6 +137,8 @@ export async function compass({stage,search,go,popup}){
   try{sectorIndex??=await fetchJSON('./lib/sectors-'+lang+'.json')}catch{sectorIndex={}}
   try{outdoors??=await fetchJSON('./data/outdoors.json')}catch{outdoors={}}
   if(!holder.isConnected)return
+  const currentBudget=budget(base,{...plan,changes:{},index:false})
+  const spendable=Math.floor((currentBudget.net-currentBudget.values.saving)/(1+plan.shock/100))
   const range=(key,title,a,b)=>`<label>${title} · <output id="out-${key}">${s[key]}</output><input id="${key}" type="range" min="${a}" max="${b}" value="${s[key]}"></label>`
   const languages=[...new Set(cities.flatMap(p=>context(p).languages))].sort()
   const langOptions=languages.map(l=>`<button class="chip" data-speech="${l}" aria-pressed="${s.langs.includes(l)}">${esc(language(l))}</button>`).join('')
@@ -145,10 +147,12 @@ export async function compass({stage,search,go,popup}){
     <button class="pill" id="method">${icon('info',17)}${labels.explain}</button></section>
     <div class="life-layout matchmaking">
     <aside class="surface stack" id="calculator"><button class="pill" id="origin"></button>
+    <button class="chip" id="jump-results"></button>
     <div class="money-grid"><label>${labels.goal}<select id="goal">${option(purposes,s.goal)}</select></label><label>${labels.lives}<select id="family">${option(profiles,plan.style)}</select></label></div>
     <div class="stack"><div class="spread"><b>${criterion.cost} · ${plan.currency}</b><button class="text accent" id="life">WiggLife →</button></div>
     <div class="money-grid">${[['budget',labels.goods],['max',labels.limit]].map(([k,l])=>`<label>${l}<input type="number" id="${k}" min="1" max="99999999" value="${esc(s[k])}" placeholder="—"></label>`).join('')}</div>
-    <small>${labels.basket}</small></div>
+    <small>${labels.basket}</small>
+    ${currentBudget.ready&&currentBudget.total>0&&spendable>0?`<button id="copy-life" class="chip">${t('Utiliser le budget commun','Use shared budget','Usar presupuesto común')} · WiggLife</button>`:''}</div>
     <label>${labels.keywords}<input id="profession" maxlength="60" autocomplete="off" placeholder="${t('Robotique','Robotics','Robótica')}" value="${esc(s.job)}"></label>
     <label class="flex"><input type="checkbox" id="industry" ${s.required?'checked':''}>${labels.only}</label>
     <details open><summary>${criterion.language} · CLDR</summary><div class="wrap">${langOptions}</div></details>
@@ -181,6 +185,7 @@ export async function compass({stage,search,go,popup}){
     $('#origin').title=labels.base
     const list=cities.filter(p=>p!==home).map(p=>evaluate(p,dates,home)).filter(r=>r?.total).sort((a,b)=>b.score-a.score||a.high-b.high||a.km-b.km)
     $('#match-count').textContent=list.length+' · '+n.cities
+    $('#jump-results').textContent=t('Voir les résultats','See results','Ver resultados')+' · '+list.length+' ↓'
     $('#matches').innerHTML=list.slice(0,limit).map(({p,lines,score,high,total,at,ok})=>{
       const hit=lines.filter(l=>l.ok).sort((a,b)=>b.w-a.w)
       const unresolved=lines.filter(l=>l.ok===null).map(l=>criterion[l.key])
@@ -208,7 +213,15 @@ export async function compass({stage,search,go,popup}){
     $$('[data-duo]').forEach(b=>b.onclick=()=>go('parallel',home.id,false,{to:b.dataset.duo}))
     $$('[data-pair]').forEach(b=>b.onclick=()=>go('compare',home.id,false,{to:b.dataset.pair}))
   }
+  $('#jump-results').onclick=()=>$('#match-count').scrollIntoView()
   $('#method').onclick=()=>popup(labels.explain,`<div class="stack"><p>${proof}</p><p>${method}</p><p>${labels.flags}</p></div>`)
+  if($('#copy-life'))$('#copy-life').onclick=()=>{
+    s.budget=Math.ceil(currentBudget.total)
+    s.max=spendable
+    $('#budget').value=s.budget;$('#max').value=s.max
+    notify(t('Dépenses hors installation. Plafond après épargne et hausse prévue.','Spending excludes moving costs. Cap after savings and expected cost increase.','Gastos sin mudanza. Límite tras el ahorro y la subida prevista.'))
+    display()
+  }
   $('#life').onclick=()=>go('compare',plan.origin)
   $('#origin').onclick=()=>search(p=>{base=p;plan.origin=p.id;display()},{title:labels.base,pool:cities})
   $('#tune').onclick=()=>{$('#priorities').open=true;$('#priorities').scrollIntoView()}

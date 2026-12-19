@@ -42,7 +42,7 @@ with sync_playwright() as pw:
             ]""")
             if info[0]>w or info[1] or info[2]:
                 problems.append((lang,view,info))
-            if lang=='fr':
+            if lang=='fr' or view in ['reader&story=lisbon','match','compare','community','place']:
                 issues=p.evaluate("""async()=> (await axe.run(document,{
                   runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}
                 })).violations.map(i=>[i.id,i.nodes.map(n=>n.target[0]).slice(0,4)])""")
