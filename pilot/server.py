@@ -1,8 +1,9 @@
 """Private, single-process development server for the Connect experiment.
-State exists in RAM only. Do not expose this service as a public network.
+Mirror routes live in RAM. The optional members area uses a private SQLite file. Do not expose this service as a public network.
 Start with python3 pilot/server.py from the repository root.
 """
 import argparse
+from community import Community, Denied, check
 import collections
 import http.cookies
 import json
@@ -31,14 +32,6 @@ def matches(a,b):
         return a['from']==b['to'] and a['to']==b['from']
     return (region(a['from'])==region(b['to']) and region(a['to'])==region(b['from'])
             and a['from']!=b['from'])
-
-class Denied(Exception):
-    def __init__(self,status):
-        self.status=status
-
-def check(ok,status=400):
-    if not ok:
-        raise Denied(status)
 
 class Room:
     def __init__(self):
@@ -178,17 +171,26 @@ class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
         cookie=None
         try:
-            check(self.path=='/world/api/mirror',404)
-            check(self.headers.get_content_type()=='application/json' and self.headers.get('X-Wigg-Request')=='mirror',403)
+            area={'/world/api/mirror':'mirror','/world/api/community':'community'}.get(self.path)
+            check(area,404)
+            name=COOKIE if area=='mirror' else '__Host-wm-member'
+            check(self.headers.get_content_type()=='application/json' and self.headers.get('X-Wigg-Request')==area,403)
             check(self.headers.get('Sec-Fetch-Site','same-origin')=='same-origin',403)
             size=int(self.headers.get('Content-Length','0'))
             check(0<size<=4096,413)
             data=json.loads(self.rfile.read(size))
             check(type(data) is dict and type(data.get('op')) is str)
             cookies=http.cookies.SimpleCookie(self.headers.get('Cookie',''))
-            session=cookies.get(COOKIE)
-            with LOCK:
-                response,cookie=ROOM.run(data,session.value if session else None)
+            session=cookies.get(name)
+            token=session.value if session else None
+            if area=='mirror':
+                with LOCK:response,cookie=ROOM.run(data,token)
+            elif self.server.community:
+                with self.server.member_lock:
+                    response,cookie=self.server.community.run(data,token,self.client_address[0])
+            else:
+                check(data['op']=='read',503)
+                response={'enabled':False}
             status=200
         except (ValueError,TypeError,http.cookies.CookieError,Denied,RecursionError) as err:
             status=getattr(err,'status',400)
@@ -198,12 +200,14 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header('Cache-Control','private, no-store')
         self.send_header('Content-Type','application/json; charset=utf-8')
         if cookie is not None:
-            self.send_header('Set-Cookie',f'{COOKIE}={cookie}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age={TTL if cookie else 0}')
+            self.send_header('Set-Cookie',f'{name}={cookie}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age={TTL if cookie else 0}')
         self.send_header('Content-Length',str(len(payload)))
         self.end_headers()
         self.wfile.write(payload)
 
 class Server(ThreadingHTTPServer):
+    community=None
+    member_lock=threading.Lock()
     def service_actions(self):
         with LOCK:
             ROOM.expire(int(time.time()))
@@ -212,5 +216,8 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--port',type=int,default=3000)
     parser.add_argument('--bind',default='127.0.0.1')
+    parser.add_argument('--community-db',type=Path)
     args=parser.parse_args()
-    Server((args.bind,args.port),Handler).serve_forever()
+    server=Server((args.bind,args.port),Handler)
+    if args.community_db:server.community=Community(args.community_db)
+    server.serve_forever()

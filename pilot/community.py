@@ -1,0 +1,283 @@
+"""Member-only local pilot. No public sign-up service, mail or production access."""
+import argparse
+import collections
+import hashlib
+import hmac
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import sqlite3
+import time
+from contextlib import closing
+
+ROOT=Path(__file__).resolve().parents[1]
+GEO=json.loads((ROOT/'world/lib/locations.json').read_text())
+TTL=86400
+KINDS={'ask','journal','skill','meet','tip'}
+SCHEMA="""
+CREATE TABLE IF NOT EXISTS member(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, alias TEXT UNIQUE COLLATE NOCASE NOT NULL,
+ salt BLOB NOT NULL, verifier BLOB NOT NULL, bio TEXT DEFAULT '', disabled INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS ticket(
+ digest BLOB PRIMARY KEY, user INTEGER REFERENCES member ON DELETE CASCADE, expires INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS ticket_expiry ON ticket(expires);
+CREATE TABLE IF NOT EXISTS muted(
+ user INTEGER REFERENCES member ON DELETE CASCADE, other INTEGER REFERENCES member ON DELETE CASCADE,
+ UNIQUE(user,other), CHECK(user<>other));
+CREATE TABLE IF NOT EXISTS channel(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, user INTEGER REFERENCES member ON DELETE CASCADE,
+ other INTEGER REFERENCES member ON DELETE CASCADE, accepted INTEGER DEFAULT 0, place TEXT NOT NULL,
+ UNIQUE(user,other),CHECK(user<>other));
+CREATE TABLE IF NOT EXISTS note(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, author INTEGER REFERENCES member ON DELETE CASCADE,
+ place TEXT NOT NULL, kind TEXT NOT NULL, body TEXT NOT NULL, stamp INTEGER NOT NULL,
+ parent INTEGER REFERENCES note ON DELETE CASCADE, channel INTEGER REFERENCES channel ON DELETE CASCADE,
+ hidden INTEGER DEFAULT 0, helpful INTEGER DEFAULT 0);
+CREATE INDEX IF NOT EXISTS local ON note(place,channel,parent,id);
+CREATE INDEX IF NOT EXISTS replies ON note(parent);
+CREATE INDEX IF NOT EXISTS conversations ON note(channel,id);
+CREATE TABLE IF NOT EXISTS report(
+ note INTEGER REFERENCES note ON DELETE CASCADE, by_user INTEGER REFERENCES member ON DELETE CASCADE,
+ stamp INTEGER NOT NULL, UNIQUE(note,by_user));
+CREATE TABLE IF NOT EXISTS profile_report(
+ subject INTEGER REFERENCES member ON DELETE CASCADE, by_user INTEGER REFERENCES member ON DELETE CASCADE,
+ stamp INTEGER NOT NULL, UNIQUE(subject,by_user));
+PRAGMA user_version=1;
+"""
+
+class Denied(Exception):
+    def __init__(self,status):
+        self.status=status
+
+def check(ok,status=400):
+    if not ok:
+        raise Denied(status)
+
+def digest(value):
+    return hashlib.sha256(value.encode()).digest()
+
+def derive(password,salt):
+    return hashlib.scrypt(password.encode(),salt=salt,n=32768,r=8,p=3,maxmem=67108864,dklen=32)
+
+def clean(text,limit=600,empty=False):
+    check(type(text) is str and (empty or text.strip()) and len(text)<=limit)
+    text=text.strip().replace('\r\n','\n')
+    check(all(line.isprintable() for line in text.split('\n')))
+    check(not re.search(r'@|https?:|www\.|(?:\d[ .()+-]*){7}',text,re.I),422)
+    return text
+
+def connect(path):
+    conn=sqlite3.connect(path)
+    conn.row_factory=sqlite3.Row
+    conn.execute('PRAGMA foreign_keys=ON')
+    conn.execute('PRAGMA secure_delete=ON')
+    return conn
+
+class Community:
+    def __init__(self,path):
+        self.path=Path(path).resolve()
+        if self.path.is_relative_to(ROOT):
+            raise ValueError('Community database must be outside the web root')
+        self.path.parent.mkdir(parents=True,mode=0o700,exist_ok=True)
+        if self.path.parent.stat().st_mode & 0o077:
+            raise ValueError('Use a private directory with mode 0700')
+        os.close(os.open(self.path,os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600))
+        self.path.chmod(0o600)
+        with closing(connect(self.path)) as conn:
+            if conn.execute('PRAGMA user_version').fetchone()[0] not in (0,1):
+                raise ValueError('Unsupported schema revision')
+            conn.executescript(SCHEMA)
+        self.windows=collections.OrderedDict()
+
+    def throttle(self,key,limit,now):
+        events=[t for t in self.windows.pop(key,[]) if t>now-60]
+        self.windows[key]=events
+        if len(self.windows)>4096:self.windows.popitem(last=False)
+        check(len(events)<limit,429)
+        events.append(now)
+
+    def run(self,body,token,client):
+        with closing(connect(self.path)) as conn, conn:
+            return self.transact(conn.execute,body,token,client,int(time.time()))
+
+    def transact(self,q,b,token,client,now):
+        op=b['op']
+        place=b.get('place')
+        check(type(place) is str and place in GEO)
+        sid=digest(token or '')
+        q('DELETE FROM ticket WHERE expires<=?',(now,))
+        member=q('SELECT m.* FROM ticket t JOIN member m ON m.id=t.user WHERE digest=? AND disabled=0',(sid,)).fetchone()
+        me=member['id'] if member else None
+        cookie=None
+        if op in ('register','login'):
+            check(not me,409)
+            name,pw=b.get('alias'),b.get('password')
+            check(type(name) is str and re.fullmatch('[a-zA-Z][a-zA-Z0-9_]{2,23}',name) and not re.search(r'\d{7}',name))
+            check(type(pw) is str and 12<=len(pw)<=128 and pw.strip())
+            self.throttle(('auth',client),10,now)
+            row=q('SELECT * FROM member WHERE alias=?',(name,)).fetchone()
+            salt=row['salt'] if row else secrets.token_bytes(16)
+            value=derive(pw,salt)
+            if op=='register':
+                check(b.get('consent') is True,403)
+                check(not row,409)
+                me=q('INSERT INTO member(alias,salt,verifier) VALUES (?,?,?)',(name,salt,value)).lastrowid
+            else:
+                check(row and not row['disabled'] and hmac.compare_digest(row['verifier'],value),401)
+                me=row['id']
+            cookie=secrets.token_urlsafe(32)
+            q('INSERT INTO ticket VALUES (?,?,?)',(digest(cookie),me,now+TTL))
+        elif op!='read':
+            check(me,401)
+            self.throttle(('write',me),24,now)
+            if op in ('logout','delete'):
+                if op=='delete':
+                    self.throttle(('delete',client),6,now)
+                    pw=b.get('password')
+                    check(type(pw) is str and 12<=len(pw)<=128 and hmac.compare_digest(derive(pw,member['salt']),member['verifier']),403)
+                    q('DELETE FROM member WHERE id=?',(me,))
+                else:
+                    q('DELETE FROM ticket WHERE digest=?',(sid,))
+                return {'enabled':True},''
+            if op=='profile':
+                q('UPDATE member SET bio=? WHERE id=?',(clean(b.get('bio'),140,True),me))
+            elif op=='publish':
+                kind=b.get('kind')
+                check(type(kind) is str and kind in KINDS)
+                q('INSERT INTO note(author,place,kind,body,stamp) VALUES(?,?,?,?,?)',(me,place,kind,clean(b.get('text')),now))
+            elif op in ('accept','send','decline'):
+                channel=key(b)
+                room=q('SELECT * FROM channel WHERE id=? AND ? IN (user,other)',(channel,me)).fetchone()
+                check(room,404)
+                if op=='accept':
+                    check(me==room['other'] and not room['accepted'],403)
+                    q('UPDATE channel SET accepted=1 WHERE id=?',(channel,))
+                elif op=='decline':
+                    q('DELETE FROM channel WHERE id=?',(channel,))
+                else:
+                    check(room['accepted'],403)
+                    check(q('SELECT COUNT(*) FROM note WHERE channel=?',(channel,)).fetchone()[0]<300,429)
+                    q("INSERT INTO note(author,place,kind,body,stamp,channel) VALUES(?,?,'dm',?,?,?)",
+                      (me,room['place'],clean(b.get('text')),now,channel))
+            elif op in ('block','flagProfile','unblock'):
+                other=key(b)
+                check(other!=me and q('SELECT 1 FROM member WHERE id=?',(other,)).fetchone(),404)
+                if op=='unblock':
+                    q('DELETE FROM muted WHERE user=? AND other=?',(me,other))
+                else:
+                    if op=='flagProfile':
+                        q('INSERT OR IGNORE INTO profile_report VALUES(?,?,?)',(other,me,now))
+                    block(q,me,other)
+            else:
+                note=key(b)
+                row=q('SELECT * FROM note WHERE id=?',(note,)).fetchone()
+                check(row,404)
+                other=row['author']
+                if op=='remove':
+                    check(other==me,403)
+                    q('DELETE FROM note WHERE id=?',(note,))
+                else:
+                    check(not row['hidden'] and not blocked(q,me,other),404)
+                    if row['channel']:
+                        check(op=='report' and q('SELECT 1 FROM channel WHERE id=? AND ? IN (user,other)',(row['channel'],me)).fetchone(),404)
+                    else:
+                        check(row['place']==place,404)
+                    if row['parent']:
+                        root=q('SELECT * FROM note WHERE id=? AND hidden=0',(row['parent'],)).fetchone()
+                        check(root and not blocked(q,me,root['author']),404)
+                    if op=='reply':
+                        check(row['parent'] is None)
+                        check(q('SELECT COUNT(*) FROM note WHERE parent=?',(note,)).fetchone()[0]<50,429)
+                        q("INSERT INTO note(author,place,kind,body,stamp,parent) VALUES(?,?,'reply',?,?,?)",(me,place,clean(b.get('text')),now,note))
+                    else:
+                        check(me!=other,403)
+                        if op=='help':
+                            check(row['parent'] and root['author']==me,403)
+                            q('UPDATE note SET helpful=1 WHERE id=?',(note,))
+                        elif op=='report':
+                            q('INSERT OR IGNORE INTO report VALUES(?,?,?)',(note,me,now))
+                            if q('SELECT count(*) FROM report WHERE note=?',(note,)).fetchone()[0]>=2:
+                                q('UPDATE note SET hidden=1 WHERE id=?',(note,))
+                            # Keep a reported DM for review until either participant erases it.
+                            block(q,me,other)
+                        elif op=='invite':
+                            check(not q('SELECT 1 FROM channel WHERE user IN (?,?) AND other IN (?,?)',(me,other,me,other)).fetchone(),409)
+                            check(q('SELECT count(*) FROM channel WHERE user=?',(me,)).fetchone()[0]<12,429)
+                            q('INSERT INTO channel(user,other,place) VALUES(?,?,?)',(me,other,place))
+                        else:raise Denied(400)
+        return snapshot(q,me,place,b.get('before')),cookie
+
+def key(b):
+    value=b.get('id')
+    check(type(value) is int and 0<value<2**63)
+    return value
+
+def blocked(q,a,b):
+    return q('SELECT 1 FROM muted WHERE (user=? AND other=?) OR (user=? AND other=?)',(a,b,b,a)).fetchone()
+
+def block(q,a,b):
+    q('INSERT OR IGNORE INTO muted VALUES(?,?)',(a,b))
+    # Revoke the conversation immediately. Keep only reported messages for moderation.
+    for room in q('SELECT id FROM channel WHERE user IN (?,?) AND other IN (?,?)',(a,b,a,b)).fetchall():
+        q("UPDATE note SET channel=NULL,hidden=1 WHERE channel=? AND id IN (SELECT note FROM report)",(room[0],))
+        q('DELETE FROM channel WHERE id=?',(room[0],))
+def snapshot(q,me,place,before):
+    result={'enabled':True}
+    if not me:return result
+    check(before is None or (type(before) is int and 0<before<2**63))
+    result['me']=dict(q('SELECT id,alias,bio FROM member WHERE id=?',(me,)).fetchone())
+    result['muted']=[dict(r) for r in q('SELECT id,alias FROM member JOIN muted ON id=other WHERE user=?',(me,))]
+    visible="""SELECT n.id,n.author,n.body,n.kind,n.stamp,n.helpful,m.alias,m.bio
+        FROM note n JOIN member m ON m.id=n.author WHERE n.hidden=0 AND m.disabled=0
+        AND NOT EXISTS (SELECT 1 FROM muted WHERE (user=? AND other=m.id) OR (other=? AND user=m.id)) """
+    rows=[dict(r) for r in q(visible+"""AND place=? AND n.parent IS NULL AND n.channel IS NULL AND n.kind!='dm'
+            AND n.id<? ORDER BY n.id DESC LIMIT 13""",(me,me,place,before or 2**63-1))]
+    result['notes']=rows[:12]
+    result['more']=len(rows)>12
+    for note in result['notes']:
+        note['replies']=[dict(r) for r in q(visible+'AND n.parent=? ORDER BY n.id',(me,me,note['id']))]
+    result['rooms']=[]
+    for row in q("""SELECT c.id,c.accepted,c.user,c.place,m.id peer,m.alias,m.bio FROM channel c
+                    JOIN member m ON m.id=CASE WHEN c.user=? THEN c.other ELSE c.user END
+                    WHERE ? IN (c.user,c.other) AND m.disabled=0 ORDER BY c.id DESC LIMIT 40""",(me,me)):
+        room=dict(row)
+        if room['accepted']:
+            room['messages']=[dict(r) for r in q(visible+'AND n.channel=? ORDER BY n.id DESC LIMIT 30',(me,me,room['id']))][::-1]
+        result['rooms'].append(room)
+    return result
+
+def moderate(path,op,item=None):
+    """CLI only. No moderation capability in the browser."""
+    with closing(connect(path)) as conn, conn:
+        q=conn.execute
+        if op=='queue':
+            for row in q('SELECT n.id,n.author,n.body,n.hidden,count(*) reports FROM report r JOIN note n ON n.id=r.note GROUP BY n.id'):
+                print(json.dumps(dict(row)))
+            for row in q('SELECT m.id,m.alias,m.bio,count(*) reports FROM profile_report r JOIN member m ON m.id=r.subject GROUP BY m.id'):
+                print(json.dumps(dict(row)))
+            return
+        if not item:raise ValueError('Missing id')
+        if op in ('allow','hide'):
+            q("UPDATE note SET hidden=? WHERE id=? AND kind!='dm'",(op=='hide',item))
+            q('DELETE FROM report WHERE note=?',(item,))
+            q("DELETE FROM note WHERE id=? AND kind='dm' AND (channel IS NULL OR ?)",(item,op=='hide'))
+        elif op in ('suspend','restore','dismiss'):
+            if op!='dismiss':
+                q('UPDATE member SET disabled=? WHERE id=?',(op=='suspend',item))
+            if op=='suspend':
+                q('DELETE FROM ticket WHERE user=?',(item,))
+                q('UPDATE note SET hidden=1 WHERE author=?',(item,))
+                for row in q('SELECT other FROM channel WHERE user=? UNION SELECT user FROM channel WHERE other=?',(item,item)).fetchall():
+                    block(q,item,row[0])
+            q('DELETE FROM profile_report WHERE subject=?',(item,))
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser()
+    parser.add_argument('db',type=Path)
+    parser.add_argument('op',choices=['queue','allow','hide','suspend','restore','dismiss'])
+    parser.add_argument('id',nargs='?',type=int)
+    args=parser.parse_args()
+    if not args.db.is_file():parser.error('No existing database')
+    moderate(args.db,args.op,args.id)

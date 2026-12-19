@@ -1,3 +1,4 @@
+import {community} from './lib/community.js'
 import {readView,closeReader} from './lib/reader.js'
 import {landing,leave} from './lib/landing.js'
 import {prepare,latest,signal,mapped,label as measure,observations,thermal,bindThermal,ref} from './lib/facts.js'
@@ -100,8 +101,8 @@ function menu(){
 function heading(){
   head.innerHTML=`<button class="brand" data-nav="home"><img src="media/brand.svg" alt="">WiggMap</button>
     <nav aria-label="WiggMap">${[['home','compass'],['compare','scale'],['connect','users-round'],['game','gamepad-2']].map(([key,glyph])=>{
-      const active=key===view||key==='home'&&['place','globe'].includes(view)
-      return `<button data-nav="${key}" ${active?'class="active" aria-current="page"':''}>${icon(glyph,19)}${n[key]}</button>`
+      const active=key===view||key==='connect'&&view==='community'||key==='home'&&['place','globe'].includes(view)
+      return `<button data-nav="${key==='connect'?'community':key}" ${active?'class="active" aria-current="page"':''}>${icon(glyph,19)}${n[key]}</button>`
     }).join('')}<button data-action="menu" aria-haspopup="dialog" class="${['reader','archive','stories','match','work','parallel'].includes(view)?'active':''}">${icon('layout-grid',19)}<span>${more}</span></button></nav>
     <div class="flex"><button data-action="lang" class="lang" aria-label="Language">${icon('globe',18)}${lang.toUpperCase()}${icon('chevron-down',14)}</button>
     <button class="pill" id="journal" data-nav="saved" aria-label="${n.saved}">${icon('bookmark',18)}<span>${n.saved}</span>${saved.size?'<i></i>':''}</button></div>`
@@ -250,7 +251,7 @@ function render(){
   leave();closeReader()
   const url=new URL(location.href)
   const next=url.searchParams.get('view')
-  view=['reader','archive','stories','work','match','parallel','compare','game','saved','place','globe','connect'].includes(next)?next:'home'
+  view=['community','reader','archive','stories','work','match','parallel','compare','game','saved','place','globe','connect'].includes(next)?next:'home'
   current=db[url.searchParams.get('id')]
   target=db[url.searchParams.get('to')]
   if(view==='reader')current=db[url.searchParams.get('story')]
@@ -259,7 +260,7 @@ function render(){
   $('#planet').ariaLabel=n.globe+' · '+t('Flèches pour tourner, entrée pour sélectionner','Arrows to rotate, enter to select','Flechas para girar, intro para elegir')
   if(view==='place'&&!current)view='home'
   document.body.dataset.view=view
-  document.title=({match:'WiggMatch',work:workTitle,stories:storiesTitle,parallel:shared,place:current?.name}[view]||n[view]||n.home)+' · WiggMap'
+  document.title=({community:'Connect',match:'WiggMatch',work:workTitle,stories:storiesTitle,parallel:shared,place:current?.name}[view]||n[view]||n.home)+' · WiggMap'
   modal.close();hint.hidden=true
   onPick=null
   window.scrollTo(0,0)
@@ -281,6 +282,7 @@ function render(){
   if(view==='compare')life({stage,current,search,notify,go,popup})
   if(view==='game'){setPins();tools();game({stage,earth,search,notify,popup,go,share})}
   if(view==='saved')journal()
+  if(view==='community')community({stage,current,search,notify,go})
   if(view==='connect')connect({stage,current,search,notify,popup,go})
 }
 function save(id){
@@ -297,7 +299,7 @@ document.addEventListener('click',e=>{
   if(el.dataset.read){go('reader','',false,{story:el.dataset.read});return}
   if(nav){
     const focus=view==='stories'?db[new URL(location.href).searchParams.get('id')]:current
-    go(nav,['connect','compare','parallel','work','stories','globe'].includes(nav)?focus?.id:'')
+    go(nav,['community','connect','compare','parallel','work','stories','globe'].includes(nav)?focus?.id:'')
     return
   }
   if(open){
@@ -337,7 +339,7 @@ function loadPlanet(){
     notify(t('Globe indisponible · recherche active','Globe unavailable · search is available','Globo no disponible · búsqueda activa'))
   })
 }
-if(!['reader','archive','work','stories','match','compare','connect','saved','parallel'].includes(new URL(location.href).searchParams.get('view')))loadPlanet()
+if(!['community','reader','archive','work','stories','match','compare','connect','saved','parallel'].includes(new URL(location.href).searchParams.get('view')))loadPlanet()
 Promise.all([prepare(),load()]).then(render).catch(error=>{
   console.error(error)
   stage.innerHTML='<a href="" id="debug">'+t('Réessayer','Retry','Reintentar')+'</a>'
@@ -431,7 +433,7 @@ function place(){
     </header>
     <div class="dossier-body"><div class="flex pair">
       <button class="cta" data-nav="compare">${icon('scale',18)}${n.compare}</button>
-      <button class="pill" data-nav="connect">${icon('users-round',18)}Connect</button></div>
+      <button class="pill" data-nav="community">${icon('users-round',18)}Connect</button></div>
       <div id="tabs"></div><div id="facts"></div></div></article>`
   tab='overview'
   placeTab()

@@ -53,6 +53,7 @@ export function connect({stage,current,search,notify,popup,go}){
   stage.innerHTML=`<section class="page-heading spread">
     <div><div class="eyebrow">WiggMap Connect</div><h1>${t('Trajets <em>miroirs.</em>','Mirror <em>routes.</em>','Rutas <em>espejo.</em>')}</h1></div>
     <p>${t('Et si quelqu’un préparait le trajet inverse ? Ta routine pourrait répondre à sa première question.','What feels routine to you might answer the first question of someone heading the other way.','Lo que para ti es cotidiano puede resolver la primera duda de alguien que hace el viaje inverso.')}</p>
+    <button class="pill" data-nav="community">${icon('users-round',17)}${t('Les communautés','Communities','Comunidades')}</button>
     </section><div id="connect-area"></div>`
   const area=$('#connect-area')
   const active=()=>area.isConnected
