@@ -103,7 +103,7 @@ export function measure(frame,s,detail=false){
   const {sun,spans}=frame
   const slots=detail?[]:null
   const requested=!!(s.week&1<<weekday(frame.n))
-  let window=0,available=0,ritualStart=null
+  let window=0,available=0,ritualStart=null,buffered=0,safeWindow=false
   let light=0,common=0,conflict=0,free=0,ride=0,work=0,run=0,runStart=0,longest=0,link=0,linkStart=0,overlap=0
   for(const {start,end,bias,there} of spans){
     for(let t=start;t<end;t+=stride){
@@ -124,6 +124,11 @@ export function measure(frame,s,detail=false){
         if(window>available)available=window
         if(window===s.duration&&ritualStart===null)ritualStart=t+stride-window
       }else window=0
+      // Sensitivity check only. No extra daylight is assumed around dawn or dusk.
+      if(s.need==='light'&&fits&&t>=sun.rise+15&&t+stride<=sun.set-15){
+        buffered+=stride
+        if(buffered>=s.duration)safeWindow=true
+      }else buffered=0
       if(open)free+=stride
       if(busy&&!awake)conflict+=stride
       if(travel)ride+=stride
@@ -143,7 +148,7 @@ export function measure(frame,s,detail=false){
     }
   }
   return {n:frame.n,free,light,ride,work,conflict,common,overlap,linkStart,longest,runStart,
-    requested,available,ritualStart,slots}
+    requested,available,ritualStart,safeWindow,slots}
 }
 export function yearFrames(y,p,home){
   const start=Date.UTC(y,0,1)/86400000
@@ -151,7 +156,7 @@ export function yearFrames(y,p,home){
   return Array.from({length:len},(_,i)=>dayFrame(start+i,p,home))
 }
 export function annual(frames,s){
-  const total={free:0,light:0,common:0,conflict:0,ride:0,work:0,callDays:0,walkDays:0,clashDays:0,requested:0,kept:0}
+  const total={free:0,light:0,common:0,conflict:0,ride:0,work:0,callDays:0,walkDays:0,clashDays:0,requested:0,kept:0,buffered:0}
   const days=frames.map(f=>{
     const d=measure(f,s)
     for(const k of ['free','light','common','conflict','ride','work'])total[k]+=d[k]
@@ -160,6 +165,7 @@ export function annual(frames,s){
     if(d.conflict)total.clashDays++
     if(d.requested)total.requested++
     if(d.ritualStart!==null)total.kept++
+    if(d.safeWindow)total.buffered++
     return d
   })
   return {total,days}

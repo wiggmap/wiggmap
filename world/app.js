@@ -337,7 +337,7 @@ document.addEventListener('click',e=>{
   }
   if(el.dataset.read){go('reader','',false,{story:el.dataset.read});return}
   if(nav){
-    const focus=view==='stories'?db[new URL(location.href).searchParams.get('id')]:current
+    const focus=['day','stories'].includes(view)?db[new URL(location.href).searchParams.get('id')]:current
     go(nav,['day','community','connect','compare','parallel','work','stories','globe'].includes(nav)?focus?.id:'')
     return
   }

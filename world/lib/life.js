@@ -1,7 +1,7 @@
 import {plans,casebook} from './casebook.js'
 import {$, $$, names as n,t,lang,icon,esc,button,kind,db,places,countries,saved,store,photo,parent} from './catalog.js'
 import {latest,signal,mapped,label,ref,citation,money,numeric} from './facts.js'
-import {plan as s,profiles,homeTypes,fields,expenses,budget,mobility} from './plan.js'
+import {plan as s,profiles,homeTypes,fields,expenses,budget,mobility,homeTrials} from './plan.js'
 import {seasonalPlan} from './seasons.js'
 
 const safe=items=>Array.isArray(items)?[...new Set(items.filter(id=>typeof id==='string'&&db[id]))].slice(0,4):[]
@@ -127,6 +127,7 @@ export function life({stage,current,search,notify,popup,go}){
     $('#gross').onchange=e=>{s.gross=e.target.checked;sidebar();update()}
     $('#indexed').onchange=e=>{s.index=e.target.checked;update()}
     $('#reset-plan').onclick=()=>{
+      homeTrials.clear()
       for(const k of Object.keys(fields))s[k]=''
       s.changes={};clearFare();sidebar();update()
     }

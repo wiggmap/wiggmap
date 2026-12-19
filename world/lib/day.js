@@ -54,27 +54,34 @@ const utc=(n,p)=>hm(localMinute(n,p.zone))
 const today=()=>serial(dayKey())
 const firstTuesday=n=>n+(8-weekday(n))%7
 const getTime=(f,idx)=>Math.max(0,Math.min(Math.round(idx),(f.last-f.first)/stride-1))
-function settings(home,p,popup,refresh,homePicker){
-  const times=(key,title,start,to,inc=15,format=hm)=>`<label>${title}<select id="r-${key}" data-setting="${key}">${Array.from({length:Math.floor((to-start)/inc)+1},(_,i)=>{
+function settings(home,p,popup,refresh){
+  const times=(key,title,start,to,inc=15,format=hm)=>`<label><span>${title}</span><select id="r-${key}" data-setting="${key}">${Array.from({length:Math.floor((to-start)/inc)+1},(_,i)=>{
     const value=start+i*inc
     return `<option value="${value}" ${value===s[key]?'selected':''}>${format(value)}${value>=1440?' +1':''}</option>`
   }).join('')}</select></label>`
   popup(style,`<form id="routine" class="stack">
-    <button type="button" class="pill" id="home-city">${icon('map-pin',16)}${chooseHome} · ${esc(home.name)} ${icon('chevron-down',16)}</button>
+    <label>${chooseHome}<select id="home-city">${cities.filter(c=>c!==p).sort((a,b)=>a.name.localeCompare(b.name,lang)).map(c=>
+      `<option value="${c.id}" ${c===home?'selected':''}>${esc(c.name)} · ${esc(parent(c).name)}</option>`).join('')}</select></label>
     <div class="money-grid">${times('wake',awake,240,660)}${times('bed',stop,1200,1560)}</div>
     <label>${t('Je travaille à l’heure de','My working time zone','Trabajo en horario de')}<select id="r-anchor"><option value="local">${esc(p.name)}</option><option value="home" ${s.anchor==='home'?'selected':''}>${esc(home.name)}</option></select></label>
     <div class="money-grid">${times('start',startWork,0,1425)}${times('length',t('Durée, pause incluse','Length with breaks','Duración con pausas'),60,720,30,span)}</div>
     <div><small>${calendar}</small><div class="week-buttons">${Array.from({length:7},(_,i)=>`<button type="button" class="chip" data-week="${i}" aria-label="${localLabel(4+i)}" aria-pressed="${!!(s.days&1<<i)}">${localLabel(4+i).slice(0,2)}</button>`).join('')}</div>
     <button type="button" class="text" id="week-off">${t('Aucun jour de travail','No workdays','Sin días laborables')}</button></div>
-    <div class="money-grid">${times('commute',tripTime+' · '+esc(p.name),0,150,5,span)}${times('homeRide',tripTime+' · '+esc(home.name),0,150,5,span)}</div>
-    <div><small>${windows} · ${esc(home.name)}</small><div class="money-grid">${times('contact',t('De','From','Desde'),0,1425)}${times('until',t('À','To','Hasta'),15,1440)}</div></div>
+    <div class="money-grid">${times('commute',tripTime+' · '+esc(p.name),0,150,5,span)}${times('homeRide',tripTime+' · <span data-origin-name>'+esc(home.name)+'</span>',0,150,5,span)}</div>
+    <div><small>${windows} · <span data-origin-name>${esc(home.name)}</span></small><div class="money-grid">${times('contact',t('De','From','Desde'),0,1425)}${times('until',t('À','To','Hasta'),15,1440)}</div></div>
     <small>${ledger}</small><div class="spread wrap"><button type="button" class="text" id="routine-clear">${t('Réinitialiser','Reset','Restablecer')}</button>
     <button class="cta" id="apply-routine">${t('Voir ma journée','See my day','Ver mi día')} ${icon('arrow-right',16)}</button></div></form>`)
   const buttons=$$('[data-week]')
   buttons.forEach(el=>el.onclick=()=>el.ariaPressed=String(el.ariaPressed!=='true'))
   $('#week-off').onclick=()=>buttons.forEach(el=>el.ariaPressed='false')
-  $('#home-city').onclick=homePicker
-  $('#routine-clear').onclick=()=>{Object.assign(s,defaults);$('#modal').close();refresh()}
+  $('#home-city').onchange=e=>{
+    for(const node of $$('[data-origin-name],#r-anchor option[value=home]'))node.textContent=db[e.target.value].name
+  }
+  $('#routine-clear').onclick=()=>{
+    const {wake,bed,start,length,days,anchor,commute,homeRide,contact,until}=defaults
+    Object.assign(s,{wake,bed,start,length,days,anchor,commute,homeRide,contact,until})
+    $('#modal').close();refresh(home.id)
+  }
   $('#routine').onsubmit=e=>{
     e.preventDefault()
     const candidate={...s,anchor:$('#r-anchor').value,days:buttons.reduce((a,b,i)=>a+(b.ariaPressed==='true'?1<<i:0),0)}
@@ -87,7 +94,7 @@ function settings(home,p,popup,refresh,homePicker){
       $('#r-contact').onchange=()=>input.setCustomValidity('')
       return
     }
-    Object.assign(s,candidate);$('#modal').close();refresh()
+    Object.assign(s,candidate);$('#modal').close();refresh($('#home-city').value)
   }
 }
 function clockStrip(rows){
@@ -142,7 +149,7 @@ export function dayView({stage,current,search,go,popup,share}){
   const stamp=()=>hm(slots[index].clock)
   const shareUrl=()=>location.origin+location.pathname+'?'+new URLSearchParams({lang,view:'day',id:p.id,date:atDate(day),at:index})
   const actualCity=esc(p.name)
-  const homeName=esc(home.name)
+  let homeName=esc(home.name)
   const route=()=>go('compare',p.id,false,{to:home.id})
   holder.innerHTML=`<section class="day-print">
     <canvas id="lookout" aria-hidden="true"></canvas>
@@ -188,9 +195,20 @@ export function dayView({stage,current,search,go,popup,share}){
      <button class="text" data-action="day-info">${n.source}</button></div></footer>`
   const host=$('#day-body'),scrub=$('#day-scrub'),canvas=$('#lookout'),player=$('#day-play')
   const jumpPicker=()=>search(c=>go('day',c.id,false,{date:atDate(day)}),{pool:cities.filter(c=>c!==p),title:change})
-  const homePicker=()=>search(c=>{memory.home=c.id;go('day',p.id,true,{date:atDate(day)})},{pool:cities.filter(c=>c!==p),title:chooseHome})
+  const homePicker=()=>search(c=>changeHome(c.id),{pool:cities.filter(c=>c!==p),title:chooseHome})
   const resetModel=()=>{$('#day-undo').hidden=true;refresh(true)}
-  const edit=()=>{pause();settings(home,p,popup,resetModel,homePicker)}
+  const edit=()=>{pause();settings(home,p,popup,changeHome)}
+  function changeHome(id){
+    if(home.id===id)return resetModel()
+    memory.home=id
+    home=db[id]
+    // Keep the user's position in the calculator after changing the reference city.
+    const clock=$('#now-home time')
+    $('#now-home').innerHTML=icon('clock-3',16)+' '+esc(home.name)+' '
+    $('#now-home').append(clock)
+    homeName=esc(home.name)
+    resetModel()
+  }
   const getJob=()=>({year:+atDate(day).slice(0,4),p:cityData(p),home:cityData(home),s:{...s}})
   function trackDate(){
     const clean=new URL(location.href)
@@ -299,7 +317,9 @@ export function dayView({stage,current,search,go,popup,share}){
     $$('[data-section]').forEach(el=>el.ariaPressed=String(currentTab===el.dataset.section))
     if(currentTab==='day')todayPanel()
     if(currentTab==='year')yearPanel()
-    if(currentTab==='housing')homeChoice({host,p,home,s,route,year:getJob().year,edit})
+    if(currentTab==='housing')homeChoice({host,p,home,s,route,year:getJob().year,edit,preview:minutes=>{
+      s.commute=minutes;currentTab='day';resetModel();canvas.scrollIntoView({block:'center'})
+    }})
     if(currentTab==='climate')dayClimate({host,day,p,home,s,changeDate,go,popup})
     if(currentTab==='find')discover()
   }
@@ -389,11 +409,12 @@ export function dayView({stage,current,search,go,popup,share}){
       <h3>${hm(s.start)} → ${hm(value.start)} · ${esc(s.anchor==='local'?p.name:home.name)}</h3>
       <div><strong>${delta(value.total.light-away.total.light)}</strong> · ${light}</div>
       <div>${ritualName()} · ${away.total.kept} → <b>${value.total.kept} / ${away.total.requested}</b></div>
+      ${s.need==='light'?`<small>${t('Avec 15 min de marge au lever et au coucher','With a 15 min buffer at sunrise and sunset','Con 15 min de margen al amanecer y al atardecer')} · ${away.total.buffered} → ${value.total.buffered}</small>`:''}
       <div><button ${value===suggestions[0]?'id="take-hours"':''} data-shift="${value.start}" class="pill">${t('Essayer cet horaire','Try these hours','Probar este horario')} ${icon('arrow-right',16)}</button></div>
      </div>`
     const lab=t('Moyenne quotidienne de temps libre en plein jour','Daily average of free time in daylight','Media diaria de tiempo libre con luz')
     const total=t('de temps libre de jour sur l’année','of free daylight this year','de tiempo libre con luz este año')
-    const label=t('Une heure libre de jour','One free daylight hour','Una hora libre con luz')
+    const label=t('1 h libre de jour en continu','1 free hour of continuous daylight','1 h libre seguida con luz')
     const calls=t('30 min pour un appel','30 min to call home','30 min para llamar')
     const clash=t('Conflit de sommeil','Sleep conflict','Conflicto de sueño')
     const why=t('Nous testons jusqu’à huit décalages de 30 min à 2 h. Le nombre de jours avec un créneau d’appel doit rester au moins égal. Les conflits de sommeil ne doivent augmenter ni en jours ni en minutes.',

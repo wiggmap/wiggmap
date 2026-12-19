@@ -57,6 +57,7 @@ assert.equal(late.slots[6].state,'sleep')
 assert.equal(late.free-r.free,90)
 const {away,base,better}=analyse({year:2027,home:paris,p:kyoto,s:defaults})
 assert.deepEqual([away.total.kept,base.total.kept,away.total.requested],[121,183,261])
+assert.deepEqual([away.total.buffered,base.total.buffered,better.ritual.total.buffered],[95,175,217])
 assert.deepEqual([better.start,better.total.kept,better.ritual.start,better.ritual.total.kept],[660,0,450,261])
 assert.equal(Math.round((better.total.light-away.total.light)/60),340)
 assert.equal(Math.round((better.ritual.total.light-away.total.light)/60),-39)
@@ -82,6 +83,7 @@ for(const p of all){
     const expected=spec.week&(1<<weekday(n))?result.slots.find((v,i,rows)=>
       i+length<=rows.length&&rows.slice(i,i+length).every(fits))?.t??null:null
     assert.equal(result.ritualStart,expected)
+    if(result.safeWindow)assert(result.ritualStart!==null&&spec.need==='light')
   }
 }
 for(const anchor of ['local','home']){

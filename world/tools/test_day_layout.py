@@ -32,7 +32,7 @@ with sync_playwright() as pw:
             })).violations.map(i=>[i.id,i.nodes.map(n=>n.target[0]).slice(0,4)])""")
             if issues:problems.append((lang,w,view,issues))
         check('day')
-        for action,selector in [('#day-setup','#routine'),('#send-card','#download-card:enabled'),('#habit-change','#custom-ritual'),('[data-ritual-month="4"]','.ritual-list')]:
+        for action,selector in [('#day-setup','#routine'),('#send-card','#download-card:enabled'),('#habit-change','#custom-ritual'),('[data-ritual-month="4"]','.ritual-list'),('#habit-week','.week-table')]:
             p.click(action)
             p.wait_for_selector(selector)
             check(selector)
@@ -42,7 +42,7 @@ with sync_playwright() as pw:
             p.wait_for_selector(selector)
             check(tab)
         p.close()
-        print(lang,w,'9 states',flush=True)
+        print(lang,w,'10 states',flush=True)
     browser.close()
 if problems:raise AssertionError(problems)
 print('OK')

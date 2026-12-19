@@ -1,7 +1,8 @@
 import {$,$$,lang,t,icon,names as n,esc,fmt,db,photo,fetchJSON,parent} from './catalog.js'
 import {atDate,yearFrames,annual,exceedance} from './rhythm.js'
 import {climate,numeric,money} from './facts.js'
-import {plan,budget,fields,homeTypes,cents} from './plan.js'
+import {plan,budget,fields,homeTypes,cents,homeTrials as drafts} from './plan.js'
+import {ritualName} from './ritual.js'
 
 let daily
 const month=(m,format='long')=>new Intl.DateTimeFormat(lang,{timeZone:'UTC',month:format}).format(Date.UTC(2026,m,1))
@@ -74,8 +75,7 @@ export async function dayClimate({host,day,p,home,s,changeDate,go,popup}){
   })
   chart()
 }
-const drafts=new Map()
-export function homeChoice({host,p,home,s,route,year,edit}){
+export function homeChoice({host,p,home,s,route,year,edit,preview}){
   const c=plan.currency,r=budget(p),key=[p.id,plan.housing,c].join('/')
   const fmtPrice=v=>money(v,c,2)
   const span=m=>numeric(m/60,1)+' h'
@@ -102,10 +102,12 @@ export function homeChoice({host,p,home,s,route,year,edit}){
       <div class="spread wrap"><small>${property} · ${s.commute} min</small><button class="text accent" id="base-commute">${t('Modifier','Edit','Cambiar')} ↗</button></div></section>
      <section class="sky-city stack"><h3>${other}</h3>
       <div class="money-grid">${input('other',fields.rent,saved.other)}${input('fare',fields.travel,saved.fare)}</div>
-      <label>${property} · <output id="ride-time"></output><input type="range" min="0" max="150" step="5" value="${alt}" id="alternative"></label></section>
+      <label>${property} · <output id="ride-time"></output><input type="range" min="0" max="150" step="5" value="${alt}" id="alternative"></label>
+      <button class="text accent" id="try-commute">${t('Essayer ce trajet dans ma journée','Try this commute in my day','Probar este trayecto en mi día')} ↗</button></section>
     </div>
     <div class="day-tip stack">
       <div id="lease-metrics" class="stack" aria-live="polite"></div>
+      <div id="rent-target" class="stack" aria-live="polite"></div>
       ${input('value',t('Une heure gagnée vaut pour moi…','An hour saved is worth…','Para mí una hora vale…')+' · '+c,saved.value)}
       <div class="spread wrap"><small id="rent-limit"></small>
        <button class="text" id="clear-bills">${t('Effacer ce calcul','Clear this calculation','Borrar este cálculo')}</button></div>
@@ -115,6 +117,15 @@ export function homeChoice({host,p,home,s,route,year,edit}){
     'La primera columna parte de los importes disponibles de WiggLife. Los cambios quedan en esta pestaña, separados del presupuesto.')}</small></section>`
   $('#base-budget').onclick=route
   $('#base-commute').onclick=edit
+  $('#try-commute').onclick=()=>{
+    const v=+$('#alternative').value
+    // The alternate address becomes the active one. Swapping the draft keeps
+    // the comparison reversible without changing the WiggLife household plan.
+    const a=drafts.get(key)
+    if(!a)return
+    drafts.set(key,{...a,minutes:s.commute,rent:a.other,travel:a.fare,other:a.rent,fare:a.travel})
+    preview(v)
+  }
   const frames=yearFrames(year,p,home)
   const base=annual(frames,s).total
   const costs=$$('[data-bill]',host)
@@ -124,6 +135,9 @@ export function homeChoice({host,p,home,s,route,year,edit}){
     const minutes=+$('#alternative').value
     $('#ride-time').textContent=minutes+' min'
     cap.textContent=''
+    const target=$('#rent-target')
+    target.replaceChildren()
+    $('#try-commute').disabled=costs.some(b=>!b.validity.valid)
     if(costs.some(b=>!b.validity.valid)){
       el.textContent=costs.find(b=>!b.validity.valid).validationMessage
       return
@@ -132,7 +146,6 @@ export function homeChoice({host,p,home,s,route,year,edit}){
     drafts.set(key,{...input,minutes})
     if(prior!==minutes)trial=annual(frames,{...s,commute:minutes}).total
     prior=minutes
-    const saved=base.ride-trial.ride
     const found=trial.free-base.free
     const light=trial.light-base.light
     const term=(k,v)=>`<div class="spread wrap"><span>${k}</span><b>${v}</b></div>`
@@ -140,10 +153,26 @@ export function homeChoice({host,p,home,s,route,year,edit}){
     let rows=term(t('Temps de trajet','Commuting','Tiempo de viaje')+' · '+atYear,span(base.ride)+' → '+span(trial.ride))
       +term(t('Temps libre gagné','Free time gained','Tiempo libre ganado'),span(found))
       +term(t('Dont en plein jour','Of which in daylight','De él, con luz'),span(light))
+      +term(ritualName()+' · '+t('jours possibles','possible days','días posibles'),base.kept+' → '+trial.kept+' / '+base.requested)
+    if(base.conflict||trial.conflict)rows+=term(t('Conflit de sommeil','Sleep conflict','Conflicto de sueño'),span(base.conflict)+' → '+span(trial.conflict))
     const {rent,other,fare,travel,value}=input
     if([rent,other,travel,fare].every(x=>x!=='')){
       const change=cents(+other+(+fare)-(+rent)-(+travel))
       rows+=term(t('Écart de dépenses','Cost difference','Diferencia de gastos')+' · '+atYear,fmtPrice(cents(change*12)))
+      if(r.incomeKnown){
+        const missing=r.empty.filter(k=>k!=='rent'&&k!=='travel')
+        const fixed=cents(r.total-r.values.rent-r.values.travel)
+        const rate=1+plan.shock/100
+        const left=(rent,travel)=>cents(r.net-(fixed+Number(rent)+Number(travel))*rate)
+        const a=left(rent,travel),b=left(other,fare)
+        const partial=t('Budget incomplet. Postes absents','Incomplete budget. Missing items','Presupuesto incompleto. Faltan')
+        const savings=t('Épargne mensuelle','Monthly savings','Ahorro mensual')
+        const margin=t('Marge par rapport à ton objectif','Margin against your goal','Margen respecto a tu meta')
+        target.innerHTML=missing.length?`<small class="negative">${partial} · ${missing.map(k=>fields[k]).join(', ')}</small>`:
+          term(savings+' · '+t('dépenses','expenses','gastos')+' +'+plan.shock+' %',fmtPrice(a)+' → '+fmtPrice(b))
+          +(r.hasGoal?term(margin,fmtPrice(cents(a-r.values.saving))+' → '+fmtPrice(cents(b-r.values.saving))):'')
+      }
+      if(r.missing.length)target.insertAdjacentHTML('beforeend',`<small class="negative">${t('Indice absent, montant de départ conservé dans WiggLife','Missing index, original amount used in WiggLife','Falta índice, se usa el valor inicial en WiggLife')} · ${r.missing.map(k=>fields[k]).join(', ')}</small>`)
       if(found>0){
         rows+=term(t('Coût net par heure de temps libre gagnée','Net cost per extra free hour','Coste neto por hora libre ganada'),fmtPrice(cents(change*720/found)))
         if(value!==''){

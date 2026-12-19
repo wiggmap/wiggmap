@@ -1,5 +1,6 @@
 import {$,$$,t,lang,esc,icon} from './catalog.js'
 import {rhythm as s,checkRhythm} from './diary.js'
+import {previewWeek,weekTitle} from './week.js'
 import {rituals,weekday,atDate,minuteLabel as hm,localMinute} from './rhythm.js'
 
 const labels={
@@ -87,6 +88,7 @@ export function ritualView({node,day,p,home,popup,refresh,visit,compare,year}){
     const best=t('Plus long créneau','Longest opening','Mayor franja')
     const window=hit?when(actual):!actual.requested?when(actual)+' · '+t('Jour non choisi','Day not selected','Día no elegido'):
       when(actual)+' · '+best+' '+actual.available+' min'
+    const margin=t('En retirant les 15 premières et les 15 dernières minutes de jour','Excluding the first and last 15 minutes of daylight','Sin los primeros y últimos 15 minutos de luz')
     const months=Array.from({length:12},()=>[])
     away.days.forEach((v,i)=>{
       const local=v.ritualStart!==null,there=base.days[i].ritualStart!==null
@@ -101,12 +103,14 @@ export function ritualView({node,day,p,home,popup,refresh,visit,compare,year}){
           <small>${month(i)}</small><span aria-hidden="true">${days.map(({v,key},j)=>`<i ${j?'':'style="grid-column:'+(weekday(v.n)+1)+'"'} class="dot-${key}${v.n===day?' chosen':''}"></i>`).join('')}</span></button>`
       }).join('')}</div>
       <div class="wrap habit-key">${[none,a,b,both,t('Jour non choisi','Unselected day','Día sin elegir')].map((k,i)=>`<span><i class="dot-${i}"></i>${k}</span>`).join('')}</div>
+      ${s.need==='light'?`<small id="sun-margin">${margin} · ${a} <b>${away.total.buffered} / ${away.total.requested}</b> · ${b} <b>${base.total.buffered} / ${base.total.requested}</b></small>`:''}
       <small>${detail} ${t('Chaque point représente une date. On cherche la première plage libre continue, sans hypothèse sur la météo ni les horaires d’un établissement.',
       'Each dot is a date. We find the first uninterrupted opening, without making assumptions about weather or opening hours.',
       'Cada punto es una fecha. Buscamos la primera franja libre continua sin suponer el tiempo ni los horarios de un centro.')}</small>
-      <div class="wrap"><button class="pill" id="habit-find">${t('Où garder ce rituel ?','Where could I keep it?','¿Dónde conservarlo?')} ${icon('arrow-right',16)}</button><button class="text accent" id="habit-hours">${t('Et si je changeais mes horaires ?','What if I changed my hours?','¿Y si cambiara mi horario?')}</button></div>`
+      <div class="wrap"><button class="pill" id="habit-find">${t('Où garder ce rituel ?','Where could I keep it?','¿Dónde conservarlo?')} ${icon('arrow-right',16)}</button><button class="pill" id="habit-week">${icon('calendar-days',15)}${weekTitle}</button><button class="text accent" id="habit-hours">${t('Et si je changeais mes horaires ?','What if I changed my hours?','¿Y si cambiara mi horario?')}</button></div>`
     if(possible)$('#jump-habit').onclick=()=>visit(possible)
     $('#habit-find').onclick=compare
+    $('#habit-week').onclick=()=>previewWeek({day,p,home,popup,s,name:labels[s.ritual]})
     $('#habit-hours').onclick=year
     $$('[data-ritual-month]',node).forEach(el=>el.onclick=()=>{
       const rows=months[+el.dataset.ritualMonth].filter(r=>r.v.requested)

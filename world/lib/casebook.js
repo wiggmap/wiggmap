@@ -1,5 +1,5 @@
 import {$,$$,db,parent,t,names as n,icon,esc,dayKey,store} from './catalog.js'
-import {plan,fields,profiles,homeTypes} from './plan.js'
+import {plan,fields,profiles,homeTypes,homeTrials} from './plan.js'
 import {release} from './facts.js'
 
 export const casebook=t('Mon dossier','My plan file','Mi expediente')
@@ -65,6 +65,7 @@ export function plans(list,popup,notify,apply){
       info.textContent=data.places.map(id=>db[id].name).join(' → ')+' · '+next.currency+' · '+profiles[next.style]
       submit.disabled=false
       submit.onclick=()=>{
+        homeTrials.clear()
         Object.assign(plan,next)
         $('#modal').close()
         apply(data.places)
