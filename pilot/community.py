@@ -59,6 +59,12 @@ CREATE TABLE IF NOT EXISTS postcard(
  withdrawal BLOB UNIQUE, flagged INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS mailbox ON postcard(owner,place);
 CREATE INDEX IF NOT EXISTS expiry_card ON postcard(expires);
+CREATE TABLE IF NOT EXISTS walk(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, author INTEGER NOT NULL REFERENCES member ON DELETE CASCADE,
+ place TEXT NOT NULL, language TEXT NOT NULL, moments TEXT NOT NULL, invites INTEGER NOT NULL,
+ status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','visible','declined','flagged')),
+ UNIQUE(author,place));
+CREATE INDEX IF NOT EXISTS walks_by_city ON walk(place,status,id);
 PRAGMA user_version=1;
 """
 
@@ -171,7 +177,9 @@ class Community:
                     q('DELETE FROM ticket WHERE digest=?',(sid,))
                 return {'enabled':True},''
             self.throttle(('write',me),24,now)
-            if op=='card_create':
+            if op.startswith('walk_'):
+                change_walk(q,me,place,b)
+            elif op=='card_create':
                 check(b.get('consent') is True,403)
                 prompts=b.get('prompts')
                 check(type(prompts) is list and 1<=len(prompts)<=3)
@@ -259,6 +267,8 @@ class Community:
                             q('INSERT INTO channel(user,other,place) VALUES(?,?,?)',(me,other,place))
                         else:raise Denied(400)
         response=snapshot(q,me,place,b.get('before'),b.get('lens','all'),b.get('filter'))
+        if me and (b.get('walks') is True or op.startswith('walk_')) and GEO[place].get('parent'):
+            response['walks']=walks_for(q,me,place,b.get('walkBefore'))
         if invitation:
             response['invitation']=invitation
         return response,cookie
@@ -313,6 +323,68 @@ def block(q,a,b):
     for room in q('SELECT id FROM channel WHERE user IN (?,?) AND other IN (?,?)',(a,b,a,b)).fetchall():
         q("UPDATE note SET channel=NULL,hidden=1 WHERE channel=? AND id IN (SELECT note FROM report)",(room[0],))
         q('DELETE FROM channel WHERE id=?',(room[0],))
+def change_walk(q,me,place,b):
+    """Only coarse parts of the day and a user-selected city. No media or route points."""
+    check(GEO[place].get('parent'))
+    op=b['op']
+    check(op in ('walk_submit','walk_close','walk_remove','walk_invite','walk_report','walk_block'))
+    if op=='walk_submit':
+        check(b.get('consent') is True,403)
+        story=b.get('story')
+        check(type(story) is dict and set(story)=={'language','moments','invites'})
+        language=story['language']
+        check(language in ('en','fr','es') and type(story['invites']) is bool)
+        moments=story['moments']
+        check(type(moments) is list and len(moments)==3)
+        steps=[]
+        for item in moments:
+            check(type(item) is dict and set(item)=={'pace','text'})
+            check(item['pace'] in ('walk','ride','cycle','pause'))
+            text=clean(item['text'],180)
+            check(len(text)>=8)
+            # Discourage addresses, contact info, times and dates. The
+            # moderator must still review every line for identifying clues.
+            check(not any(c.isnumeric() for c in text) and not re.search(r'://|[.]\w{2,}\b',text),422)
+            steps.append({'pace':item['pace'],'text':text})
+        check(not q('SELECT 1 FROM walk WHERE author=? AND place=?',(me,place)).fetchone(),409)
+        check(q('SELECT COUNT(*) FROM walk WHERE author=?',(me,)).fetchone()[0]<12,429)
+        q('INSERT INTO walk(author,place,language,moments,invites) VALUES(?,?,?,?,?)',
+          (me,place,language,json.dumps(steps),story['invites']))
+        return
+    item=key(b)
+    if op=='walk_remove':
+        check(q('DELETE FROM walk WHERE id=? AND author=? AND place=?',(item,me,place)).rowcount,404)
+        return
+    if op=='walk_close':
+        check(q('UPDATE walk SET invites=0 WHERE id=? AND author=? AND place=?',(item,me,place)).rowcount,404)
+        return
+    row=q("""SELECT w.author,w.invites FROM walk w JOIN member m ON m.id=w.author
+             WHERE w.id=? AND w.place=? AND w.status='visible' AND m.disabled=0""",(item,place)).fetchone()
+    check(row and row['author']!=me and not blocked(q,me,row['author']),404)
+    other=row['author']
+    if op=='walk_invite':
+        check(row['invites'] and b.get('consent') is True,403)
+        check(not q('SELECT 1 FROM channel WHERE user IN (?,?) AND other IN (?,?)',(me,other,me,other)).fetchone(),409)
+        check(q('SELECT count(*) FROM channel WHERE user=?',(me,)).fetchone()[0]<12,429)
+        q('INSERT INTO channel(user,other,place) VALUES(?,?,?)',(me,other,place))
+    elif op in ('walk_report','walk_block'):
+        if op=='walk_report':
+            q("UPDATE walk SET status='flagged' WHERE id=?",(item,))
+        block(q,me,other)
+
+def walks_for(q,me,place,before):
+    check(before is None or (type(before) is int and 0<before<2**63))
+    own=q('SELECT id,language,moments,invites,status FROM walk WHERE author=? AND place=?',(me,place)).fetchone()
+    rows=q("""SELECT w.id,w.language,w.moments,w.invites,w.author,m.alias
+              FROM walk w JOIN member m ON m.id=w.author
+              WHERE w.place=? AND w.status='visible' AND w.author<>? AND m.disabled=0 AND w.id<?
+              AND NOT EXISTS (SELECT 1 FROM muted WHERE (user=? AND other=w.author)
+                               OR (other=? AND user=w.author)) ORDER BY w.id DESC LIMIT 13""",
+           (place,me,before or 2**63-1,me,me)).fetchall()
+    def unpack(row):
+        return dict(dict(row),moments=json.loads(row['moments']),invites=bool(row['invites']))
+    return {'mine':unpack(own) if own else None,'items':[unpack(row) for row in rows[:12]],'more':len(rows)>12}
+
 def snapshot(q,me,place,before,lens='all',filters=None):
     result={'enabled':True}
     if not me:return result
@@ -380,7 +452,13 @@ def moderate(path,op,item=None):
     with closing(connect(path)) as conn, conn:
         q=conn.execute
         q('DELETE FROM postcard WHERE expires<=?',(int(time.time()),))
+        have_walks=q("SELECT 1 FROM sqlite_master WHERE type='table' AND name='walk'").fetchone()
         if op=='queue':
+            if have_walks:
+                for row in q("""SELECT w.id,w.place,w.status,w.language,w.moments,w.author,m.alias
+                                FROM walk w JOIN member m ON m.id=w.author
+                                WHERE w.status IN ('pending','flagged') AND m.disabled=0 ORDER BY w.id"""):
+                    print(json.dumps({'walk':dict(dict(row),moments=json.loads(row['moments']))},ensure_ascii=False))
             for row in q('SELECT id,place,prompts,answers FROM postcard WHERE flagged=1'):
                 print(json.dumps({'postcard':dict(row)}))
             for row in q('SELECT n.id,n.author,n.body,n.hidden,count(*) reports FROM report r JOIN note n ON n.id=r.note GROUP BY n.id'):
@@ -389,7 +467,13 @@ def moderate(path,op,item=None):
                 print(json.dumps(dict(row)))
             return
         if not item:raise ValueError('Missing id')
-        if op=='discard-card':
+        if op in ('approve-walk','decline-walk'):
+            status='visible' if op=='approve-walk' else 'declined'
+            changed=q("""UPDATE walk SET status=? WHERE id=? AND author IN (SELECT id FROM member WHERE disabled=0)
+                         AND (status IN ('pending','flagged') OR (status='visible' AND ?='declined'))""",
+                      (status,item,status)).rowcount
+            if not changed:raise ValueError('Walk not eligible for this decision')
+        elif op=='discard-card':
             q('DELETE FROM postcard WHERE id=? AND flagged=1',(item,))
         elif op in ('allow','hide'):
             q("UPDATE note SET hidden=? WHERE id=? AND kind!='dm'",(op=='hide',item))
@@ -401,6 +485,7 @@ def moderate(path,op,item=None):
             if op=='suspend':
                 q('DELETE FROM ticket WHERE user=?',(item,))
                 q('UPDATE note SET hidden=1 WHERE author=?',(item,))
+                if have_walks:q("UPDATE walk SET status='flagged' WHERE author=? AND status='visible'",(item,))
                 for row in q('SELECT other FROM channel WHERE user=? UNION SELECT user FROM channel WHERE other=?',(item,item)).fetchall():
                     block(q,item,row[0])
             q('DELETE FROM profile_report WHERE subject=?',(item,))
@@ -408,7 +493,7 @@ def moderate(path,op,item=None):
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('db',type=Path)
-    parser.add_argument('op',choices=['queue','allow','hide','suspend','restore','dismiss','discard-card'])
+    parser.add_argument('op',choices=['queue','allow','hide','suspend','restore','dismiss','discard-card','approve-walk','decline-walk'])
     parser.add_argument('id',nargs='?',type=int)
     args=parser.parse_args()
     if not args.db.is_file():parser.error('No existing database')
