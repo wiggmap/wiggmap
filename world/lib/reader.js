@@ -1,25 +1,27 @@
+import {lenses,focusName,readingFiles,guideSources,marker,bindLens,navigatorBar} from './reading.js'
 import {corrections} from './editorial.js'
-import {$, $$, names as n, lang, t, icon, esc, button, db, parent, normalize, fetchJSON, mark, store, photo} from './catalog.js'
+import {$, $$, names as n, lang, t, icon, esc, button, db, parent, normalize, fetchJSON, mark, store, photo, dayKey, seed} from './catalog.js'
 import {observations,thermal,bindThermal} from './facts.js'
 
 let index,dispose
 const title=t('Bibliothèque','Library','Biblioteca')
-const topics={all:n.all,city:n.cities,long:t('Enquêtes','Features','Reportajes'),past:t('Archives de 1966','1966 collection','Colección de 1966')}
-const warning=t('Texte d’origine. Montants, lois et visas à reconfirmer auprès des autorités.','Original text. Recheck figures, laws and visas with the relevant authorities.','Texto original. Reconfirma cifras, leyes y visados con las autoridades.')
+const topics={all:n.all,city:n.cities,long:t('Enquêtes','Features','Reportajes'),past:t('Histoire','History','Historia'),future:t('Prospective','Future','Futuro')}
+const warning=t('Texte d’archive. Les montants, lois et visas restent à confirmer auprès des autorités.','Archive text. Confirm amounts, laws and visa rules with the authorities.','Texto de archivo. Reconfirma cifras, leyes y visados con las autoridades.')
 const readOn=t('Reprendre','Continue','Continuar')
 const details=t('Les chiffres en contexte','Figures in context','Las cifras en contexto')
 export function closeReader(){dispose?.();dispose=undefined}
-export async function readView({stage,go,popup,notify},archive=false){
+export async function readView({stage,go,popup},archive=false){
   const key=new URL(location.href).searchParams.get('story')
   const host=document.createElement('div')
   stage.replaceChildren(host)
   host.innerHTML='<div class="loading">WiggMap</div>'
   try{
-    index??=await fetchJSON('./library/'+lang+'.json')
+    const [library,[reading,sources]]=await Promise.all([index||fetchJSON('./library/'+lang+'.json'),readingFiles()])
+    index=library
     if(!host.isConnected)return
-    if(archive||!key)return browse(host)
+    if(archive||!key)return browse(host,reading,go)
     const article=Object.hasOwn(index,key)?index[key]:null
-    if(!article&&!db[key])return browse(host)
+    if(!article&&!db[key])return browse(host,reading,go)
     const p=article?db[article.place||key]:parent(db[key])
     let html,review
     if(article){
@@ -39,9 +41,9 @@ export async function readView({stage,go,popup,notify},archive=false){
     const prior=store.read('reading',{})
     const depth=prior?.key===key&&prior?.lang===lang?prior.depth:0
     const book=t('Sommaire','Contents','Índice')
-    const lens=t('Repérer dates et montants','Highlight dates and amounts','Resaltar fechas y cifras')
     const next=Object.keys(index).filter(k=>!!index[k].place===!!article?.place)
-    const following=next[(next.indexOf(key)+1)%next.length]
+    const related=p?parent(p).children.filter(k=>k.id!==key&&index[k.id]):[]
+    const following=related[0]?.id||next[(next.indexOf(key)+1)%next.length]
     document.title=caption+' · WiggMap'
     host.innerHTML=`<article class="reader">
       <div class="spread wrap reading-head">
@@ -49,19 +51,22 @@ export async function readView({stage,go,popup,notify},archive=false){
         <div class="flex">${depth>.03&&depth<.98?`<button id="resume-reading" class="chip">${readOn} ${Math.round(depth*100)}%</button>`:''}
         ${button('share','share-2',n.link)}${p?mark(p):''}</div></div>
       <header class="spread portrait-lede">${photo(article||p,'',true)}
-        <div><div class="eyebrow">WiggMap · ${article?t('Les Chroniques','Chronicles','Crónicas'):n.guide}</div>
+        <div><div class="eyebrow">WiggMap · ${marker(key,article)}</div>
         <h1>${esc(caption)}</h1>
         <div class="wrap"><b>Wigg</b> · ${article?.date||t('Archive','Archive','Archivo')} · ~${minutes} min · ${t('Illustration','Illustration','Ilustración')}</div></div></header>
       <div class="book-grid">
         <aside class="book-side stack"><button class="text accent" id="contents">${icon('list',19)}${book}</button>
-          <button class="text" id="magnify" aria-pressed="false">${icon('scan',18)}${lens}</button>
+          <button class="text" id="magnify" aria-pressed="false">${icon('scan',18)}${focusName}</button>
           ${p?`<button class="text" data-open="${p.id}">${icon('earth',17)}${esc(p.name)}</button><button class="text" id="figures">${icon('chart-no-axes-column',17)}${details}</button>
             ${p.zone?`<button class="text" data-live="${p.id}">${icon('sunrise',17)}${n.live}</button>`:''}
             <button class="text" data-nav="compare">${icon('scale',18)}${n.compare}</button><button class="text" data-nav="community">${icon('users-round',17)}Connect</button>`:''}
-          <small>${warning}</small>
+
         </aside>
-        <div class="book-flow">${review?.html||''}<section id="chapter">${html}</section>
-          ${p?`<section class="surface" id="context"><h2>${details}</h2>${thermal(p)}${observations(p)}</section>`:''}
+        <div class="book-flow">
+          <div class="origin-note">${icon('info',17)}<small>${warning}</small></div>
+          ${review?.html||''}${p?guideSources(parent(p),sources):''}
+          ${navigatorBar()}<section id="chapter">${html}</section>
+          ${p?`<section class="surface" id="context"><h2>${details}</h2>${thermal(p)}${observations(p,true)}</section>`:''}
           <button data-read="${following}" class="next-read">${photo(index[following])}<span>${esc(index[following].title)}</span>${icon('arrow-right')}</button>
         </div>
       </div>
@@ -75,21 +80,6 @@ export async function readView({stage,go,popup,notify},archive=false){
       $$('[data-chapter]').forEach(b=>b.onclick=()=>{$('#modal').close();sections[b.dataset.chapter].scrollIntoView()})
     }
     if(p)$('#figures').onclick=()=>$('#context').scrollIntoView()
-    const walker=document.createTreeWalker(chapter,NodeFilter.SHOW_TEXT)
-    const targets=[]
-    while(walker.nextNode())if(/(?:19|20)\d\d|[$€¥£]|\d\s*%/.test(walker.currentNode.data))targets.push(walker.currentNode)
-    let annotated=false
-    $('#magnify').hidden=!targets.length
-    $('#magnify').onclick=()=>{
-      if(!annotated)for(const text of targets){
-        const pieces=text.data.split(/(\b(?:19|20)\d\d\b|[$€¥£]\s*[\d.,]+|[\d.,]+\s*[%€¥£$])/g)
-        text.replaceWith(...pieces.map((v,i)=>{if(!(i%2))return v;const tag=document.createElement('mark');tag.textContent=v;return tag}))
-      }
-      annotated=true
-      const on=chapter.classList.toggle('highlight')
-      $('#magnify').ariaPressed=String(on)
-      if(on)notify(warning)
-    }
     const length=()=>Math.max(1,chapter.offsetTop+chapter.offsetHeight-innerHeight)
     if($('#resume-reading'))$('#resume-reading').onclick=()=>window.scrollTo(0,depth*length())
     let timer
@@ -100,26 +90,57 @@ export async function readView({stage,go,popup,notify},archive=false){
       if(pos>.02)timer=setTimeout(()=>store.write('reading',{key,lang,depth:pos,title:caption}),350)
     }
     addEventListener('scroll',track,{passive:true})
+    bindLens(chapter,reading.patterns)
     dispose=()=>{clearTimeout(timer);removeEventListener('scroll',track)}
   }catch{if(host.isConnected)host.innerHTML='<a href="" class="pill">'+t('Réessayer','Retry','Reintentar')+'</a>'}
 }
-function browse(host){
+function browse(host,reading,go){
   let group='all'
   const prior=store.read('reading',{})
-  host.innerHTML=`<section class="page-heading spread"><div><div class="eyebrow">WiggMap</div><h1>${title}<em>.</em></h1></div>
+  const labels=Object.keys(reading.patterns)
+  const category=(k,a)=>a.place?'city':k.startsWith('1966-')?'past':k.startsWith('2056-')?'future':'long'
+  const books=Object.entries(index)
+  const day=seed(dayKey())
+  const tip=t('Choisis un thème pour ouvrir chaque récit au premier passage correspondant.','Choose a topic to open each story at the first matching passage.','Elige un tema para abrir el relato en el primer pasaje relacionado.')
+  const placeholder=t('Titre ou ville…','Title or city…','Título o ciudad…')
+  const noHits=t('Aucun texte pour cette recherche.','No stories found.','No hay textos para esta búsqueda.')
+  const clear=t('Effacer les filtres','Clear filters','Quitar filtros')
+  document.title=title+' · WiggMap'
+  host.innerHTML=`<section class="page-heading spread"><div><div class="eyebrow">WiggMap · ${books.length}</div><h1>${title}<em>.</em></h1></div>
      <button class="pill" data-nav="stories">${icon('book-open',17)}${t('Premières lignes','Opening lines','Primeras líneas')}</button></section>
-     <div class="stack">${prior?.title&&prior.lang===lang?`<button class="text accent" data-read="${esc(prior.key)}">${readOn} · ${esc(prior.title)}</button>`:''}
-     <input type="search" id="library-search" placeholder="${n.search}…" aria-label="${n.search}">
+     <div class="library-tools">
+     ${prior?.title&&prior.lang===lang&&prior.depth<.98&&(index[prior.key]||db[prior.key])?`<button class="text accent continue-book" data-read="${esc(prior.key)}">${readOn} · ${esc(prior.title)}</button>`:''}
+     <div class="library-controls"><input type="search" id="library-search" placeholder="${placeholder}" aria-label="${placeholder}">
+     <select id="book-topic" aria-label="${focusName}" aria-describedby="topic-tip"><option value="">${focusName}</option>${labels.map(k=>`<option value="${k}">${lenses[k]}</option>`).join('')}</select></div>
+     <small id="topic-tip">${tip}</small>
      <div class="spread wrap"><div class="wrap">${Object.entries(topics).map(([v,name])=>`<button class="chip" data-set="${v}">${name}</button>`).join('')}</div>
      <small id="dates" aria-live="polite"></small></div>
-     <div class="shelf"></div></div>`
+     </div><section class="shelf" aria-label="${title}"></section>`
+  const picker=$('#book-topic'),input=$('#library-search')
   function render(){
     $$('[data-set]').forEach(el=>el.ariaPressed=String(el.dataset.set===group))
-    const q=normalize($('#library-search').value)
-    const list=Object.entries(index).filter(([k,a])=>(group==='all'||group===(a.place?'city':k.startsWith('1966')?'past':'long'))&&normalize(a.title+' '+(db[a.place]?.search||'')).includes(q))
-    $('#dates').textContent=list.length+' / '+Object.keys(index).length
-    $('.shelf').innerHTML=list.map(([k,a])=>`<button data-read="${k}">${photo(a)}<span><small>${Math.ceil(a.words/220)} min</small>${esc(a.title)}</span></button>`).join('')
+    const q=normalize(input.value),topic=picker.value,at=labels.indexOf(topic)
+    const list=books.filter(([k,a])=>(group==='all'||group===category(k,a))&&
+      (!topic||reading.hits[k]?.[at])&&normalize(a.title+' '+(db[a.place]?.search||'')).includes(q))
+    if(topic)list.sort(([a],[b])=>reading.hits[b][at]-reading.hits[a][at])
+    else if(!q&&list.length>1){
+      // Rotate the cover each day, keeping the remaining index in its original order.
+      const options=list.filter(([key,item])=>group!=='all'||item.place)
+      const cover=options[day%options.length]
+      if(cover)list.unshift(...list.splice(list.indexOf(cover),1))
+    }
+    $('#dates').textContent=list.length+' / '+books.length
+    $('.shelf').innerHTML=list.map(([k,a],i)=>{
+      const tag=topic?lenses[topic]+' · '+reading.hits[k][at]+' '+t('mentions','mentions','menciones'):marker(k,a)
+      return `<button data-read="${k}">${photo(a,'',i===0)}<span><small>${tag}</small>${esc(a.title)}<small>${a.date||'—'} · ${Math.ceil(a.words/220)} min ${icon('arrow-up-right',16)}</small></span></button>`
+    }).join('')||`<div class="empty-shelf"><p>${noHits}</p><button class="pill" id="reset-books">${clear}</button></div>`
+    if(!list.length)$('#reset-books').onclick=()=>{picker.value='';input.value='';group='all';render();input.focus()}
+    if(topic)$$('.shelf [data-read]').forEach(b=>b.onclick=e=>{
+      e.stopPropagation()
+      go('reader','',false,{story:b.dataset.read,topic})
+    })
   }
   $$('[data-set]').forEach(el=>el.onclick=()=>{group=el.dataset.set;render()})
-  $('#library-search').oninput=render;render()
+  input.oninput=picker.onchange=render
+  render()
 }

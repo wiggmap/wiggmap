@@ -8,6 +8,9 @@ const prev=t('Récit précédent','Previous story','Relato anterior')
 const next=t('Récit suivant','Next story','Relato siguiente')
 const today=t('Premières lignes','Opening lines','Primeras líneas')
 const terms=[t('Marché','Market','Mercado'),t('Mer','Sea','Mar'),t('Café','Coffee','Café'),t('Nuit','Night','Noche')]
+const moments=[t('Nuit','Night','Madrugada'),t('Matin','Morning','Mañana'),t('Après-midi','Afternoon','Tarde'),t('Soir','Evening','Noche')]
+const hours=t('Une heure, une ville','Around the clock','Una hora, una ciudad')
+const timeTip=t('Choisis une heure locale pour changer de ville.','Pick a local time to visit another city.','Elige la hora local para cambiar de ciudad.')
 export function stories({stage,current,go}){
   // Order by the offset at a common instant. Keep the chosen city when following
   // a deep link, otherwise open a different lead every UTC day.
@@ -17,13 +20,20 @@ export function stories({stage,current,go}){
     const v=Object.fromEntries(f.formatToParts(instant).map(x=>[x.type,Number(x.value)]))
     return Date.UTC(v.year,v.month-1,v.day,v.hour,v.minute)-instant
   }
-  const order=cities.filter(p=>p.lead).map(p=>[p,offset(p)]).sort((a,b)=>a[1]-b[1]||a[0].lon-b[0].lon).map(([p])=>p)
+  const zones=cities.filter(p=>p.lead).map(p=>[p,offset(p)]).sort((a,b)=>a[1]-b[1]||a[0].lon-b[0].lon)
+  const order=zones.map(([p])=>p)
+  const bucket=new Map(zones.map(([p,delta])=>[p,Math.floor(new Date(instant+delta).getUTCHours()/6)]))
+  const groups=moments.map((_,i)=>order.filter(p=>bucket.get(p)===i))
   let pick=current?.lead?current:current?.children.find(p=>p.lead)||order[seed(dayKey())%order.length]
   stage.innerHTML=`<section class="page-heading spread">
     <div><div class="eyebrow">${today} · ${order.length}</div><h1>${headline}</h1></div>
     <button class="pill" data-nav="archive">${archive} ↗</button>
     </section>
-    <section id="story-focus"></section>
+    <section id="story-focus" aria-label="${today}"></section>
+    <section class="hour-trail" aria-label="${hours}">
+      <header><h2>${hours}<em>.</em></h2><p>${timeTip}</p></header>
+      <div id="trail-options"></div>
+    </section>
     <section class="story-library stack">
       <div class="spread wrap"><label>${suggestion}<input id="word" type="search" maxlength="80"></label>
       <div class="wrap">${terms.map(word=>`<button class="chip" data-word="${word}">${word}</button>`).join('')}<button class="chip" data-word="">${n.all}</button></div></div>
@@ -36,8 +46,8 @@ export function stories({stage,current,go}){
     url.searchParams.set('id',p.id)
     history.replaceState(history.state,'',url)
     $('#story-focus').innerHTML=`<article class="story-frame">
-      <div class="plate">${photo(p)}${mark(p)}
-        <div class="stack"><div class="flex">${icon('clock-3',18)} ${clock(p.zone)} · ${esc(parent(p).name)}</div>
+      <div class="plate">${photo(p,'',true)}${mark(p)}
+        <div class="stack"><div class="flex">${icon('clock-3',18)} ${clock(p.zone,instant)} · ${esc(parent(p).name)}</div>
           <button data-open="${p.id}" class="country-title">${esc(p.name)} ${icon('arrow-up-right',25)}</button>
           <small>${t('Illustration WiggMap','WiggMap illustration','Ilustración WiggMap')}</small></div></div>
       <div class="leaf stack">
@@ -49,7 +59,22 @@ export function stories({stage,current,go}){
       </div></article>`
     $('[data-action=prev-story]').onclick=()=>step(-1)
     $('[data-action=next-story]').onclick=()=>step(1)
-    $('#storymap').onclick=()=>go('place',p.id)
+    $('#storymap').onclick=()=>go('globe',p.id)
+    $('#trail-options').innerHTML=groups.map((list,i)=>{
+      if(!list.length)return ''
+      const start=bucket.get(p)===i?list.indexOf(p)+1:seed(p.id+dayKey())%list.length
+      const destination=list[start%list.length]
+      if(destination===p)return ''
+      return `<button data-visit="${destination.id}">
+        ${photo(destination)}<small>${moments[i]} · ${clock(destination.zone,instant)}</small>
+        <span>${esc(destination.name)} ${icon('arrow-up-right',17)}</span>
+      </button>`
+    }).join('')
+    $$('[data-visit]').forEach(el=>el.onclick=()=>{
+      feature(db[el.dataset.visit])
+      $('#story-focus').scrollIntoView()
+      $('.country-title').focus({preventScroll:true})
+    })
     function step(dir){
       feature(order[(index+dir+order.length)%order.length])
       const key=dir===1?'next':'prev'
@@ -59,6 +84,7 @@ export function stories({stage,current,go}){
   const input=$('#word')
   function display(){
     const term=normalize(input.value)
+    $$('[data-word]').forEach(b=>b.ariaPressed=String(term===normalize(b.dataset.word)))
     const result=order.filter(p=>normalize(p.search+' '+p.lead).includes(term))
     $('#count').textContent=result.length+' · '+n.cities
     $('#volumes').innerHTML=result.map(p=>`<button class="result" data-story="${p.id}">${photo(p)}<span>${esc(p.name)}<small>${clock(p.zone,instant)} · ${esc(parent(p).name)}</small></span>${icon('book-open',17)}</button>`).join('')||`<p>${t('Aucun extrait. Essaie un autre mot.','No excerpts found. Try a different word.','No hay fragmentos. Prueba otra palabra.')}</p>`
