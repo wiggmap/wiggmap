@@ -1,5 +1,5 @@
 import {$,$$,t,lang,esc,icon,parent,db,names as n,fetchJSON} from './catalog.js'
-import {letterhead,copyPhrase,getTags,tradeTemplate,tradeCopy,credit} from './correspondence.js'
+import {letterhead,copyPhrase,getTags,tradeTemplate,tradeCopy,credit,mailDesk,mailbox,receiveMail} from './correspondence.js'
 
 export const title=t('Les communautés','Communities','Comunidades')
 const categories={
@@ -70,6 +70,7 @@ export function community({stage,current,search,go,notify}){
   const host=document.createElement('section')
   host.className='correspondence'
   stage.replaceChildren(host)
+  if(receiveMail(host,p,notify,go))return
   let busy=false,state={},register=false,roomId=0
   let lens='all',filter=null,before=null,proposal=null
   const heading=letterhead(host,p,search,go,notify,prepareDraft)
@@ -86,6 +87,7 @@ export function community({stage,current,search,go,notify}){
     <aside id="member"></aside>
   </section>`)
   const feed=$('#feed',host),side=$('#member',host),desk=$('.trade-desk',host)
+  const mail=mailDesk(host,p,heading,notify,run)
   const guide=p.parent?p:area.children[0]
   if(guide)fetchJSON('./library/'+lang+'.json').then(index=>{
     if(host.isConnected&&index[guide.id])$('#local-read',host).innerHTML=`<button class="text" data-read="${guide.id}">${icon('book-open',17)}${esc(guide.name)} · ${n.read}</button>`
@@ -214,6 +216,7 @@ export function community({stage,current,search,go,notify}){
   }
   function render(){
     const me=state.me
+    mail(state)
     renderFilters()
     if(!me){guest();return}
     side.innerHTML=`<div class="spread wrap"><h3>${esc(me.alias)}</h3>${btn('logout',0,logout)}</div>
@@ -224,6 +227,7 @@ export function community({stage,current,search,go,notify}){
       <div class="stack" id="rooms"><h3>${inbox} · ${state.rooms.length}</h3><small>${askFirst}</small>
       ${rooms()||`<small>${t('Une invitation sur un message local permet de discuter après accord mutuel.','Invite a member from a local post. Both of you must agree to chat.','Invita desde una publicación local. Ambos debéis aceptar para conversar.')}</small>`}</div>
       ${composer()}`
+    mailbox(side,state,run)
     bindDraft()
     feed.innerHTML=state.notes.map(item=>`<section class="local-thread"><div class="eyebrow">${categories[item.kind]}</div>${note(item)}
       ${item.replies.map(r=>note(r,item)).join('')}<details><summary>${reply}</summary>${hiddenForm('reply',item.id,reply)}</details></section>`).join('')||

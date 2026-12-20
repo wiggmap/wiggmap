@@ -150,3 +150,87 @@ body[data-view=community] #stage{padding:0}
 .pair-track i.picked{background:white;outline:1px solid white;outline-offset:1px}
 .pair-clock input[type=range]{width:100%;margin:1px 0;min-height:32px;accent-color:var(--mint);padding:0;cursor:ew-resize}
 #meet-time .text{margin-right:16px;min-height:40px}
+
+/* A fold-out writing desk and a standalone incoming letter. */
+.air-letter #air-compose{width:100%;gap:10px;padding:8px 14px;color:var(--post);background:var(--pen);font-weight:550;font-size:15px;transition:background .22s}
+.air-letter #air-compose:hover,.air-letter #air-compose[aria-expanded=true]{background:var(--red);color:white}
+#mail-desk,.incoming-mail{display:grid;grid-template-columns:1fr 1fr;gap:clamp(24px,6vw,104px);padding:clamp(26px,4vw,82px) var(--pad);align-items:start;isolation:isolate;position:relative}
+#mail-desk{border-bottom:1px solid var(--hair);background:linear-gradient(90deg,#0d252f,#0a1a24)}
+#mail-desk:focus,.incoming-mail .air-letter:focus{outline:none}
+.mail-tools,.mail-preview,.mail-landscape{min-width:0;overflow-wrap:anywhere}
+.mail-tools{gap:16px;justify-items:start;grid-template-columns:minmax(0,1fr)}
+.mail-tools .spread,.mail-tools .wrap,.mail-tools #basic-url,.mail-tools #registered-mail{width:100%}
+.mail-tools .wrap{gap:8px}
+.mail-tools h2{line-height:1.04;font-size:clamp(34px,3vw,60px);text-wrap:balance;letter-spacing:-.05em}
+.mail-tools button:disabled{opacity:.55}
+.mail-tools button[aria-pressed=true]:disabled{opacity:1}
+#mail-desk .chip[aria-pressed=true]{background:var(--mint);color:var(--pen);border-color:var(--mint)}
+#mail-desk .chip[aria-pressed=true]:hover:not(:disabled){background:#b3f6e1;color:var(--pen)}
+#find-mail{margin-top:16px;min-height:44px}
+.mail-tools :is(#basic-url,#private-url):empty{display:none}
+.mail-tools summary{color:var(--mint);cursor:pointer;padding:15px 0;border-top:1px solid var(--hair);font-size:18px}
+.mail-tools summary:after{content:" +"}
+.mail-tools details[open] summary:after{content:" −"}
+.mail-tools summary::-webkit-details-marker{display:none}
+.mail-tools small,.mail-preview small{display:block;line-height:1.5;font-size:14px}
+#private-url:not(:empty){border-left:2px solid var(--mint);margin-top:20px;padding-left:17px}
+.paper-link{display:flex;align-items:center;gap:9px;padding-top:12px}
+.paper-link input{min-width:0;font-size:14px}
+.paper-link button{flex-shrink:0}
+.mail-preview :is(h2,h3,label,.eyebrow,p,small){color:inherit}
+.mail-preview .eyebrow{color:var(--red)}
+.mail-preview .eyebrow:before{background:var(--red)}
+.mail-preview h2{font:italic 400 clamp(44px,5vw,110px)/1 Instrument,serif;letter-spacing:-.04em;margin-top:8px}
+.mail-preview .spread{gap:18px}
+.mail-preview .spread>div{min-width:0}
+#field-list>div{display:grid;grid-template-columns:30px 1fr;gap:8px;padding:20px 0;border-block-start:1px solid #22455440}
+#field-list small{font-weight:650;color:var(--red)}
+#field-list p,.mail-phrase{font-size:clamp(19px,1.65vw,30px);line-height:1.24;letter-spacing:-.025em;font-weight:540}
+.mail-preview .paper-lang{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:14px;text-align:left}
+.mail-preview :is(select,textarea,.paper-link input,.copy-manual){color:var(--pen);background:#fffaf0;border:1px solid #a69e8c;border-radius:4px;color-scheme:light}
+.mail-preview select{max-width:180px;width:auto;padding:8px 12px;min-height:44px}
+.mail-preview :is(select,textarea,input):focus-visible{outline:2px solid var(--red);outline-offset:3px}
+#field-mail,.mail-item{border-bottom:1px solid var(--hair)}
+#field-mail .spread{gap:12px}
+#field-mail p{padding:10px 0;line-height:1.46}
+#field-mail summary{min-height:44px}
+#field-mail blockquote{margin:5px 0 15px;padding-left:14px;border-left:2px solid var(--mint);line-height:1.55;white-space:pre-wrap}
+.incoming-mail{min-height:calc(100svh - var(--head) - var(--nav,0px));grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);background:#071922}
+.mail-landscape{position:sticky;top:10vh;display:flex;align-items:center;min-height:66svh}
+.mail-landscape:after,.mail-landscape img{content:'';position:absolute;inset:-10vh -15vw -10vh calc(-1 * var(--pad));height:calc(100% + 20vh);width:calc(100% + 15vw + var(--pad));z-index:-1;object-fit:cover;mask-image:linear-gradient(90deg,#000 64%,transparent)}
+.mail-landscape img{filter:brightness(.7)}
+.mail-landscape:after{background:linear-gradient(#071922,transparent 30%,#06131b54 56%,#071922)}
+.mail-landscape h1{font:italic 400 clamp(64px,8.5vw,168px)/1 Instrument,serif;letter-spacing:-.045em;margin:12px 0 35px}
+.mail-landscape .eyebrow{color:white}
+.mail-content{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.mail-content .stack{grid-template-columns:minmax(0,1fr);gap:22px}
+.mail-content h3{margin:0;font-size:28px}
+.mail-content label{font-size:15px}
+.mail-content label small{margin:7px 0}
+.mail-content :is(.cta,.pill){background:var(--pen);color:var(--post);border-color:var(--pen)}
+.mail-content :is(.cta,.pill):hover:not(:disabled){background:var(--red);color:white}
+.mail-content .mail-error{font-weight:620;color:var(--red)}
+.mail-content .mail-error:empty{display:none}
+.mail-content input[type=checkbox],.mail-tools input[type=checkbox]{align-self:flex-start;flex-shrink:0;margin-top:2px}
+@media(min-width:881px){
+ #mail-desk .mail-preview{position:sticky;top:22px}
+}
+@media(max-width:880px){
+ .incoming-mail,#mail-desk{grid-template-columns:minmax(0,1fr);gap:24px}
+ #mail-desk{gap:16px}
+ #mail-desk .mail-tools{display:contents}
+ #mail-desk .mail-tools>:is(p.small,#link-basic,#basic-url,#registered-mail){order:2}
+ #link-basic{justify-self:start}
+ .mail-landscape{position:relative;min-height:195px;top:0}
+ .mail-landscape h1{font-size:clamp(50px,14vw,80px);margin:8px 0 18px}
+ .mail-landscape img,.mail-landscape:after{mask-image:linear-gradient(#000 58%,transparent);width:calc(100% + 2 * var(--pad));inset:-40px auto auto calc(-1 * var(--pad));height:calc(100% + 110px)}
+ .incoming-mail .air-letter,#mail-desk .air-letter{padding:24px;gap:20px}
+ .mail-tools h2{font-size:32px}
+ .mail-tools .chip{min-height:40px;padding-inline:12px}
+}
+@media(max-width:420px){
+ .incoming-mail .air-letter,#mail-desk .air-letter{padding:20px 16px}
+ .air-letter #air-compose{font-size:13px;gap:7px;padding-inline:8px}
+ .paper-link button{font-size:14px;padding:10px 14px}
+ .paper-link button svg{display:none}
+}

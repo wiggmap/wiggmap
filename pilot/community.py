@@ -19,6 +19,8 @@ KINDS={'ask','journal','skill','meet','tip'}
 TOPICS={'housing','work','school','transport','culture','care','paper','budget','language'}
 LANGUAGES={'en','es','fr','pt','ja','de','it','ar','zh','ko','tr','hi','ru'}
 RELATIONS={'here','moving','curious'}
+QUESTIONS=TOPICS|{'walk','night','hours'}
+CARD_TTL=48*3600
 SCHEMA="""
 CREATE TABLE IF NOT EXISTS member(
  id INTEGER PRIMARY KEY AUTOINCREMENT, alias TEXT UNIQUE COLLATE NOCASE NOT NULL,
@@ -50,6 +52,13 @@ CREATE TABLE IF NOT EXISTS report(
 CREATE TABLE IF NOT EXISTS profile_report(
  subject INTEGER REFERENCES member ON DELETE CASCADE, by_user INTEGER REFERENCES member ON DELETE CASCADE,
  stamp INTEGER NOT NULL, UNIQUE(subject,by_user));
+CREATE TABLE IF NOT EXISTS postcard(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, owner INTEGER NOT NULL REFERENCES member ON DELETE CASCADE,
+ place TEXT NOT NULL, prompts TEXT NOT NULL, expires INTEGER NOT NULL,
+ invitation BLOB UNIQUE, answers TEXT, responder INTEGER REFERENCES member ON DELETE CASCADE,
+ withdrawal BLOB UNIQUE, flagged INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS mailbox ON postcard(owner,place);
+CREATE INDEX IF NOT EXISTS expiry_card ON postcard(expires);
 PRAGMA user_version=1;
 """
 
@@ -106,7 +115,11 @@ class Community:
 
     def run(self,body,token,client):
         with closing(connect(self.path)) as conn, conn:
-            return self.transact(conn.execute,body,token,client,int(time.time()))
+            now=int(time.time())
+            # Commit expiry independently, even if a stale link is subsequently rejected.
+            with conn:
+                conn.execute('DELETE FROM postcard WHERE expires<=?',(now,))
+            return self.transact(conn.execute,body,token,client,now)
 
     def transact(self,q,b,token,client,now):
         op=b['op']
@@ -121,6 +134,9 @@ class Community:
         if 'actor' in b:
             check(type(b['actor']) is int and me==b['actor'],401)
         cookie=None
+        invitation=None
+        if op in ('card_view','card_reply','card_withdraw'):
+            return self.delivery(q,b,me,client,place,now),None
         if op in ('register','login'):
             check(not me,409)
             name,pw=b.get('alias'),b.get('password')
@@ -155,7 +171,24 @@ class Community:
                     q('DELETE FROM ticket WHERE digest=?',(sid,))
                 return {'enabled':True},''
             self.throttle(('write',me),24,now)
-            if op=='profile':
+            if op=='card_create':
+                check(b.get('consent') is True,403)
+                prompts=b.get('prompts')
+                check(type(prompts) is list and 1<=len(prompts)<=3)
+                check(all(type(k) is str and k in QUESTIONS for k in prompts) and len(set(prompts))==len(prompts))
+                check(q('SELECT COUNT(*) FROM postcard WHERE owner=?',(me,)).fetchone()[0]<10,429)
+                invitation=secrets.token_urlsafe(32)
+                q('INSERT INTO postcard(owner,place,prompts,expires,invitation) VALUES(?,?,?,?,?)',
+                  (me,place,json.dumps(prompts),now+CARD_TTL,digest(invitation)))
+            elif op in ('card_remove','card_report'):
+                card=key(b)
+                guard=' WHERE id=? AND owner=? AND place=?'
+                values=(card,me,place)
+                if op=='card_remove':
+                    check(q('DELETE FROM postcard'+guard,values).rowcount,404)
+                else:
+                    check(q('UPDATE postcard SET flagged=1'+guard+' AND answers IS NOT NULL',values).rowcount,404)
+            elif op=='profile':
                 q('UPDATE member SET bio=? WHERE id=?',(clean(b.get('bio'),140,True),me))
             elif op=='publish':
                 kind=b.get('kind')
@@ -225,7 +258,37 @@ class Community:
                             check(q('SELECT count(*) FROM channel WHERE user=?',(me,)).fetchone()[0]<12,429)
                             q('INSERT INTO channel(user,other,place) VALUES(?,?,?)',(me,other,place))
                         else:raise Denied(400)
-        return snapshot(q,me,place,b.get('before'),b.get('lens','all'),b.get('filter')),cookie
+        response=snapshot(q,me,place,b.get('before'),b.get('lens','all'),b.get('filter'))
+        if invitation:
+            response['invitation']=invitation
+        return response,cookie
+
+    def delivery(self,q,b,me,client,place,now):
+        # A link only grants access to the selected editorial questions.
+        # The independent withdrawal secret only permits deletion.
+        self.throttle(('postcard',client),60,now)
+        code=b.get('code')
+        check(type(code) is str and re.fullmatch('[a-zA-Z0-9_-]{43}',code),404)
+        reference=(digest(code),place)
+        if b['op']=='card_withdraw':
+            check(q('DELETE FROM postcard WHERE withdrawal=? AND place=?',reference).rowcount,404)
+            return {'withdrawn':True}
+        row=q("""SELECT c.* FROM postcard c JOIN member m ON m.id=c.owner
+                 WHERE c.invitation=? AND c.place=? AND c.expires>? AND m.disabled=0""",(*reference,now)).fetchone()
+        check(row and row['owner']!=me and not blocked(q,me,row['owner']),404)
+        prompts=json.loads(row['prompts'])
+        if b['op']=='card_view':
+            return {'prompts':prompts,'expires':row['expires']}
+        check(b.get('consent') is True,403)
+        answers=b.get('answers')
+        check(type(answers) is list and len(answers)==len(prompts))
+        lines=[clean(line,240,True) for line in answers]
+        check(any(lines))
+        withdrawal=secrets.token_urlsafe(32)
+        check(q("""UPDATE postcard SET answers=?, responder=?, withdrawal=?, invitation=NULL
+                   WHERE id=? AND invitation=?""",
+                (json.dumps(lines),me,digest(withdrawal),row['id'],reference[0])).rowcount,404)
+        return {'withdrawal':withdrawal}
 
 def exchange(e,posting=False):
     check(type(e) is dict)
@@ -244,6 +307,8 @@ def blocked(q,a,b):
 
 def block(q,a,b):
     q('INSERT OR IGNORE INTO muted VALUES(?,?)',(a,b))
+    q("""DELETE FROM postcard WHERE (owner=? AND responder=?)
+         OR (owner=? AND responder=?)""",(a,b,b,a))
     # Revoke the conversation immediately. Keep only reported messages for moderation.
     for room in q('SELECT id FROM channel WHERE user IN (?,?) AND other IN (?,?)',(a,b,a,b)).fetchall():
         q("UPDATE note SET channel=NULL,hidden=1 WHERE channel=? AND id IN (SELECT note FROM report)",(room[0],))
@@ -254,6 +319,13 @@ def snapshot(q,me,place,before,lens='all',filters=None):
     check(before is None or (type(before) is int and 0<before<2**63))
     result['me']=dict(q('SELECT id,alias,bio FROM member WHERE id=?',(me,)).fetchone())
     result['exchange']=True
+    result['cards']=[]
+    for row in q("""SELECT id,prompts,expires,flagged,answers FROM postcard
+                    WHERE owner=? AND place=? ORDER BY id DESC""",(me,place)):
+        card=dict(row)
+        card['prompts']=json.loads(card['prompts'])
+        card['answers']=json.loads(card['answers']) if card['answers'] and not card['flagged'] else None
+        result['cards'].append(card)
     result['muted']=[dict(r) for r in q('SELECT id,alias FROM member JOIN muted ON id=other WHERE user=?',(me,))]
     visible="""SELECT n.id,n.author,n.body,n.kind,n.stamp,n.helpful,m.alias,m.bio
         FROM note n JOIN member m ON m.id=n.author WHERE n.hidden=0 AND m.disabled=0
@@ -307,14 +379,19 @@ def moderate(path,op,item=None):
     """CLI only. No moderation capability in the browser."""
     with closing(connect(path)) as conn, conn:
         q=conn.execute
+        q('DELETE FROM postcard WHERE expires<=?',(int(time.time()),))
         if op=='queue':
+            for row in q('SELECT id,place,prompts,answers FROM postcard WHERE flagged=1'):
+                print(json.dumps({'postcard':dict(row)}))
             for row in q('SELECT n.id,n.author,n.body,n.hidden,count(*) reports FROM report r JOIN note n ON n.id=r.note GROUP BY n.id'):
                 print(json.dumps(dict(row)))
             for row in q('SELECT m.id,m.alias,m.bio,count(*) reports FROM profile_report r JOIN member m ON m.id=r.subject GROUP BY m.id'):
                 print(json.dumps(dict(row)))
             return
         if not item:raise ValueError('Missing id')
-        if op in ('allow','hide'):
+        if op=='discard-card':
+            q('DELETE FROM postcard WHERE id=? AND flagged=1',(item,))
+        elif op in ('allow','hide'):
             q("UPDATE note SET hidden=? WHERE id=? AND kind!='dm'",(op=='hide',item))
             q('DELETE FROM report WHERE note=?',(item,))
             q("DELETE FROM note WHERE id=? AND kind='dm' AND (channel IS NULL OR ?)",(item,op=='hide'))
@@ -331,7 +408,7 @@ def moderate(path,op,item=None):
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('db',type=Path)
-    parser.add_argument('op',choices=['queue','allow','hide','suspend','restore','dismiss'])
+    parser.add_argument('op',choices=['queue','allow','hide','suspend','restore','dismiss','discard-card'])
     parser.add_argument('id',nargs='?',type=int)
     args=parser.parse_args()
     if not args.db.is_file():parser.error('No existing database')
