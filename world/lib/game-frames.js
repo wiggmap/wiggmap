@@ -8,7 +8,7 @@ const rolls=[
   ['kyoto','kyoto',['osaka','kyoto','fukuoka'],[
     ['lane',.36,.37,t('La lanterne','The lantern','El farol')],
     ['tea',.63,.81,t('La pâtisserie rose','The pink confection','El dulce rosa')],
-    ['market',.16,.65,t('Les radis','The radishes','Los rábanos')],
+    ['market',.16,.65,t('Les légumes roses','The pink vegetables','Las hortalizas rosas')],
     ['river',.848,.697,t('L’oiseau','The bird','El ave')],
     ['night',.50,.36,t('Le parapluie','The umbrella','El paraguas')],
     ['home',.365,.708,t('Le livre ouvert','The open book','El libro abierto')]
@@ -33,6 +33,61 @@ const rolls=[
   'On Sundays, artists bring their work to Praça General Osório in Ipanema. Which city is this?',
   'Los domingos, los artistas exponen en la plaza General Osório, en Ipanema. ¿En qué ciudad estamos?')]
 ]
+// Keep the evidence for the answer in the same edition as its clue.
+// In particular, do not infer a fact from anything drawn in the illustration.
+const notebooks={
+  kyoto:[
+    [t('Pour retrouver la tour sur le plan, cherche entre le sanctuaire Yasaka et le temple Kiyomizu-dera.',
+      'On a map, look for the tower between Yasaka Shrine and Kiyomizu-dera Temple.',
+      'Busca la torre en el mapa entre el santuario Yasaka y el templo Kiyomizu-dera.')],
+    [t('La rue porte le nom de Nene. La femme de Toyotomi Hideyoshi y a passé ses dernières années.',
+      'The street bears the name of Nene. Toyotomi Hideyoshi’s wife spent her last years here.',
+      'La calle lleva el nombre de Nene. La esposa de Toyotomi Hideyoshi pasó aquí sus últimos años.'),
+      streetSources.kcrowd,t('En remontant vers le temple Kōdai-ji, tu lis « Nene-no-Michi ». Où es-tu ?',
+      'Uphill towards Kōdai-ji Temple, you read “Nene-no-Michi”. Where are you?',
+      'Subiendo al templo Kōdai-ji lees «Nene-no-Michi». ¿Dónde estás?')],
+    [t('À Kiyomizu-Gojō, le trajet continue à pied. Le guide de la ville compte encore environ 25 minutes jusqu’au temple.',
+      'From Kiyomizu-Gojō, continue on foot. The city guide allows about 25 more minutes to reach the temple.',
+      'Desde Kiyomizu-Gojō sigues a pie. La guía municipal calcula unos 25 minutos más hasta el templo.'),
+      streetSources.transit,t('Tu changes à Tōfukuji pour la ligne Keihan, direction Kiyomizu-dera. Dans quelle ville ?',
+      'You change at Tōfukuji for the Keihan line to visit Kiyomizu-dera. Which city is this?',
+      'Cambias en Tōfukuji a la línea Keihan para visitar Kiyomizu-dera. ¿En qué ciudad?')]
+  ],
+  bangkok:[
+    [t('Entre Nonthaburi et Sathorn, le service rouge et le jaune ont les mêmes terminus. Vérifie les arrêts avant d’embarquer.',
+      'The red and yellow services both run between Nonthaburi and Sathorn. Check the stops before you board.',
+      'Las líneas roja y amarilla unen Nonthaburi y Sathorn. Comprueba las paradas antes de embarcar.')],
+    [t('La compagnie situe sa fondation par Khunying Supatra Singholaka en 1971.',
+      'The company dates its founding by Khunying Supatra Singholaka to 1971.',
+      'La compañía cuenta que Khunying Supatra Singholaka la fundó en 1971.'),
+      boatSources.boat,t('Sur le quai, tu lis « Chao Phraya Express Boat ». Quelle ville dessert cette compagnie ?',
+      'A sign on the pier says “Chao Phraya Express Boat”. Which city does the company serve?',
+      'En el muelle lees «Chao Phraya Express Boat». ¿A qué ciudad llega esa compañía?')],
+    [t('L’opérateur raconte avoir lancé quatre catamarans climatisés sur cette liaison en 2020.',
+      'The operator says it launched four air-conditioned catamarans on this route in 2020.',
+      'El operador cuenta que en 2020 introdujo cuatro catamaranes climatizados en esta ruta.'),
+      boatSources.boat,t('Tu embarques à Nonthaburi en direction de Sathorn. Dans quelle ville se termine ce voyage ?',
+      'You board at Nonthaburi and head to Sathorn. Which city is at the end of the journey?',
+      'Embarcas en Nonthaburi rumbo a Sathorn. ¿En qué ciudad termina el viaje?')]
+  ],
+  rio:[
+    [t('D’après Riotur, à la fin des années 1960, des artistes vendaient ici des tableaux pour régler leurs ardoises dans les bars du quartier.',
+      'Riotur tells of artists selling paintings here in the late 1960s to settle their tabs at neighbourhood bars.',
+      'Según Riotur, a finales de los años sesenta unos artistas vendían cuadros aquí para saldar sus cuentas en los bares del barrio.')],
+    [t('À la station General Osório, le chemin de la place passe devant cinq panneaux colorés signés Alice Klesck.',
+      'At General Osório station, the passage to the square takes you past five colourful panels by Alice Klesck.',
+      'En la estación General Osório, el pasillo hacia la plaza pasa junto a cinco paneles de colores de Alice Klesck.'),
+      streetSources.osorio,t('Sortie A vers Praça General Osório, sortie E vers Lagoa. Dans quel métro es-tu ?',
+      'Exit A for Praça General Osório, exit E for Lagoa. Which city’s metro are you in?',
+      'Salida A a Praça General Osório, salida E a Lagoa. ¿En el metro de qué ciudad estás?')],
+    [t('Le dimanche, des voies du front de mer d’Ipanema sont réservées aux loisirs.',
+      'On Sundays, lanes on the Ipanema waterfront are set aside for recreation.',
+      'Los domingos se reservan carriles del paseo marítimo de Ipanema para el ocio.'),
+      streetSources.ip,t('Tu longes la plage sur l’avenue Vieira Souto, entre Arpoador et Jardim de Alah. Où es-tu ?',
+      'Follow Avenida Vieira Souto along the beach between Arpoador and Jardim de Alah. Where are you?',
+      'Recorres la avenida Vieira Souto junto a la playa, entre Arpoador y Jardim de Alah. ¿Dónde estás?')]
+  ]
+}
 const objective=t('Touche ce détail dans la grande image.','Tap this detail in the large picture.','Toca este detalle en la imagen grande.')
 const assist=t('Un indice','Hint','Una pista')
 const guide=t('Flèches pour viser, entrée pour valider.','Aim with arrow keys, press Enter to select.','Apunta con las flechas y pulsa Intro.')
@@ -41,12 +96,15 @@ const again=t('Une autre pellicule','Another roll','Otro carrete')
 const shuffle=(items,key)=>items.slice().sort((a,b)=>seed(key+a)-seed(key+b))
 export function frames(key){
   // Rotate between cities across daily editions. Stable across all locales.
-  const day=Math.floor(Date.parse(key.slice(0,10))/86400000)
-  const slot=key.includes('_')?seed(key):(day-20807)
+  const epoch=Date.UTC(2026,11,20)
+  const slot=key.includes('_')?seed(key):Math.floor((Date.parse(key.slice(0,10))-epoch)/86400000)
   return [0,1,2].map((n)=>{
     const [city,prefix,choices,marks,source,riddle]=rolls[((slot+n)%3+3)%3]
-    const [file,x,y,label]=marks[key.includes('_')?seed(key+city)%marks.length:((Math.floor((slot+n)/3)%marks.length)+marks.length)%marks.length]
-    return {city,src:'media/cinema/'+prefix+'-'+file+'.webp',x,y,label,source,riddle,choices:shuffle(choices,key)}
+    const turn=key.includes('_')?seed(key+city):slot
+    const at=(items,v)=>items[(v%items.length+items.length)%items.length]
+    const [file,x,y,label]=at(marks,turn)
+    const [insight,citation=source,clue=riddle]=at(notebooks[prefix],turn+Math.floor(turn/marks.length))
+    return {city,src:'media/cinema/'+prefix+'-'+file+'.webp',x,y,label,source:citation,riddle:clue,insight,choices:shuffle(choices,key)}
   })
 }
 
@@ -129,6 +187,7 @@ export function framesGame({el,game,api,award,book,restore,save,next}){
       }else{
         side.innerHTML=`<div class="gf-label">${icon('circle-check',17)} ${t('Bien vu !','Spot on!','¡Bien visto!')}</div>
           <h1 tabindex="-1"><em>${name}</em></h1>
+          <p>${esc(s.insight)}</p>
           <a class="gf-src" target="_blank" rel="noopener noreferrer" href="${esc(s.source.href)}">${esc(s.source.label)} ↗</a>
           <div class="gf-next"><button id="gf-next" class="cta">${i===2?t('Ma pellicule','My roll','Mi carrete'):t('Ville suivante','Next city','Siguiente ciudad')} ${icon('arrow-right',17)}</button>
           <button class="text" data-read="${s.city}">${icon('book-open',17)} ${n.read}</button>

@@ -108,11 +108,10 @@ dialog#street,.cn-doc{width:100%;height:100%;max-width:none;max-height:none;padd
 }
 @media(max-height:575px){
   .cn-head{top:12px}
-  .cn-foot{flex-direction:row;align-items:flex-end;bottom:41px}
+  .cn-foot{bottom:41px}
   .cn-title p,.cn-place,.cn-tools{display:none}
   dialog .cn-title p{display:block;max-width:35em}
   .cn-title h1{font-size:35px;margin:0}
-  .cn-deck{width:38vw}
   .cn-jump{font-size:12px;margin:4px 0 0}
   .cn-jump [data-st=guide]{height:36px}
   .cn-strip{margin:0 30px}
@@ -121,6 +120,10 @@ dialog#street,.cn-doc{width:100%;height:100%;max-width:none;max-height:none;padd
   .cn-points button i{width:32px;height:32px}
   .cn-origin{bottom:0}
   .cn-light{background:linear-gradient(#000b,transparent 25%,transparent 44%,#000e)}
+}
+@media(max-height:575px) and (min-width:540px){
+  .cn-foot{flex-direction:row;align-items:flex-end}
+  .cn-deck{width:38vw}
 }
 .cn-doc{background:#0b141a;overflow:auto;overscroll-behavior:contain;color:#fff;--tone:#baf3dd;--space:clamp(18px,3vw,54px);padding:0 var(--space);user-select:auto}
 .cn-doc header,.cn-doc header>div,.cn-room,.cn-sub,.cn-cuts button,.cn-sphere{display:flex;align-items:center;gap:12px}
@@ -143,11 +146,13 @@ dialog#street,.cn-doc{width:100%;height:100%;max-width:none;max-height:none;padd
 .cn-screen canvas:active{cursor:grabbing}
 .cn-screen canvas:focus-visible{outline-offset:-4px}
 .cn-doc .cn-screen .cn-disk{background:#050a0fb5;border-color:#fff6}
+.cn-doc .cn-screen .cn-disk[aria-pressed=true],.cn-doc .cn-disk:hover:not(:disabled){background:white;color:#101619}
 .cn-screen [data-doc-action=zoom]{position:absolute;z-index:5;right:13px;top:13px}
 .cn-screen .cn-sphere{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);white-space:nowrap;font-size:13px}
 .cn-sphere span{background:#111c;color:white;border-radius:20px;padding:10px 15px}
 .cn-doc.is-full .cn-screen{position:fixed;inset:0;z-index:10;height:100dvh}
-.cn-doc.is-full :is(header,.cn-credits,.cn-cuts){visibility:hidden}
+.cn-doc.is-full :is(header,.cn-credits,.cn-cuts,.cn-program){visibility:hidden}
+.cn-doc.is-full{overflow:hidden}
 .cn-credits{padding:21px 0 0;position:relative}
 .cn-sub{font-size:12px;font-weight:650;letter-spacing:.11em;text-transform:uppercase}
 .cn-sub span{color:var(--tone)}
@@ -219,3 +224,20 @@ dialog#street,.cn-doc{width:100%;height:100%;max-width:none;max-height:none;padd
 @media(max-height:575px) and (max-width:665px){.cn-head .cn-local{display:none}}
 .cn-retry{z-index:5;font-size:clamp(22px,6vw,36px);width:max-content;max-width:80%;background:#06121e;padding:12px;border:1px solid #fff9;border-radius:12px}
 .cn-retry:active{transform:translate(-50%,-50%)}
+.cn-reel-note{position:absolute;top:15px;left:15px;font-size:12px;background:#06161bcc;pointer-events:none;border-radius:4px;padding:8px 11px;max-width:calc(100% - 88px);line-height:1.55}
+.cn-program{display:flex;align-items:center;gap:14px 28px;border-bottom:1px solid #fff4}
+.cn-program button{min-height:44px;font-size:13px;font-weight:550;color:var(--tone);text-align:left}
+.cn-program button svg{flex:none}
+.cn-program button{font-variant-numeric:tabular-nums;text-wrap:balance}
+.cn-doc:has(.cn-program):not(.is-full) .cn-screen{height:clamp(240px,calc(85dvh - 211px),64vw)}
+@media(max-width:750px){
+  .cn-program{padding:10px 15px;justify-content:space-between}
+  .cn-program button{font-size:12px}
+  .cn-doc:has(.cn-program):not(.is-full) .cn-screen[data-format=video]{height:auto}
+  .cn-doc:has(.cn-program):not(.is-full) .cn-screen[data-format=panorama]{height:47dvh}
+  .cn-doc:has(.cn-program):not(.is-full) .cn-screen[data-format=photo]{height:clamp(232px,42dvh,95vw)}
+  .cn-reel-note{font-size:10px;padding:6px;top:6px;left:6px}
+}
+@media(min-width:751px) and (max-width:1150px){
+  .cn-credits [data-doc-action=pair]{position:static;margin:4px 0 10px}
+}

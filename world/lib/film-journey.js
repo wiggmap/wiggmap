@@ -21,7 +21,7 @@ const films={
      [[.32,.42,'market',market],[.69,.55,'home',home]],'gion'],
     ['market',t('Marché de Nishiki','Nishiki Market','Mercado de Nishiki'),'錦市場','12:40',.51,
      t('Que reste-t-il de la promenade, les bras chargés de courses ?','How does the walk feel with both hands full of groceries?','¿Cómo cambia el paseo con las manos llenas de bolsas?'),
-     [[.28,.53,'living',t('Le retour','Going home','La vuelta')],[.55,.45,'river',river]],'nishiki'],
+     [[.28,.53,'film',docs],[.55,.45,'river',river]],'nishiki'],
     ['river',t('Rivière Kamo','Kamo River','Río Kamo'),'鴨川','17:50',.46,
      t('Assieds-toi sur la berge. Retrouve la rivière en hiver, dans les archives.','Sit by the water. In the film archive, winter comes to the river.','Siéntate en la orilla. En el archivo, el río ya está en invierno.'),
      [[.25,.4,'night',night],[.62,.55,'film',docs]],'kamogawa'],

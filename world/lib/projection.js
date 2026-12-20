@@ -13,11 +13,15 @@ const hint=t('Fais glisser ou utilise les flèches','Drag or use the arrow keys'
 const targetLink='target="_blank" rel="noopener noreferrer"'
 const ctr=(id,glyph,text)=>`<button class="cn-disk" data-doc-action="${id}" title="${text}" aria-label="${text}">${icon(glyph,18)}</button>`
 const unavailable=t('Lecture indisponible. Consulte l’original ci-dessous.','Playback unavailable. Open the original below.','Contenido no disponible. Abre el original abajo.')
+const reelName=t('Kyoto en cinq plans','Kyoto in five shots','Kioto en cinco planos')
+const reel=['sagano','fushimi','nishiki','sanjo','kamogawa']
+const reelLabel=t('Lire les cinq plans','Play all five','Ver los cinco planos')
 
 // The gallery is summoned, never prefetched. No remote origin receives the
 // viewer's IP address until they explicitly follow a publisher's link.
-export function gallery({mount,files,scene,target,share,p,cityWindow,onDismiss,day=false,stand=0}){
-  let scope,closed=false,wide=false,release,deepLink
+export function gallery({mount,files,scene,target,share,p,cityWindow,onDismiss,day=false,stand=0,playClip=false}){
+  let scope,closed=false,wide=false,release,deepLink,running=false
+  const cuts=reel.map(id=>files.find(f=>f.id===id)).filter(Boolean)
   const root=document.createElement('dialog')
   root.className='cn-doc'
   root.setAttribute('aria-label',label)
@@ -29,6 +33,10 @@ export function gallery({mount,files,scene,target,share,p,cityWindow,onDismiss,d
   <div class="cn-room">
     <article>
       <div class="cn-screen"></div>
+      ${cuts.length===5?`<div class="cn-program">
+        <button data-doc-action="roll"></button>
+        <button data-doc-action="sphere">${icon('orbit',17)} Arashiyama · 360°</button>
+      </div>`:''}
       <div class="cn-credits" aria-live="polite"></div>
     </article>
     <section class="cn-cuts" aria-label="${label}">
@@ -46,9 +54,13 @@ export function gallery({mount,files,scene,target,share,p,cityWindow,onDismiss,d
     acts('zoom').ariaPressed=String(enabled)
     acts('zoom').ariaLabel=acts('zoom').title=enabled?n.close:enlarge
     acts('zoom').innerHTML=icon(enabled?'shrink':'expand',18)
+    if(enabled)acts('zoom').focus({preventScroll:true})
   }
-  function update(f){
+  function update(f,play=false){
+    const keepWide=wide&&play
+    screen.classList.remove('comparing')
     release?.()
+    running=play
     scope=null
     const u=new URL(location.href)
     u.searchParams.set('doc',f.id)
@@ -76,8 +88,38 @@ export function gallery({mount,files,scene,target,share,p,cityWindow,onDismiss,d
       ${pair?`<button data-doc-action="pair" aria-pressed="false">${icon('arrow-left-right',16)}${split}</button>`:''}
       <p>${esc(f.author)} · <a href="${esc(f.licenseUrl)}" ${targetLink}>${esc(f.license)} ↗</a> ·
         <a href="${esc(f.url)}" title="${esc(f.originalTitle)}" ${targetLink}>${source} ↗</a> · ${esc(f.changes[lang])}</p>`
-    zoom(false)
+    zoom(keepWide)
     const media=$('img,video',screen)
+    if(film){
+      screen.insertAdjacentHTML('beforeend',`<span class="cn-reel-note" ${play?'':'hidden'}>${esc(f.place)} · ${esc(f.date)} · ${esc(f.author)} · ${esc(f.license)}</span>`)
+      const stamp=$('.cn-reel-note',screen)
+      media.onplay=()=>{stamp.hidden=false}
+      media.onended=()=>{if(wide)zoom(false)}
+    }
+    if(cuts.length===5){
+      const current=cuts.indexOf(f)
+      const button=acts('roll')
+      button.innerHTML=play?icon('x',16)+t('Arrêter la suite','Stop sequence','Detener la serie')+' · '+(current+1)+'/5':
+        icon('play',16)+reelName+' · 43 s'
+      button.ariaPressed=String(play)
+      button.title=play?button.textContent:reelLabel
+      acts('sphere').hidden=sphere
+      if(play){
+        media.onended=()=>{
+          if(!running||!media.isConnected)return
+          if(cuts[current+1])update(cuts[current+1],true)
+          else{
+            running=false
+            zoom(false)
+            button.innerHTML=icon('rotate-ccw',16)+t('Revoir les cinq plans','Replay all five','Repetir los cinco planos')
+            button.title=button.textContent
+            button.ariaPressed='false'
+          }
+        }
+        media.muted=true
+        if(!document.hidden)media.play().catch(()=>{ /* Native controls remain visible. */ })
+      }
+    }
     media.onerror=()=>{
       if(media.isConnected)credits.insertAdjacentHTML('beforeend',`<p role="status">${unavailable}</p>`)
     }
@@ -91,12 +133,13 @@ export function gallery({mount,files,scene,target,share,p,cityWindow,onDismiss,d
       try{
         scope=lens(canvas,media)
         media.remove()
+        if(document.activeElement===acts('sphere')||document.activeElement===document.body)canvas.focus({preventScroll:true})
       }catch{canvas.remove();$('.cn-sphere',screen).remove()}
-    }).catch(()=>$('.cn-sphere',screen)?.remove())
+    }).catch(()=>{if(media.isConnected)$('.cn-sphere',screen)?.remove()})
     release=()=>{
       scope?.stop()
       if(film){
-        media.onerror=null
+        media.onerror=media.onended=null
         media.pause();media.removeAttribute('src');media.load()
       }
     }
@@ -120,17 +163,20 @@ export function gallery({mount,files,scene,target,share,p,cityWindow,onDismiss,d
   function exit(silent=false){
     if(closed)return
     closed=true;release?.()
+    document.removeEventListener('visibilitychange',suspend)
     root.close();root.remove()
     if(!silent)onDismiss()
   }
   root.onclick=e=>{
     const button=e.target.closest('button')
     if(!button)return
-    if(button.dataset.document){
-      screen.classList.remove('comparing')
-      update(files.find(f=>f.id===button.dataset.document))
-    }
+    if(button.dataset.document)update(files.find(f=>f.id===button.dataset.document))
     switch(button.dataset.docAction){
+      case 'roll':
+        if(running)update(files.find(f=>f.id===screen.dataset.file))
+        else update(cuts[0],true)
+        break
+      case 'sphere':update(files.find(f=>f.id==='katsura'));break
       case 'pair':compare();break
       case 'close':exit();break
       case 'link':
@@ -141,7 +187,7 @@ export function gallery({mount,files,scene,target,share,p,cityWindow,onDismiss,d
         }).catch(()=>share(deepLink.href))
         else share(deepLink.href)
         break
-      case 'now':cityWindow();break
+      case 'now':$('video',screen)?.pause();cityWindow();break
       case 'zoom':zoom(!wide);break
       case 'left':scope?.change(-.42);break
       case 'right':scope?.change(.42);break
@@ -154,7 +200,16 @@ export function gallery({mount,files,scene,target,share,p,cityWindow,onDismiss,d
     if(cmd){e.preventDefault();scope.change(...cmd)}
   }
   root.oncancel=e=>{e.preventDefault();exit()}
+  function suspend(){if(document.hidden)$('video',screen)?.pause()}
+  document.addEventListener('visibilitychange',suspend)
   root.showModal()
   update(files.find(f=>f.id===(target||scene.archive))||files[0])
+  // Only the explicit "Watch the film" hotspot can start a single clip.
+  // A shared URL, a still or a gallery tab never starts a download of the MP4.
+  const clip=$('video',screen)
+  if(playClip&&clip){
+    if(innerWidth>innerHeight)zoom(true)
+    clip.play().catch(()=>{if(clip.isConnected)zoom(false)})
+  }
   return ()=>exit(true)
 }

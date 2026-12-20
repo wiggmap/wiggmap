@@ -112,11 +112,17 @@ export function departure({stage,earth,go,notify,popup,search,share}){
         <h2>${t('De quel côté <em>de la rue ?</em>','Which side <em>of the street?</em>','¿A qué lado <em>de la calle?</em>')}</h2></div>
         <button class="text" data-action="random">${icon('shuffle',17)}${surprise}</button></header>
       <div class="atlas-stops">${['kyoto','rio-de-janeiro'].map((id,i)=>`<button data-street="${id}">
-        <img loading="lazy" decoding="async" alt="" src="media/cinema/${i?'rio-beach':'kyoto-lane'}.webp">
+        <img decoding="async" alt="" src="media/cinema/${i?'rio-beach':'kyoto-lane'}-sm.webp">
         <span>${esc(db[id].name)} · ${esc(parent(db[id]).name)}</span>
         <strong>${i?'Ipanema':'Higashiyama'}</strong>
         <small>${i?t('Des balcons à la plage','From the balconies to the beach','De los balcones a la playa'):t('Derrière les portes en bois','Behind the wooden doors','Tras las puertas de madera')} ${icon('arrow-up-right',19)}</small>
       </button>`).join('')}</div>
+      <div class="archive-line">
+        <span>${t('Les archives','The archive','El archivo')}</span>
+        <button data-archive="nishiki">${icon('play',17)} ${t('Marché de Nishiki','Nishiki Market','Mercado de Nishiki')} <small>2022</small></button>
+        <button data-archive="katsura">${icon('orbit',18)} Arashiyama <small>360°</small></button>
+        <button data-archive="arpoador">${icon('play',17)} Ipanema <small>2025</small></button>
+      </div>
     </section>
     <div id="next-life" tabindex="-1" hidden></div>
     <div class="journey-divider quick"><button data-nav="crossings">${icon('route')} ${crossingsTitle} ${icon('arrow-up-right',19)}</button>
@@ -124,6 +130,10 @@ export function departure({stage,earth,go,notify,popup,search,share}){
      <button data-nav="stories">${icon('book-open')} ${t('Les Chroniques','Chronicles','Crónicas')} ${icon('arrow-up-right',19)}</button>
     </div>`
   const here=$('.departure')
+  $$('[data-archive]',stage).forEach(btn=>btn.onclick=()=>{
+    const doc=btn.dataset.archive
+    go('place',doc==='arpoador'?'rio-de-janeiro':'kyoto',false,{scene:'street',stand:doc==='nishiki'?2:0,doc})
+  })
   $('.big-sky').append(system)
   const tools=$('#tools')
   tools.innerHTML=`<button data-action="expand" id="go-earth" title="${guide}" aria-label="${trip}">${icon('maximize',17)}<span>${trip}</span></button>
@@ -321,8 +331,25 @@ export function departure({stage,earth,go,notify,popup,search,share}){
     if(!dead)document.body.classList.toggle('below-hero',entry.intersectionRatio<.23)
   },{threshold:.23})
   scrolled.observe(here)
+  // Native lazy loading fetches both large stills while the globe is still
+  // loading. Leave the low-resolution prints until the reader approaches.
+  const prints=new IntersectionObserver(entries=>{
+    for(const entry of entries){
+      if(dead||!entry.isIntersecting)continue
+      const img=entry.target
+      prints.unobserve(img)
+      const full=new Image()
+      full.src=img.src.replace('-sm.webp','.webp')
+      full.alt=''
+      full.decode().then(()=>{
+        if(!dead&&img.isConnected)img.replaceWith(full)
+      }).catch(()=>{ /* The thumbnail remains visible when offline. */ })
+    }
+  },{rootMargin:'0px 0px 32px'})
+  document.querySelectorAll('.atlas-stops img').forEach(img=>prints.observe(img))
   return {paint,reset,stepDown,scene:()=>scenes[active][1],inSpace:()=>orbit,close(){
     scrolled.disconnect()
+    prints.disconnect()
     document.body.classList.remove('below-hero')
     dead=true;tear?.();stop?.()
     clearTimeout(timer);cancelAnimationFrame(raf);travel?.cancel()

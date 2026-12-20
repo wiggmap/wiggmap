@@ -30,6 +30,19 @@ with sync_playwright() as pw:
         route=p.evaluate("""async()=>{
           const {frames}=await import('./lib/game-frames.js')
           const {dayKey}=await import('./lib/catalog.js')
+          const cityIds=['kyoto','bangkok','rio-de-janeiro']
+          const questions=new Map(cityIds.map(id=>[id,new Set()]))
+          let previous={}
+          for(let index=0;index<60;index++){
+            const scenes=frames(new Date(Date.UTC(2026,11,index)).toISOString().slice(0,10))
+            for(const scene of scenes){
+              if(previous[scene.city]===scene.src||!scene.insight||!scene.source.href.startsWith('https://'))
+                throw Error('Repeated frame or missing source at '+index)
+              previous[scene.city]=scene.src
+              questions.get(scene.city).add(scene.riddle)
+            }
+          }
+          if([...questions.values()].some(q=>q.size!==3))throw Error('Missing local questions')
           return frames(dayKey())
         }""")
         assert len({s['city'] for s in route})==3
@@ -63,6 +76,8 @@ with sync_playwright() as pw:
             assert wrong.is_disabled()
             p.click('[data-frame-city="'+s['city']+'"]')
             assert p.get_attribute('.gf-src','href')==s['source']['href']
+            assert s['insight'] in p.inner_text('.gf-side')
+            if not i:check(p)
             assert p.inner_text('#game-book b')==str(i+1)
             p.click('#gf-next')
         p.wait_for_selector('.gf-finale')

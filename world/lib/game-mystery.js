@@ -28,17 +28,17 @@ const latitude=p=>numeric(Math.abs(p.lat))+'° '+(p.lat<0?'S':'N')
 const tryLife=t('Essayer cette vie','Try this life','Probar esta vida')
 const walk=t('Descendre dans la rue','Step into the street','Salir a la calle')
 const choose=t('Observe les trois vues ou choisis déjà une ville.','Explore the three views or pick a city now.','Explora las tres vistas o elige ya una ciudad.')
-// Order follows the four marks in street-places. Local observations about
+// Order follows the first four shots in film-journey. Observations about
 // the real district are sourced through the notes reached after the reveal.
 const clues={
   kyoto:[
     t('Regarde au bout de la rue. Une pagode dépasse les toits.','Look down the lane. A pagoda rises above the rooftops.','Mira al fondo. Una pagoda asoma entre los tejados.'),
-    t('Dehors, des marches relient les rues Ninenzaka et Sannenzaka.','Outside, steps link Ninenzaka and Sannenzaka.','Fuera hay escalones entre Ninenzaka y Sannenzaka.'),
-    t('Pour venir en train, on peut changer à Tōfukuji et prendre la ligne Keihan.','To get here by rail, you can switch to the Keihan line at Tōfukuji.','Se puede cambiar a la línea Keihan en Tōfukuji para llegar en tren.'),
-    t('La silhouette que tu suis évoque la pagode du temple Hōkan-ji.','The tower in this scene is inspired by the pagoda of Hōkan-ji temple.','La torre de esta escena se inspira en la pagoda del templo Hōkan-ji.')
+    t('Au comptoir, une pâtisserie rose. Tu es encore dans le quartier de Higashiyama.','A pink confection on the counter. You’re still in Higashiyama.','Un dulce rosa en la barra. Sigues en Higashiyama.'),
+    t('Repère les légumes sous la verrière. Ce marché s’inspire de Nishiki.','Look for the vegetables under the glass roof. Nishiki inspired this market.','Busca las verduras bajo la cubierta de cristal. Nishiki inspiró este mercado.'),
+    t('Sur les rives de la Kamo, repense à la tour du premier plan. C’est la pagode de Yasaka.','By the Kamo, think back to the tower in the first shot. It’s Yasaka Pagoda.','Junto al Kamo, recuerda la torre de la primera imagen. Es la pagoda de Yasaka.')
   ],
   'rio-de-janeiro':[
-    t('Observe le sol. Le dessin des pavés se répète entre les palmiers.','Look down. A repeating pattern of stones runs between the palms.','Mira el suelo. El dibujo de las piedras se repite entre las palmeras.'),
+    t('Suis la courbe de la plage. Elle te mène à deux sommets.','Follow the curve of the beach. It leads to two peaks.','Sigue la curva de la playa hasta las dos cumbres.'),
     t('Le dimanche, des peintres exposent sur la Praça General Osório.','On Sundays, painters show their work on Praça General Osório.','Los domingos hay pintores en la Praça General Osório.'),
     t('La plage longe une avenue appelée Vieira Souto.','The beach runs along an avenue named Vieira Souto.','La playa bordea una avenida llamada Vieira Souto.'),
     t('Dans le métro, cherche la station Nossa Senhora da Paz.','On the metro, look for Nossa Senhora da Paz station.','En el metro, busca la estación Nossa Senhora da Paz.')

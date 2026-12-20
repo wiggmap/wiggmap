@@ -90,16 +90,17 @@ export function street({mount,p,go,notify,share,popup,puzzle}){
   }
   tick()
   const notes=kind=>streetNotes(p,kind,{popup,go,notify})
-  function openArchive(target){
+  function openArchive(target,playClip=false){
     if(collection||!files.length||puzzle)return
     const scene=track[k]
-    collection=gallery({mount,files,scene,target,share,p,cityWindow:()=>cityWindow(p,popup),
+    const origin=playClip?$('[data-point=film]',pins):ctrl('real')
+    collection=gallery({mount,files,scene,target,share,p,playClip,cityWindow:()=>cityWindow(p,popup),
       onDismiss:()=>{
         collection=null
         const url=new URL(location.href)
         url.searchParams.delete('doc')
         history.replaceState(history.state,'',url)
-        ctrl('real').focus({preventScroll:true})
+        origin.focus({preventScroll:true})
       }})
   }
   function fit(){
@@ -139,7 +140,7 @@ export function street({mount,p,go,notify,share,popup,puzzle}){
     if(zoom===1)dx=dy=0
     fit()
   }
-  function jump(index){
+  function jump(index,anchor){
     const token=++request
     k=(track.length+index)%track.length
     const s=track[k],photo=new Image()
@@ -154,7 +155,16 @@ export function street({mount,p,go,notify,share,popup,puzzle}){
       const old=scape.lastElementChild
       scape.replaceChildren(...(old?[old]:[]),photo)
       const speed=stop()?0:570
-      if(old)old.animate([{opacity:1},{opacity:0}],{duration:speed}).finished.then(()=>old.remove())
+      if(old){
+        // Keep the doorway under the same point during the brief push in.
+        // The next view dissolves over it. Never stretch or animate people.
+        if(anchor&&speed){
+          const box=old.getBoundingClientRect()
+          old.style.transformOrigin=clamp(anchor[0]-box.x,0,box.width)+'px '+clamp(anchor[1]-box.y,0,box.height)+'px'
+        }
+        const dissolve=anchor&&speed?[{scale:1,opacity:1},{scale:1.13,opacity:0}]:[{opacity:1},{opacity:0}]
+        old.animate(dissolve,{duration:speed,easing:'ease-in-out'}).finished.then(()=>old.remove())
+      }
       photo.animate([{opacity:0},{opacity:1}],{duration:speed,easing:'ease-out'})
       host.removeAttribute('aria-busy')
       host.dataset.at=s.key
@@ -183,6 +193,7 @@ export function street({mount,p,go,notify,share,popup,puzzle}){
       history.replaceState(history.state,'',u)
     }
     $('.cn-count',host).innerHTML=`<b>${num(k)}</b> / ${num(track.length-1)}`
+    if(puzzle)ctrl('guide').firstChild.textContent=k===track.length-1?back:clue
     $('.cn-title',host).innerHTML=`<div class="cn-place">${puzzle?icon('search',15)+t('Indice','Clue','Pista')+' '+num(k):`${icon(k===0?'sunrise':s.key==='night'?'moon':'sun',16)} ${s.time} <i></i> ${s.area}`}</div><h1>${puzzle?gameTitle:s.title}</h1><p>${puzzle?puzzle[k]:s.line}</p>`
     $$('[data-stand]',host).forEach((el,i)=>el.ariaPressed=String(i===k))
     pins.innerHTML=puzzle?'':s.points.map(([, ,key,label])=>`<button data-point="${key}"><i>${icon(({culture:'book-open',living:'house',transit:'train-front',day:'sunrise',film:'play'})[key]||'arrow-up-right',16)}</i><span>${label}</span></button>`).join('')
@@ -194,10 +205,10 @@ export function street({mount,p,go,notify,share,popup,puzzle}){
     host.classList.toggle('cn-clean',hide)
     ctrl(hide?'show':'clean').focus({preventScroll:true})
   }
-  function change(action){
+  function change(action,anchor){
     if(collection)return
     const i=track.findIndex(s=>action===s.key)
-    if(!puzzle&&i!==-1){jump(i);return}
+    if(!puzzle&&i!==-1){jump(i,anchor);return}
     switch(action){
       case 'back':if(puzzle)mount.close();else go('place',p.id);break
       case 'prev':jump(k-1);break
@@ -217,7 +228,8 @@ export function street({mount,p,go,notify,share,popup,puzzle}){
         share(link.href)
         break
       }
-      case 'film':case 'real':openArchive();break
+      case 'film':openArchive(undefined,true);break
+      case 'real':openArchive();break
       case 'window':cityWindow(p,popup);break
       case 'help':popup(help,`<p>${drag}</p><p>${origin}</p><p>${t('Les images réelles sont des archives datées. Les caméras s’ouvrent chez leurs diffuseurs.','Real images are dated archives. Cameras open on their providers’ sites.','Las imágenes reales son archivos fechados. Las cámaras se abren en las páginas de sus operadores.')}</p>`);break
     }
@@ -226,7 +238,10 @@ export function street({mount,p,go,notify,share,popup,puzzle}){
     const button=e.target.closest('button')
     if(!button)return
     if(button.dataset.stand!=null)jump(+button.dataset.stand)
-    else change(button.dataset.st||button.dataset.point)
+    else if(button.dataset.point){
+      const {x,y,width,height}=$('i',button).getBoundingClientRect()
+      change(button.dataset.point,[x+width/2,y+height/2])
+    }else change(button.dataset.st)
   }
   scape.onpointerdown=e=>{
     if(e.button||!e.isPrimary||e.target.closest('button'))return
