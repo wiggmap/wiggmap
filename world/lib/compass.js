@@ -4,6 +4,7 @@ import {distance} from './planet.js'
 import {sectorQuery} from './work.js'
 import {plan,profiles,costRatio,budget} from './plan.js'
 import {compareFits,alternatives} from './decision.js'
+import {pivots,warmerPivot} from './pivot.js'
 const calcs=new Map()
 const h=m=>Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')
 function times(zone){
@@ -86,6 +87,9 @@ function baseWeight(key){
   return {cost:4,climate:3,language:2,job:3,light:1}[key]
 }
 let sectorIndex,outdoors
+// Like the profile, these two reversible experiments survive a trip to a city
+// and back in the same document. Nothing enters the URL or browser storage.
+let decisive='',previousCold=null
 export function evaluate(p,dates,home){
   const s=settings,scope=parent(p)
   if(s.scope==='verified'&&!s.allow.includes(scope.id)||s.scope==='eu'&&!eu.has(scope.iso))return
@@ -208,13 +212,51 @@ export async function compass({stage,search,go,popup,notify}){
       </svg><small>NOAA · 1991–2020 · ${numeric(station.distance)} km</small></section>`
   }
   const batch=matchMedia('(max-width:760px)').matches?3:8
-  let limit=batch,fork=''
+  let limit=batch,fork='',preview=''
+  const trial=t('Journée d’essai','Trial day','Día de prueba')
+  const undo=t('Annuler l’essai','Undo change','Deshacer cambio')
+  const whatIf=t('Qu’est-ce qui changerait mon choix ?','What would change my choice?','¿Qué cambiaría mi elección?')
+  const asGroup=group=>esc(group[0].p.name)+(group.length<2?'':` <small>(+${group.length-1} ${t('à égalité','tied','en empate')})</small>`)
+  function pivotPanel(choices,active,baseline){
+    const choice=active||choices.find(x=>x.key===preview)||choices[0]
+    const title=`<h3>${whatIf}</h3>`
+    if(!choice){
+      const higher=previousCold===null?warmerPivot(baseline,s.cold,s.hot,climate):null
+      return `<section id="pivot"><div class="spread wrap">${title}<button class="text accent" id="pivot-adjust">${labels.weights} →</button></div>
+        <small>${t('Tes priorités actuelles ne font apparaître aucun autre groupe en tête.',
+          'None of your current priorities puts a different group in front.',
+          'Tus prioridades actuales no colocan a otro grupo en cabeza.')}</small>
+        ${higher===null?'':`<div class="wrap"><button class="chip" id="winter-trial" data-low="${higher}">${t('Tester un hiver plus doux','Try a milder winter','Probar un invierno más suave')} · ≥ ${higher} °C</button>
+        <small>${t('Moyenne du mois le plus froid','Coldest monthly average','Media del mes más frío')}</small></div>`}</section>`
+    }
+    const {key,current,next}=choice
+    const first=next[0],base=current[0]
+    const detail=r=>esc(r.lines.find(l=>l.key===key).detail.split(' · ')[0])
+    const lost=first.lines.filter(l=>l.ok===false&&base.lines.some(a=>a.key===l.key&&a.ok===true))
+    const unknown=first.lines.filter(l=>l.ok===null)
+    const select=choices.length>1&&!active?`<select id="pivot-select" aria-label="${labels.weights}">${option(Object.fromEntries(choices.map(c=>[c.key,criterion[c.key]])),key)}</select>`:''
+    const instead=t('D’abord les villes qui remplissent ce critère. Tes autres préférences restent inchangées.',
+      'Put confirmed matches for this criterion first. Keep your other preferences unchanged.',
+      'Primero, las ciudades que cumplen este criterio. Tus demás preferencias se mantienen.')
+    return `<section id="pivot"><div class="spread wrap">${title}${select}</div>
+      <div class="wrap pivot-turn"><span>${asGroup(current)}</span>${icon('arrow-right',18)}<strong>${asGroup(next)}</strong></div>
+      <small><b>${criterion[key]}</b> · ${esc(base.p.name)} (${detail(base)}) → ${esc(first.p.name)} (${detail(first)})</small>
+      ${lost.length?`<small class="negative">${t('Compromis à','Trade-offs in','Concesiones en')} ${esc(first.p.name)} · ${lost.map(x=>criterion[x.key]).join(', ')}</small>`:''}
+      ${unknown.length?`<small>${status(null)} · ${esc(first.p.name)} · ${unknown.map(x=>criterion[x.key]).join(', ')}</small>`:''}
+      <small>${instead}</small>
+      <div class="wrap"><button id="pivot-try" class="chip" data-key="${key}" aria-pressed="${!!active}">${active?undo:t('Essayer cette priorité','Try this priority','Probar esta prioridad')}</button>
+      <button class="text" data-try-city="${first.p.id}">${trial} · ${esc(first.p.name)} ↗</button></div></section>`
+  }
   function display(next=''){
     const home=base,dates=sundays(home.zone,s.call)
     $('#origin').innerHTML=labels.base+' · '+esc(home.name)+icon('chevron-down',17)
     $('#lang-list').textContent=s.langs.map(language).join(', ')||tiers[0]
     $('#cost-hint').hidden=Boolean(+s.budget&&+s.max)
-    const all=cities.filter(p=>p!==home&&(!s.abroad||parent(p)!==parent(home))).map(p=>evaluate(p,dates,home)).filter(r=>r?.lines.length).sort(compareFits)
+    const baseline=cities.filter(p=>p!==home&&(!s.abroad||parent(p)!==parent(home))).map(p=>evaluate(p,dates,home)).filter(r=>r?.lines.length).sort(compareFits)
+    const choices=pivots(baseline)
+    const active=choices.find(c=>c.key===decisive)
+    if(!active)decisive=''
+    const all=active?.order||baseline
     const perfect=all.filter(row=>row.lines.every(x=>x.ok===true))
     const groups=alternatives(all)
     const options=new Map([['',all],['ok',perfect],...groups])
@@ -231,6 +273,10 @@ export async function compass({stage,search,go,popup,notify}){
       display(key)
       $('[data-fork="'+key+'"]').focus({preventScroll:true})
     })
+    if(active){
+      $('#forks').insertAdjacentHTML('beforeend',`<button class="text accent" id="pivot-undo">${t('En premier','First priority','Primero')} · ${criterion[active.key]} · ${undo} ×</button>`)
+      $('#pivot-undo').onclick=()=>{decisive='';display();jump('#match-count')}
+    }
     $('#matches').innerHTML=list.slice(0,limit).map(({p,lines,at,ok,km},index)=>{
       const hit=lines.filter(l=>l.ok)
       const unresolved=lines.filter(l=>l.ok===null).map(l=>criterion[l.key])
@@ -254,15 +300,39 @@ export async function compass({stage,search,go,popup,notify}){
           <button class="text" data-hub="${p.id}">Connect ↗</button>
         </div></details>
         <div class="wrap choices-actions"><button class="text accent" data-pair="${p.id}">WiggLife →</button>
-        <button class="text" data-live="${p.id}" data-origin="${home.id}">${icon('sunrise',17)}${n.live}</button>
+        <button class="text" data-live="${p.id}" data-origin="${home.id}">${icon('sunrise',17)}${t('Rythme quotidien','Daily rhythm','Ritmo diario')}</button>
+        <button class="text" data-try-city="${p.id}">${trial} ↗</button>
         <button class="text" data-duo="${p.id}">${t('Vies parallèles','Parallel lives','Vidas paralelas')}</button>
         ${other!==p?`<button class="text" data-vs="${p.id}">${icon('scale',16)}${t('Comparer avec','Compare with','Comparar con')} ${esc(other.name)}</button>`:''}</div>
-        </div></article>`
+        </div></article>${overview&&!fork&&all.length>1?pivotPanel(choices,active,baseline):''}`
     }).join('')||`<p class="surface">${t('Aucun résultat. Vérifie le périmètre, le métier et tes priorités.','No results. Check scope, sector and priorities.','Sin resultados. Revisa el ámbito, el sector y tus prioridades.')}</p>`
     if(list.length>limit){
       $('#matches').insertAdjacentHTML('beforeend',`<button class="pill" id="further">+ ${t('Voir plus','Show more','Ver más')}</button>`)
       $('#further').onclick=()=>{limit+=batch;display(fork);$$('.match')[limit-batch].querySelector('[data-open]').focus()}
     }
+    if($('#pivot-adjust'))$('#pivot-adjust').onclick=()=>$('#tune').click()
+    const coldChange=value=>{
+      s.cold=value
+      $('#cold').value=value;$('#out-cold').textContent=value
+      decisive='';preview='';display()
+    }
+    if($('#winter-trial'))$('#winter-trial').onclick=e=>{
+      previousCold=s.cold
+      coldChange(+e.currentTarget.dataset.low)
+      $('#pivot-try')?.focus({preventScroll:true})
+      $('#pivot')?.scrollIntoView({block:'center'})
+    }
+    if(previousCold!==null){
+      $('#forks').insertAdjacentHTML('beforeend',`<button class="text accent" id="winter-undo">${t('Rétablir mon hiver','Restore my winter setting','Restablecer mi invierno')} · ${previousCold} °C ×</button>`)
+      $('#winter-undo').onclick=()=>{const value=previousCold;previousCold=null;coldChange(value);jump('#match-count')}
+    }
+    if($('#pivot-select'))$('#pivot-select').onchange=e=>{preview=e.target.value;display();$('#pivot-select').focus({preventScroll:true})}
+    if($('#pivot-try'))$('#pivot-try').onclick=e=>{
+      preview=e.currentTarget.dataset.key
+      decisive=active?'':preview
+      display();jump('#match-count')
+    }
+    $$('[data-try-city]',holder).forEach(b=>b.onclick=()=>go('place',b.dataset.tryCity,false,{scene:'trial'}))
     $$('[data-hub]').forEach(b=>b.onclick=()=>go('community',b.dataset.hub))
     $$('[data-duo]').forEach(b=>b.onclick=()=>go('parallel',home.id,false,{to:b.dataset.duo}))
     $$('[data-pair]').forEach(b=>b.onclick=()=>go('compare',home.id,false,{to:b.dataset.pair}))
@@ -297,6 +367,7 @@ export async function compass({stage,search,go,popup,notify}){
     el.ariaPressed=String(s.langs.includes(k));display()
   })
   for(const k of ['cold','hot','light','call','budget','max'])$('#'+k).oninput=e=>{
+    if(k==='cold'||k==='hot')previousCold=null
     s[k]=e.target.validity.valid&&e.target.value!==''?+e.target.value:''
     if(s.cold>s.hot){
       const other=k==='cold'?'hot':'cold'

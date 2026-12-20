@@ -11,17 +11,17 @@ export function shortlist(){return safe(store.read('shortlist',[]))}
 let selection=[],metric='prices',selected
 const start=t('Point de départ','Home base','Origen')
 const basis=t('Budget du foyer','Household budget','Presupuesto del hogar')
-const trajectory=t('Ma réserve dans le temps','My savings over time','Mis ahorros en el tiempo')
+const trajectory=t('Le test du départ','The moving test','La prueba de la mudanza')
 const adjust=t('Adapter','Customize','Ajustar')
 const left=t('Épargne mensuelle','Monthly savings','Ahorro mensual')
 const indicator=t('Comparer un indicateur','Compare a measure','Comparar un indicador')
 const title=t('Revenu disponible','Take-home pay','Ingreso disponible')
-const warning=t('Indique le revenu, le loyer et, si nécessaire, les prélèvements. Une dépense vide est exclue du calcul.','Enter income, rent and deductions if applicable. Empty costs are excluded.','Indica ingresos, alquiler y deducciones si procede. Los gastos en blanco quedan fuera del cálculo.')
+const warning=t('Saisis ton revenu et ton loyer, puis la réserve et le coût du départ pour repérer les mois à risque.','Enter income and rent, then savings and moving costs to spot risky months.','Indica ingresos y alquiler. Añade tu reserva y el coste de mudanza para detectar meses de riesgo.')
 const method=t('Trois postes peuvent évoluer selon les indices nationaux Eurostat de 2024. Alimentation, transport et loisirs sont multipliés par le rapport destination / origine. Sans indice, le montant de départ reste visible et signalé. Loyer, santé et impôts restent tes hypothèses.','Food, transport and recreation use Eurostat 2024 national price levels, destination divided by origin. Missing indices keep the original amount with a warning. Housing, healthcare and tax are your estimates.','Alimentación, transporte y ocio usan el cociente destino / origen de los índices nacionales Eurostat de 2024. Sin índice se mantiene el importe original con aviso. Alquiler, salud e impuestos son tus estimaciones.')
 const same=t('Montants du foyer dans une seule devise. Changer de devise réinterprète les saisies sans conversion.','Household amounts in one currency. Switching currencies relabels your numbers without conversion.','Importes del hogar en una divisa. Cambiar de divisa reinterpreta los valores sin conversión.')
 const save=t('Garder les lieux','Save places','Guardar lugares')
 const units=t('mois','months','meses')
-const price=x=>money(x,s.currency)
+const price=x=>money(x,s.currency,2)
 const options=(obj,k)=>Object.entries(obj).map(([v,name])=>`<option value="${v}" ${k==v?'selected':''}>${esc(name)}</option>`).join('')
 const editKeys=()=>['pay','otherIncome',...(s.gross?['tax']:[]),...expenses,'move','cash','saving']
 function input(key,override=false){
@@ -30,10 +30,9 @@ function input(key,override=false){
   return `<label>${fields[key]}<input type="number" step="0.01" min="0" max="${key==='tax'?100:99999999}" inputmode="decimal" autocomplete="off" ${override?'data-edit="'+key+'"':'id="'+key+'" data-cost="'+key+'"'} value="${esc(value)}" placeholder="${hint||'—'}"></label>`
 }
 function moneyFirst(){
-  const keys=['pay','rent','food','travel','health','saving']
+  const keys=['pay','rent','cash','move','food','travel','saving']
   if(s.style==='family')keys.push('care')
   if(s.style==='pair'||s.style==='family')keys.splice(1,0,'otherIncome')
-  keys.push('cash','move')
   if(s.gross)keys.splice(1,0,'tax')
   return keys
 }
@@ -50,36 +49,34 @@ export function life({stage,current,search,notify,popup,go}){
   const bases=[...new Set(season?.ids)]
   if(season)selection=[...bases]
   else if(selection.length===1)selection.push(selection[0]==='lisbon'?'kyoto':'lisbon')
-  stage.innerHTML=`<section class="page-heading spread">
-    <div><div class="eyebrow">WiggLife</div><h1>${t('Vivre où','Where to live','Dónde vivir')}<em>${t(' demain ?',' next?',' mañana?')}</em></h1></div>
+  stage.innerHTML=`<section class="page-heading spread decisions-heading">
+    <div><div class="eyebrow">WiggLife</div><h1>${t('Et si je','What if I','¿Y si')} <em>${t('partais ?','moved?','me fuera?')}</em></h1></div>
     <div class="wrap"><button class="pill" id="casebook">${icon('file-text',17)}${casebook}</button><button class="pill" data-nav="match">${icon('sparkles',18)}WiggMatch</button><button class="cta" id="keep">${icon('bookmark',17)}${save}</button></div></section>
     <div class="life-layout scenarios">
-    <aside class="surface stack" id="calculator"></aside>
+    <aside class="surface stack" id="calculator" tabindex="-1"></aside>
     <div class="stack life-right">
       <div id="short"></div>
-      <div class="wrap" id="budget-nav">
-        <button class="text" data-skip="calculator">${icon('sliders-horizontal',16)}${basis}</button>
-        <button class="text" data-skip="bars">${left}</button>
-        <button class="text" data-skip="runway">${trajectory}</button>
-        <button class="text" data-skip="options">${indicator}</button>
-      </div>
       <section id="between" class="surface stack" hidden></section>
-      <section id="bars" class="surface stack"></section>
-      <section class="surface stack" id="runway">
+      <section class="surface stack" id="runway" tabindex="-1">
         <div class="spread wrap"><h2>${trajectory}</h2><select aria-label="${trajectory}" id="months">${options(Object.fromEntries([6,12,24,36,60].map(m=>[m,m+' '+units])),s.months)}</select></div>
-        <label>${t('Si les dépenses augmentent de','If costs increase by','Si los gastos suben un')} <output id="stress"></output>
+        <div class="wrap" id="stress-tests">
+        ${[[0,0,t('Mon budget','My budget','Mi presupuesto')],[2,0,t('2 mois sans salaire','2 months off payroll','2 meses sin sueldo')],[0,10,t('Coûts +10 %','Costs +10%','Gastos +10 %')],[2,10,t('Les deux','Both','Ambos')]].map(([d,c,name])=>`<button class="chip" data-stress="${c}" data-wait="${d}">${name}</button>`).join('')}</div>
+        <div class="stress-parameters"><label>${t('Dépenses','Expenses','Gastos')} <output id="stress"></output>
         <input type="range" min="0" max="40" step="1" value="${s.shock}" id="shock"></label>
         ${runwayControls()}</section>
-      <section class="surface stack" id="options"><h2>${indicator}</h2>
+      <section id="bars" class="surface stack"></section>
+      <section class="surface stack" id="options"><div class="spread wrap"><h2>${indicator}</h2>
       <select id="measure" aria-label="${indicator}">${options(Object.fromEntries([...mapped,'minimum','food','travel','fun','school','health','electric'].map(k=>[k,signal[k]])),metric)}</select>
-      <div id="pairs"></div><details><summary>${n.source}</summary><div id="foot"></div></details><div id="ranking"></div></section>
+      </div><div id="pairs"></div><details><summary>${n.source}</summary><div id="foot"></div></details>
+      <details id="country-index"><summary>${t('Tous les pays','All countries','Todos los países')}</summary><div id="ranking"></div></details></section>
     </div></div>`
   const between=$('#between')
-  $$('[data-skip]').forEach(b=>b.onclick=()=>{
-    const el=$('#'+b.dataset.skip)
-    el.tabIndex=-1
-    el.focus({preventScroll:true})
-    el.scrollIntoView({block:'start'})
+  const jump=el=>{el.focus({preventScroll:true});el.scrollIntoView({block:'start'})}
+  $$('[data-stress]').forEach(b=>b.onclick=()=>{
+    s.delay=+b.dataset.wait
+    s.shock=+b.dataset.stress
+    $('#shock').value=s.shock
+    update()
   })
   const clearFare=()=>{if($('#transfer'))$('#transfer').value=''}
   if(season){
@@ -125,35 +122,42 @@ export function life({stage,current,search,notify,popup,go}){
   function sidebar(){
     const keys=moneyFirst()
     $('#calculator').innerHTML=`<div class="spread"><h3>${basis}</h3><select id="currency" aria-label="${n.budget}">${options({USD:'USD',EUR:'EUR',GBP:'GBP',CAD:'CAD',CHF:'CHF',JPY:'JPY'},s.currency)}</select></div>
+    <small>${t('Par mois, sauf réserve et installation. Les cases vides sont exclues.','Monthly, except savings on hand and moving costs. Blank fields are excluded.','Al mes, salvo reserva y mudanza. Los campos vacíos se excluyen.')}</small>
+    <label class="flex"><input type="checkbox" id="gross" ${s.gross?'checked':''}>${t('Revenu brut et taux personnel','Gross income and personal rate','Ingreso bruto y tasa personal')}</label>
+    <div class="money-grid">${keys.map(k=>input(k)).join('')}</div>
+    <details><summary>${t('Santé, charges et autres postes','Health, bills and other items','Salud, facturas y otros gastos')}</summary><div class="money-grid">${editKeys().filter(k=>!keys.includes(k)).map(k=>input(k)).join('')}</div></details>
+    <details id="household"><summary>${profiles[s.style]} · ${homeTypes[s.housing]}</summary><div class="stack">
     <div class="wrap">${Object.entries(profiles).map(([k,v])=>`<button class="chip" data-profile="${k}" aria-pressed="${s.style===k}">${v}</button>`).join('')}</div>
     <button class="text" id="origin">${icon('map-pin',16)}${start} · ${esc(db[s.origin].name)} ${icon('chevron-down',16)}</button>
     <label>${t('Même logement cible','Same housing type','Mismo tipo de vivienda')}<select id="housing">${options(homeTypes,s.housing)}</select></label>
-    <label class="flex"><input type="checkbox" id="gross" ${s.gross?'checked':''}>${t('Revenu brut et taux personnel','Gross income and personal rate','Ingreso bruto y tasa personal')}</label>
-    <div class="money-grid">${keys.map(k=>input(k)).join('')}</div>
-    <details><summary>${t('Autres postes et installation','Other costs and moving','Otros gastos y mudanza')}</summary><div class="money-grid">${editKeys().filter(k=>!keys.includes(k)).map(k=>input(k)).join('')}</div></details>
     <label class="flex"><input type="checkbox" id="indexed" ${s.index?'checked':''}> ${t('Ajuster les prix · Eurostat','Adjust prices · Eurostat','Ajustar precios · Eurostat')}</label>
-    <details><summary>${n.source}</summary><p class="small">${method} ${same}</p>${citation('food')}</details>
+    <details><summary>${n.source}</summary><p class="small">${method} ${same}</p>${citation('food')}</details></div></details>
+    <button class="pill" id="trial-jump">${trajectory} ↓</button>
     <button class="text negative" id="reset-plan">${t('Effacer les montants','Clear amounts','Borrar importes')}</button>`
-    $$('[data-profile]').forEach(b=>b.onclick=()=>{s.style=b.dataset.profile;sidebar();update()})
-    $('#origin').onclick=()=>search(p=>{s.origin=p.id;sidebar();update()})
+    $('#trial-jump').onclick=()=>jump($('#runway'))
+    const household=()=>{sidebar();$('#household').open=true;update()}
+    $$('[data-profile]').forEach(b=>b.onclick=()=>{s.style=b.dataset.profile;household();$('[data-profile="'+s.style+'"]').focus()})
+    $('#origin').onclick=()=>search(p=>{s.origin=p.id;household()})
     $('#currency').onchange=e=>{s.currency=e.target.value;clearMatchBudget();clearFare();notify(same);update()}
-    $('#housing').onchange=e=>{s.housing=e.target.value;s.rent='';for(const val of Object.values(s.changes))delete val.rent;sidebar();update()}
+    $('#housing').onchange=e=>{s.housing=e.target.value;s.rent='';for(const val of Object.values(s.changes))delete val.rent;household();$('#housing').focus()}
     $('#gross').onchange=e=>{s.gross=e.target.checked;sidebar();update()}
     $('#indexed').onchange=e=>{s.index=e.target.checked;update()}
     $('#reset-plan').onclick=()=>{
       homeTrials.clear()
       clearMatchBudget()
       for(const k of Object.keys(fields))s[k]=''
-      s.changes={};s.delay=0;clearFare();sidebar();update()
+      s.changes={};s.delay=0;s.shock=0;$('#shock').value=0;clearFare();sidebar();update()
     }
     $$('[data-cost]').forEach(el=>el.oninput=()=>{s[el.dataset.cost]=el.validity.valid?el.value:'';update()})
   }
-  function customize(id){
+  function customize(id,trial){
     selected=id
     popup(db[id].name,`<form class="stack" id="specific">
        <p>${s.currency} · ${homeTypes[s.housing]} · ${t('Un montant saisi ici remplace la base commune. Efface-le pour la rétablir.','Enter an amount to override the shared budget. Clear it to revert.','Introduce un importe para sustituir la base. Bórralo para restaurarla.')}</p>
+       ${trial!==undefined?`<small class="accent">${t('Le loyer proposé est un seuil calculé avec tes hypothèses. Il ne provient pas du marché local.','The proposed rent is a threshold calculated from your assumptions, independent of local market prices.','El alquiler propuesto es un umbral calculado con tus hipótesis, independiente de los precios locales.')} · ${price(+trial)}</small>`:''}
        <div class="money-grid">${editKeys().map(k=>input(k,true)).join('')}</div>
        <button class="cta">${t('Appliquer','Apply','Aplicar')}</button></form>`)
+    if(trial!==undefined)$('[data-edit=rent]').value=trial
     $('#specific').onsubmit=e=>{
       e.preventDefault()
       s.changes[id]=Object.fromEntries($$('[data-edit]').filter(el=>el.value!=='').map(el=>[el.dataset.edit,el.value]))
@@ -161,14 +165,15 @@ export function life({stage,current,search,notify,popup,go}){
     }
   }
   function overview(){
-    $('#short').style.setProperty('--count',Math.min(selection.length+1,4))
+    $('#short').style.setProperty('--count',Math.max(1,selection.length))
     $('#short').innerHTML=selection.map(id=>{
       const p=db[id]
-      return `<article class="tile">${photo(p)}<button class="tilelink" data-open="${p.id}"><b>${esc(p.name)}</b><span>${esc(kind(p))}</span></button>
+      return `<article class="tile">${photo(p)}<button class="tilelink" data-city-edit="${p.id}" title="${esc(kind(p))}"><b>${esc(p.name)}</b><span>${icon('sliders-horizontal',14)}${adjust}</span></button>
         ${button('drop','x',n.remove,'round mark-remove','data-key="'+id+'"')}
         ${button('swap','arrow-left-right',n.search,'round swap','data-key="'+id+'"')}</article>`
     }).join('')+(selection.length<4?`<button class="add-tile" id="add">${icon('plus',23)}${n.add}</button>`:'')
     $('#keep').disabled=!selection.length
+    $$('[data-city-edit]').forEach(b=>b.onclick=()=>customize(b.dataset.cityEdit))
     const pick=id=>search(p=>{
       if(id)selection[selection.indexOf(id)]=p.id
       else selection.push(p.id)
@@ -192,31 +197,37 @@ export function life({stage,current,search,notify,popup,go}){
   }
   function update(){
     const bad=$$('[data-cost]').find(el=>!el.validity.valid)
+    $('#stress').textContent='+'+s.shock+' %'
+    $('#delay-label').textContent=s.delay+' '+units
+    $$('[data-stress]').forEach(b=>b.ariaPressed=String(+b.dataset.wait===s.delay&&+b.dataset.stress===s.shock))
     if(bad){yearBudget([],bad);$('#bars').textContent=bad.validationMessage;$('#forecast').replaceChildren();$('#negotiation').replaceChildren();return}
     const rows=selection.map(id=>({id,p:db[id],...budget(db[id])}))
     yearBudget(rows)
-    $('#bars').innerHTML=`<div class="spread wrap"><h2>${left}</h2><small>${s.currency} · ${homeTypes[s.housing]}</small></div>
-      <small>${warning} ${t('Les mêmes hypothèses valent pour chaque lieu. Utilise « Adapter » pour tester un autre revenu ou un autre loyer.','The same assumptions apply everywhere. Choose Customize to test another income or rent.','Los mismos supuestos se aplican a cada lugar. Usa Ajustar para probar otros ingresos o alquileres.')}</small>
+    const filled=rows.some(r=>r.ready||r.ceiling!==null)
+    $('#bars').classList.toggle('day-links',!filled)
+    const quick=rows.filter(r=>r.p.zone).map(r=>`<button class="text" data-live="${r.id}" data-origin="${rows.find(other=>other!==r&&other.p.zone)?.id||''}">${esc(r.p.name)} ↗</button>`).join('')
+    $('#bars').innerHTML=!filled?`<div class="wrap">${quick?`<small>${icon('sunrise',17)}${n.live}</small>${quick}`:`<small>${warning}</small>`}</div>`:`<div class="spread wrap"><h2>${left}</h2><small>${s.currency} · ${homeTypes[s.housing]}</small></div>
+      <small>${t('Avant imprévus, sur les postes saisis. Adapte le salaire ou le loyer dans chaque lieu.','Before shocks, based on entered costs. Customize pay or rent in each place.','Antes de imprevistos, según los gastos indicados. Ajusta el sueldo o alquiler en cada lugar.')}</small>
       ${rows.map(r=>`<div class="outcome"><div class="spread wrap"><button class="text" data-open="${r.id}">${esc(r.p.name)} ↗</button>
-       <strong class="${r.left<0?'negative':'accent'}">${price(r.left)}</strong><button class="chip" data-adjust="${r.id}">${adjust}</button></div>
-       <div class="track"><div style="width:${r.ready?Math.min(100,r.total*100/Math.max(1,r.net)):0}%"></div></div>
-       <div class="spread wrap"><small>${title} · ${price(r.incomeKnown?r.net:null)}</small><small>${t('Dépenses','Expenses','Gastos')} · ${price(r.empty.length===expenses.length?null:r.total)}</small></div>
-       ${constraints(r)}
-       ${r.p.zone?`<button class="text accent" data-live="${r.id}" data-origin="${rows.find(other=>other!==r&&other.p.zone)?.id||''}">${icon('sunrise',16)}${n.live} ↗</button>`:''}
+       <strong class="${r.left<0?'negative':'accent'}">${price(r.left)}</strong>
+       ${r.p.zone?`<button class="round" data-live="${r.id}" data-origin="${rows.find(other=>other!==r&&other.p.zone)?.id||''}" title="${n.live}" aria-label="${n.live} · ${esc(r.p.name)}">${icon('sunrise',16)}</button>`:''}
+       <button class="chip" data-adjust="${r.id}">${adjust}</button></div>
+       ${r.ceiling!==null?constraints(r):''}
        <details><summary>${n.budget} · ${expenses.length-r.empty.length}/${expenses.length}</summary>
+       <div class="spread wrap"><small>${title} · ${price(r.incomeKnown?r.net:null)}</small><small>${t('Dépenses','Expenses','Gastos')} · ${price(r.empty.length===expenses.length?null:r.total)}</small></div>
        ${[...expenses,...(s.gross?['tax']:[])].map(k=>`<div class="spread wrap"><small>${fields[k]} ${r.ratio[k]?'× '+numeric(r.ratio[k],3):''}</small><b>${r.empty.includes(k)?'—':price(k==='tax'?r.withheld:r.values[k])}</b></div>`).join('')}</details>
        ${r.missing.length?`<small class="negative">${t('Indice absent, base retenue','Missing index, base used','Falta índice, se usa la base')} · ${r.missing.map(k=>fields[k]).join(', ')}</small>`:''}</div>`).join('')}
        ${rows.filter(r=>r.p.zone).length===2?`<button id="shared-time" class="text accent">${icon('clock-3',16)}${t('Vies parallèles','Parallel lives','Vidas paralelas')} →</button>`:''}`
     $$('[data-adjust]').forEach(b=>b.onclick=()=>customize(b.dataset.adjust))
     if($('#shared-time'))$('#shared-time').onclick=()=>{const [a,b]=rows.filter(r=>r.p.zone);go('parallel',a.id,false,{to:b.id})}
-    $('#stress').textContent=s.shock+' %'
-    drawRunway(rows,warning)
+    drawRunway(rows,warning,customize)
   }
   function compare(){
     const ranked=countries.filter(p=>latest(p,metric)!==null).sort((a,b)=>latest(b,metric)-latest(a,metric))
     const countriesShown=[...new Set(selection.map(k=>parent(db[k])))]
-    $('#pairs').innerHTML=`<small>${ref(metric)} · ${ranked.length}/${countries.length} · ${n.country}</small>`+countriesShown.map(p=>`<div class="spread wrap"><b>${esc(p.name)}</b><b class="accent">${label(metric,latest(p,metric))}</b></div>`).join('')
+    $('#pairs').innerHTML=`<small>${ref(metric)} · ${ranked.length}/${countries.length} · ${n.country}</small><div class="wrap">`+countriesShown.map(p=>`<span>${esc(p.name)} · <b class="accent">${label(metric,latest(p,metric))}</b></span>`).join('')+'</div>'
     $('#foot').innerHTML=citation(metric)
+    if(!$('#country-index')?.open){$('#ranking')?.replaceChildren();return}
     $('#ranking').innerHTML=ranked.map((p,i)=>`<div class="rank"><small>${i+1}</small><button data-open="${p.id}">${photo(p)}<span>${esc(p.name)}</span></button>
       <b>${label(metric,latest(p,metric))}</b><button class="round" data-rank="${p.id}" aria-label="${selection.includes(p.id)?n.remove:n.add} · ${esc(p.name)}">${icon(selection.includes(p.id)?'minus':'plus',17)}</button></div>`).join('')
     $$('[data-rank]').forEach(b=>b.onclick=()=>{
@@ -230,7 +241,8 @@ export function life({stage,current,search,notify,popup,go}){
   $('#shock').oninput=e=>{s.shock=+e.target.value;update()}
   $('#months').onchange=e=>{s.months=+e.target.value;s.delay=Math.min(s.months,s.delay);update()}
   $('#delay').oninput=e=>{s.delay=+e.target.value;update()}
-  $('#measure').onchange=e=>{metric=e.target.value;compare()}
+  $('#country-index').ontoggle=e=>{if(e.currentTarget.isConnected)compare()}
+  $('#measure').onchange=e=>{metric=e.target.value;$('#country-index').open=true;compare()}
   $('#casebook').onclick=()=>{
     const bad=$$('[data-cost]').find(el=>!el.validity.valid)
     if(bad){bad.reportValidity();return}

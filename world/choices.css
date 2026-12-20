@@ -109,3 +109,139 @@
  .scenarios #short:has(>:nth-child(3)):not(:has(>:nth-child(4))) .add-tile {grid-column:span 2;height:44px;min-height:44px;flex-direction:row}
  .matchmaking #jump-results {box-shadow:0 6px 13px #00161d6b}
 }
+
+/* WiggLife. A shared budget and the consequences of changing one assumption. */
+.decisions-heading.page-heading {padding-block:26px 24px;gap:14px}
+.decisions-heading.page-heading h1 {font-size:clamp(34px,4vw,70px);margin-top:7px;line-height:1.04}
+.decisions-heading.page-heading .wrap {gap:8px}
+.decisions-heading.page-heading button {padding:10px 15px;font-size:14px}
+.scenarios :is(#runway,#calculator,#options,#bars) {padding:clamp(16px,1.55vw,26px);gap:14px;border-radius:20px;box-shadow:none}
+.scenarios :is(#runway,#options,#bars) h2 {font-size:clamp(20px,2vw,34px);line-height:1.1;letter-spacing:-.04em}
+.scenarios .life-right {gap:16px}
+.scenarios #calculator {top:14px;max-height:calc(100dvh - 28px);gap:13px}
+.scenarios #calculator .money-grid {gap:11px}
+.scenarios #calculator [type=number] {padding-block:8px}
+.scenarios #calculator small {font-size:13px}
+.scenarios #calculator #trial-jump {display:none}
+.scenarios #short {gap:8px;grid-template-columns:repeat(var(--count),minmax(0,1fr))}
+.scenarios #short:has(#add) {grid-template-columns:repeat(var(--count),minmax(0,1fr)) minmax(54px,12%)}
+.scenarios #short .tile,.scenarios #short #add {height:clamp(132px,10.5vw,176px);border-radius:16px;min-width:0}
+.scenarios #short .tilelink {padding:13px;gap:5px}
+.scenarios #short .tilelink b {font-weight:550;line-height:1.03;font-size:clamp(20px,1.75vw,30px);overflow-wrap:anywhere}
+.scenarios #short .tilelink span {font-size:13px;font-weight:450}
+.scenarios #short .tile:hover .tilelink span {color:var(--mint)}
+.scenarios #short:has(#add:only-child) {grid-template-columns:1fr}
+.scenarios #options #measure {width:auto;max-width:100%;font-size:14px}
+.scenarios #options #pairs {gap:5px}
+.scenarios #options #ranking {margin-top:16px}
+.scenarios #options summary,.scenarios #runway summary {min-height:28px}
+.scenarios #stress-tests {gap:6px}
+.scenarios #stress-tests button {font-size:13px;padding:8px 13px}
+.stress-parameters {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.stress-parameters label {display:grid;grid-template-columns:1fr auto;align-content:space-between;font-size:14px;gap:5px}
+.stress-parameters label output {font-weight:550;font-variant-numeric:tabular-nums}
+.stress-parameters input {grid-column:1/-1}
+.scenarios #runway {background:linear-gradient(130deg,#122434f2,#091824f7)}
+.scenarios #runway #forecast {gap:12px}
+.scenarios #runway h3 {font-size:clamp(17px,1.45vw,24px);font-weight:530;letter-spacing:-.03em}
+.scenarios #runway details>small {display:block}
+.scenarios #runway .runway-rows {gap:14px}
+.scenarios #runway .runway-rows article {padding-top:10px;gap:6px}
+.scenarios #runway .runway-rows details[open]>* {margin-block:5px}
+.scenarios #runway .runway-rows article>.spread:first-child {font-size:17px}
+.scenarios #runway .runway-rows .spread:not(:first-child) small {font-size:13px}
+.scenarios #forecast .savings-plot svg {height:130px}
+.scenarios #runway #forecast .savings-plot {margin:0}
+.scenarios #forecast .risk-board,.scenarios #forecast .scenario-window {display:grid;gap:10px;padding-block:12px 15px;border-block:1px solid var(--hair);font-variant-numeric:tabular-nums}
+.scenario-window .spread b {font-size:15px;font-weight:550;color:var(--mint);text-align:center}
+.scenarios #forecast .risk-strips {position:relative;display:grid;gap:16px}
+.scenarios #forecast .risk-strips:focus-within {outline:1px solid var(--mint);outline-offset:5px}
+.scenarios #forecast #risk-pointer {position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:ew-resize;opacity:0}
+.scenarios .risk-row {display:grid;gap:4px}
+.scenarios .risk-row>.spread {gap:3px 8px}
+.scenarios .risk-row>small {font-size:12px}
+.scenarios .risk-ticks {display:flex;gap:clamp(2px,.38vw,5px);height:22px}
+.scenarios .risk-ticks i {display:block;flex:1;background:linear-gradient(0deg,#63d7b4a1,#95ffdc);border-radius:3px;box-shadow:0 3px 9px #80efc90a}
+.scenarios .risk-ticks .exposed {background:repeating-linear-gradient(130deg,#fda7737a 0 4px,#ef96623a 4px 7px)}
+.scenarios .risk-ticks .tested {outline:2px solid #fff;outline-offset:1px;z-index:1}
+.scenarios .risk-ticks>i:first-child:nth-last-child(n+28),.scenarios .risk-ticks:has(i:nth-child(28)) i {border-radius:1px}
+.scenarios .risk-ticks:has(i:nth-child(28)){gap:1px}
+.scenarios .decision-fork {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:14px;align-items:center}
+.scenarios .decision-fork>div,.scenarios .decision-fork>button {display:grid;gap:4px;justify-content:start;padding:9px 0}
+.scenarios .decision-fork strong {letter-spacing:-.03em;font-size:20px;font-weight:550}
+.scenarios .decision-fork>button {padding:12px 15px;border:1px solid #80efc94a;border-radius:14px;background:#80efc909;text-align:left}
+.scenarios .decision-fork>button small {color:var(--mint)}
+.scenarios .decision-fork>button:hover {background:#80efc912;border-color:var(--mint)}
+.scenarios #bars .outcome {gap:5px;padding-top:10px}
+.scenarios #bars .outcome>.spread {gap:5px 10px}
+.scenarios #bars .outcome>.spread>button:first-child {margin-right:auto}
+.scenarios #bars .outcome>.spread .round {min-height:33px;width:33px;height:33px}
+.scenarios #bars .outcome>.spread strong {font-variant-numeric:tabular-nums;font-weight:550;letter-spacing:-.04em;font-size:20px}
+.scenarios #bars .outcome>.spread .chip {padding:7px 12px;font-size:13px}
+@media(min-width:801px) and (max-width:1120px){
+ .scenarios #short .tilelink b {font-size:17px}
+ .scenarios #short .tilelink {padding:10px}
+ .scenarios #short #add {font-size:12px}
+ .scenarios #short .tile .round {width:27px;height:27px;min-height:27px}
+}
+@media(max-width:800px){
+ .decisions-heading.page-heading {padding-block:13px 15px;gap:12px}
+ .decisions-heading.page-heading button {font-size:12px;min-height:35px;padding:7px 10px;gap:5px}
+ .decisions-heading.page-heading button svg {width:14px}
+ .decisions-heading.page-heading .wrap {gap:5px}
+ .scenarios #short {gap:7px}
+ .scenarios #short:has(#add),.scenarios #short:has(>:nth-child(4)) {grid-template-columns:repeat(var(--count),minmax(0,1fr))}
+ .scenarios #short:has(>:nth-child(4):not(#add)) {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .scenarios #short #add,.scenarios #short:has(>:nth-child(3)):not(:has(>:nth-child(4))) #add {grid-column:1/-1;height:32px;min-height:32px;border-radius:10px;font-size:13px;flex-direction:row}
+ .scenarios #short #add svg {width:16px}
+ .scenarios #short .tile {height:110px;border-radius:12px}
+ .scenarios #short .tilelink {padding:9px;gap:3px}
+ .scenarios #short .tilelink b {font-size:17px}
+ .scenarios #short .tilelink span {font-size:12px}
+ .scenarios #short .round {width:30px;height:30px;min-height:30px;top:6px;right:6px}
+ .scenarios #short .round.swap {left:6px}
+ .scenarios #calculator {max-height:unset;gap:11px}
+ .scenarios #calculator #trial-jump {display:flex;font-size:14px}
+ .scenarios .stress-parameters {gap:10px;grid-template-columns:1fr}
+ .scenarios .stress-parameters label {gap:2px}
+ .scenarios #runway .spread select {font-size:14px;padding:7px}
+ .scenarios #runway #stress-tests button {font-size:13px;padding:7px 10px}
+ .scenarios #runway #forecast .savings-plot svg {height:105px}
+ .scenarios #bars .outcome>.spread button:first-child {font-size:16px}
+ .scenarios #bars .outcome>.spread {gap:4px 7px}
+ .scenarios #bars .outcome>.spread strong {font-size:18px}
+ .scenarios #bars .outcome>.spread .chip {font-size:12px;padding:6px 9px}
+}
+
+.scenarios #bars.day-links {padding:8px 0;background:none;border:0}
+.scenarios #bars.day-links .wrap {gap:6px 14px}
+.scenarios #bars.day-links small {display:inline-flex;align-items:center;gap:6px;color:var(--mint)}
+.scenarios #bars.day-links .text {font-size:14px;min-height:32px}
+.scenarios #pairs .wrap {gap:6px 16px}
+.scenarios #pairs span {font-size:15px}
+.rent-switch {display:grid;gap:8px;border-top:1px solid var(--hair);padding-top:12px}
+.rent-switch .spread {gap:5px 10px}
+.rent-switch .chip {padding:7px 12px;color:var(--mint);font-size:14px}
+.scenarios #runway .runway-rows details[open]>* {overflow-wrap:anywhere}
+@media(min-width:801px) and (max-width:980px){
+ .stress-parameters {grid-template-columns:1fr}
+ .scenarios #short .tilelink b {font-size:16px}
+}
+@media(max-width:800px){
+ .scenarios #calculator .money-grid:has(>label:last-child:nth-child(odd))>label:last-child {grid-column:span 2;display:grid;grid-template-columns:minmax(0,1fr) calc(50% - 5px);align-items:center;gap:10px}
+ .scenarios #calculator .money-grid:has(>label:last-child:nth-child(odd))>label:last-child input {margin:0}
+ .scenarios #calculator {padding:15px}
+ .scenarios #bars.day-links {padding:0}
+}
+
+/* One change at a time. This belongs to the whole ranking, not one city. */
+#matches #pivot {display:grid;gap:7px;min-width:0;padding:18px 4px;border-bottom:1px solid var(--hair);overflow-wrap:anywhere}
+#matches #pivot h3 {font-size:clamp(17px,1.48vw,25px);letter-spacing:-.03em;font-weight:540}
+#matches #pivot .wrap {gap:6px 15px}
+#matches #pivot .text {font-size:14px;min-height:34px}
+#matches #pivot .chip {font-size:14px;min-height:38px;border-color:#80efc984;color:var(--mint)}
+#matches #pivot .pivot-turn {font-size:clamp(18px,1.5vw,25px);letter-spacing:-.035em;color:var(--silver)}
+#matches #pivot .pivot-turn strong {color:var(--mint);font-weight:550}
+#matches #pivot .pivot-turn svg {flex-shrink:0}
+#matches #pivot select {max-width:100%;width:auto;padding:8px 11px;font-size:14px}
+#forks #pivot-undo {font-size:14px;min-height:38px;text-align:left}

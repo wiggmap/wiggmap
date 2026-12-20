@@ -62,3 +62,61 @@ export function interruption(row,months,delay,hasMove,hasCash){
     end:path[months],missingPay:delay*principal/100,
     recovered:hasCash&&hasMove?path.findIndex((v,i)=>i>=delay&&cents(v)>=cash):null}
 }
+
+// The offer can fall through for several months. Each column represents one
+// complete counterfactual, rather than a month on the forecast chart.
+export function delayGrid(rows,months,selected){
+  if(!Number.isInteger(months)||months<1||months>60||selected<0||selected>months)return null
+  const lines=rows.map(({r,sim,omitted})=>{
+    if(sim.safe===null)return {r,omitted}
+    const cents=x=>Math.round(x*100)
+    const pay=cents(r.values.pay)-cents(r.withheld)
+    const open=cents(r.values.cash)-cents(r.values.move)
+    const flow=cents(r.stress)
+    const outcomes=Array.from({length:months+1},(_,delay)=>{
+      const nadir=Math.min(open,open+delay*(flow-pay),open+months*flow-delay*pay)
+      const gained=months*flow-delay*pay-cents(r.values.move)
+      return {gap:Math.max(0,-nadir)/100,gained:gained/100}
+    })
+    return {r,omitted,outcomes}
+  })
+  // Preserve like-for-like coverage. A blank budget line is not a zero.
+  const comparable=lines.length>=2&&lines.every(l=>l.outcomes&&!l.r.missing.length&&
+    l.omitted.join('|')===lines[0].omitted.join('|')&&l.r.values.cash===lines[0].r.values.cash)
+  if(!comparable)return {lines,comparable}
+  const frontier=Array.from({length:months+1},(_,delay)=>{
+    const feasible=lines.filter(l=>!l.outcomes[delay].gap)
+    const best=Math.max(...feasible.map(l=>l.outcomes[delay].gained))
+    const winners=feasible.filter(l=>l.outcomes[delay].gained===best).map(l=>l.r.id)
+    return {winners,delay,gain:feasible.length?best:null}
+  })
+  const chosen=frontier[selected]
+  const change=cell=>cell.winners.join('|')!==chosen.winners.join('|')
+  const later=frontier.slice(selected+1).find(change)
+  const earlier=frontier.slice(0,selected).reverse().find(change)
+  return {lines,comparable,chosen,alternative:later||earlier}
+}
+
+// The stressed balance uses the exact same rounding convention as budget().
+// Search cents to find the highest entered rent which meets both conditions.
+export function rentSwitch(r,months,delay,shock,peerGain=null){
+  if(!r.ready||r.values.cash<r.values.move||delay>months)return null
+  const cents=x=>Math.round(x*100)
+  const cash=cents(r.values.cash),setup=cents(r.values.move)
+  const principal=cents(r.values.pay)-cents(r.withheld)
+  const costs=cents(r.total)-cents(r.values.rent)
+  const feasible=rent=>{
+    const flow=cents(r.net-((costs+rent)/100)*(1+shock/100))
+    const afterWait=cash-setup+delay*(flow-principal)
+    const gain=months*flow-principal*delay-setup
+    return afterWait>=0&&cash+gain>=0&&(peerGain===null||gain>=cents(peerGain))
+  }
+  if(!feasible(0))return null
+  let low=0,high=99999999*100
+  while(low<high){
+    const mid=Math.ceil((low+high)/2)
+    if(feasible(mid))low=mid
+    else high=mid-1
+  }
+  return low/100
+}

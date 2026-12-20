@@ -38,3 +38,36 @@ L’audit initial sur navigateur montrait une note de 100 ambiguë et un long fo
 - `test_choices.py` a réussi ses deux tests, dont 80 contrôles du calcul de délai et les parcours français, anglais et espagnol.
 - Axe, règles WCAG 2.0 et 2.1 A/AA, n’a relevé aucune violation sur les huit états inspectés (deux pages × quatre largeurs).
 - Pendant l’intégration, deux requêtes sur le module de balade ont échoué et une transition vers les Chroniques a été interrompue. Le module est maintenant présent. Les 14 tests transversaux de `test_world.py` ont réussi lors de la reprise, y compris les six scénarios concernés. Le lot initial des suggestions passe à trois sur un écran de 760 px ou moins.
+
+## Test du départ et loyer de bascule
+
+La page de comparaison distinguait mal les choix du foyer, les hypothèses locales et les résultats. Sur téléphone, le premier montant se trouvait sous le premier écran et le classement national injectait les commandes de tous les pays. La nouvelle séquence présente les destinations à adapter, le budget du foyer et le test. Le classement entre dans le document uniquement à l’ouverture ou à la sélection d’un indicateur. Les lignes vides d’épargne laissent la place à un accès aux journées locales.
+
+Les quatre réglages rapides sont des **hypothèses de travail**. Ils appliquent le budget saisi, deux mois sans revenu principal, une hausse de 10 % des dépenses, ou ces deux changements ensemble. Les curseurs ajustent ensuite chaque hypothèse indépendamment. Aucune valeur de salaire ou de loyer n’est préremplie. Les pièces du dossier restent sur l’appareil.
+
+Deux visualisations répondent à des questions différentes.
+
+- Chaque colonne des bandes de risque représente un délai de reprise donné, de zéro jusqu’à la durée entière. Une cellule rayée marque le passage sous zéro au moins une fois dans ce scénario. Le chiffre de droite donne le complément de réserve nécessaire pour le délai choisi.
+- La courbe de réserve retrace les mois d’un seul scénario, celui choisi sur le curseur. L’installation est le mois zéro. Les détails de chaque trajet conservent les montants exclus et les éventuels indices absents.
+
+Pour comparer les lieux, les postes saisis et la réserve de départ doivent être identiques dans leur périmètre, les indices nécessaires doivent exister et les frais de départ doivent être explicités. Si les mêmes dépenses sont omises partout, le résultat est expressément partiel. Le filtre écarte les options qui passent sous zéro. Parmi les autres, il retient la plus grande **variation de réserve** à l’horizon, frais de départ déduits. Les ex æquo restent ensemble. Le bouton adjacent montre le premier délai supérieur qui change cette réponse. À défaut, il remonte au premier délai inférieur qui la modifie. Le maintien de l’objectif d’épargne est traité séparément. Cette règle décrit une comparaison financière sous hypothèses, sans inférence sur la qualité de vie.
+
+Le loyer de bascule est le plus grand loyer avant hausse (au centime près) qui respecte le découvert nul et permet d’atteindre la variation de réserve de l’option en tête. Sans option solvable, seul le découvert nul est exigé. S’il n’existe aucune solution même avec un loyer nul, le calcul l’indique. « Tester » préremplit un formulaire de modification locale. Fermer ce formulaire ne change rien au budget. Le montant obtenu n’est pas une annonce immobilière.
+
+Le test `node world/tools/test_rent.mjs` examine 1 600 combinaisons de durée, hausse, délai, revenu complémentaire, réserve et cible. Il vérifie le plafond et le centime suivant contre toute la série des soldes mensuels. `python world/tools/test_choices.py` vérifie aussi la bascule au clavier, l’essai du plafond, l’annulation de la saisie et la suspension de la comparaison lorsque les réserves diffèrent.
+
+### Contrôles de la nouvelle séquence
+
+- Sur la route de comparaison en français avec trois lieux, la hauteur du document initial relevée à 390 × 844 passe de 3 779 à 1 917 pixels. Les quatre premiers champs monétaires sont visibles dès l’arrivée. L’ouverture des projections détaillées augmente la hauteur. À deux villes, deux mois sans salaire et plusieurs postes renseignés, elle atteint 3 394 pixels au même format.
+- Les trois tests de `test_choices.py` et les 1 600 combinaisons de `test_rent.mjs` réussissent. Les six régressions ciblées de `test_world.py` et les deux parcours logement de `test_day.py` ont également réussi pendant la refonte.
+- Après ajout du loyer de bascule, Axe ne remonte aucune violation WCAG A/AA sur les deux états du comparateur, initial et avec délai chiffré, inspectés à 1 440, 820, 390 et 320 pixels dans Chromium. Les captures n'ont montré aucun débordement horizontal. Les essais ne couvrent pas les claviers virtuels des appareils physiques.
+
+## Qu’est-ce qui changerait mon choix ?
+
+Le panneau sous la première suggestion de WiggMatch propose une expérience réversible. L’essai place en premier les villes qui remplissent un critère actif choisi. Les priorités saisies continuent d’ordonner chaque groupe. Les filtres obligatoires, notamment les pays autorisés, restent appliqués. La vue « Un seul compromis » reste volontairement distincte. L’essai et son annulation sont accessibles dans le classement complet.
+
+Avant de proposer le changement, `world/lib/pivot.js` neutralise les deux départages finaux de `compareFits` (distance et identifiant). Toutes les villes du premier groupe doivent être en désaccord **confirmé** avec le critère, et une option plus bas doit le satisfaire. Un déplacement entre ex æquo, une inconnue seule ou un simple changement de proximité ne déclenche aucune proposition. Le panneau précise le nombre d’ex æquo et compare les deux lieux visibles en premier dans leurs groupes. Les compromis et inconnues signalés concernent ces lieux précis.
+
+Quand les priorités actuelles ne produisent aucune alternative, une expérience facultative recherche le premier minimum hivernal plus élevé qui ferait émerger un compromis. Elle utilise les minima des douze normales mensuelles NOAA, sur les seules stations disponibles. La recherche suit les pas entiers du curseur, jusqu’à 22 °C au plus, sans dépasser le plafond chaud. Ce réglage reste une hypothèse personnelle, indépendante de toute prévision météo. Il ne modifie rien avant le clic. Le retour depuis une journée d’essai conserve la possibilité d’annuler dans le même document.
+
+`python world/tools/test_pivot.py` teste les égalités, les inconnues, l’absence de mutation des préférences, la modification et l’annulation de la priorité, le seuil hivernal, la journée d’essai et le retour. Les contrôles Chromium sur 1 440, 390, 820 et 320 pixels couvrent les trois langues. Axe n’a relevé aucune violation WCAG A/AA sur les quatre écrans du panneau inspectés.
