@@ -5,6 +5,7 @@ import {kyotoSound} from './kyoto-sound.js'
 const clamp=(v,l,h)=>Math.max(l,Math.min(v,h))
 const ease=v=>v*v*(3-2*v)
 const tau=2*Math.PI
+const elevation=p=>({tea:-.18,shop:-.12,tower:.17,water:-.18,garden:-.08,bank:-.11})[p.id]??.045
 const delay=ms=>new Promise(r=>setTimeout(r,ms))
 const motion=matchMedia('(prefers-reduced-motion: reduce)')
 const lite=()=>navigator.connection?.saveData||navigator.deviceMemory<=2||navigator.hardwareConcurrency<=2
@@ -23,15 +24,15 @@ function capable(){
 export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad,onKey}){
   const audio=kyotoSound(),events=new AbortController(),bind=(target,type,fn,opts={})=>
     target.addEventListener(type,fn,{signal:events.signal,...opts})
-  const pose={x:start.x,z:start.z,heading,pitch:.055,fov:60,t:2,y:1.56}
+  const pose={x:start.x,z:start.z,heading,pitch:elevation(start),fov:60,t:2,y:1.56}
   const keys=new Set(),cache=new Map()
   let at=start,canvas,render,projector,paused=false,here=true,muted=true,ready=false
-  let raf,prev=0,tween,loading=0,generation=0,dirty=true,quality=1,frames=[],stepTime=0
+  let raf,prev=0,tween,loading=0,generation=0,dirty=true,quality=1,frames=[],stepTime=0,retry
   const hardware=engine!=='360'&&capable()
   let is3d=engine==='3d'||(hardware&&!navigator.connection?.saveData&&navigator.deviceMemory!==1)
   const sharper=!lite()&&surface.clientWidth>=860
   const pressed=new Map()
-  let zoom=0,drag,pinch,turnKey=0
+  let zoom=0,drag,pinch,turnKey=0,locked=false
   const touch=new Map()
   const resize=()=>{
     if(!here||!canvas)return
@@ -93,7 +94,7 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
     }else{
       const img=await fetchView(at)
       if(!here||token!==generation)return
-      if(!img){onError(true);return}
+      if(!img){retry=load;onError(true);return}
       showStill(img)
     }
     ready=true
@@ -128,11 +129,12 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
   function look(delta,tilt=0){
     if(!ready||loading)return
     pose.heading=norm(pose.heading+delta);pose.pitch=clamp(pose.pitch+tilt,-1.05,1.18)
+    if(tween?.arrive)tween=null
     if(tween)tween.free=true
     dirty=true;wake()
   }
   function turn(delta){
-    if(!ready||loading||tween)return
+    if(!ready||loading||tween||Math.abs(delta)<.002)return
     if(motion.matches){look(delta);return}
     tween={from:{...pose},delta,elapsed:0,duration:.32}
     wake()
@@ -142,28 +144,39 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
     loading=1;tween=null;keys.clear()
     const img=is3d?null:await fetchView(to)
     if(!here)return
-    if(!img&&!is3d){loading=0;onError(true);return}
+    if(!img&&!is3d){loading=0;retry=()=>jump(to,angle,immediate);onError(true);return}
     const cut=!immediate&&!motion.matches
     if(cut){
       surface.classList.add('k-cut')
       await delay(145)
     }
     if(!here)return
-    Object.assign(pose,{x:to.x,z:to.z,y:1.56,heading:norm(angle),pitch:.045})
+    Object.assign(pose,{x:to.x,z:to.z,y:1.56,heading:norm(angle),pitch:elevation(to)})
     if(render)paint();else showStill(img)
     visit(to);stamp();dirty=false;setSound(false)
     surface.classList.remove('k-cut')
     loading=0;wake()
   }
   function walk(to,back=false){
-    if(!ready||loading||!to||tween||!at.links.includes(to))return
+    if(!ready||loading||!to||tween?.to||tween?.arrive||!at.links.includes(to))return
+    tween=null
     const h=bearing(at,to)+(back?Math.PI:0)
-    if(!is3d||motion.matches){jump(to,h);return}
+    const reveal=to.id==='tea'&&!back?-.64:0
     const delta=norm(h-pose.heading),dist=distance(pose,to)
+    if(!is3d||motion.matches){
+      // Reveal the chosen direction from here before crossing the threshold.
+      // Rotate the spherical camera only. Never stretch the old view into the new one.
+      if(Math.abs(delta)>.31&&!motion.matches){
+        fetchView(to)
+        tween={from:{...pose},delta,elapsed:0,duration:clamp(Math.abs(delta)*.29,.21,.65),arrive:()=>jump(to,h+reveal)}
+        wake()
+      }else jump(to,h+reveal)
+      return
+    }
     const pivot=clamp(Math.abs(delta)*.24,0,.68)
     // Re-centre before turning out of a side street. No corner cutting.
     const via=distance(at,pose)>.03?at:null
-    tween={to,via,from:{...pose},delta,pivot,elapsed:0,duration:pivot+clamp(dist*.31,.77,1.7)}
+    tween={to,via,from:{...pose},delta,pivot,reveal,elapsed:0,duration:pivot+clamp(dist*.31,.77,1.7)}
     wake()
   }
   function travel(dt){
@@ -171,8 +184,9 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
     tr.elapsed+=dt
     const q=clamp(tr.elapsed/tr.duration,0,1)
     if(!tr.free){
-      pose.heading=norm(tr.from.heading+tr.delta*ease(Math.min(1,tr.elapsed/(tr.pivot||tr.duration))))
-      pose.pitch=tr.from.pitch+(.045-tr.from.pitch)*ease(Math.min(1,q*2))
+      pose.heading=norm(tr.from.heading+tr.delta*ease(Math.min(1,tr.elapsed/(tr.pivot||tr.duration)))+
+        (tr.reveal||0)*ease(Math.max(0,2*q-1)))
+      if(tr.to)pose.pitch=tr.from.pitch+(elevation(tr.to)-tr.from.pitch)*ease(q)
     }
     if(tr.to){
       let a=tr.via||tr.from,b=tr.to
@@ -188,6 +202,7 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
     if(q===1){
       tween=null
       if(tr.to)visit(tr.to)
+      tr.arrive?.()
     }
     dirty=true
     return !!tr.to&&tr.elapsed>tr.pivot&&q<1
@@ -198,7 +213,7 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
     const tilt=held('pageup')-held('pagedown')
     const turn=held('d','arrowright')-held('a','q','arrowleft')
     if(turn||tilt)look(turn*dt*1.72,tilt*dt)
-    if(!move||!is3d||motion.matches||tween)return false
+    if(!move||!is3d||motion.matches||tween||locked)return false
     const x=pose.x+move*Math.sin(pose.heading)*dt*3.1,z=pose.z-move*Math.cos(pose.heading)*dt*3.1
     if(!allowed(x,z))return false
     pose.x=x;pose.z=z
@@ -213,10 +228,13 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
     if(!here||!ready||paused||document.hidden)return
     const dt=prev?Math.min(.11,(now-prev)/1000):.016
     const free=is3d&&!motion.matches
-    if(free&&prev&&frames.length<90&&quality>.56){
+    if(free&&prev&&frames.length<55&&quality>.56){
       frames.push(now-prev)
-      if(frames.length===90&&frames.reduce((a,b)=>a+b)/90>42){
-        quality*=.8;frames=[];resize()
+      if(frames.length===55){
+        const average=frames.reduce((a,b)=>a+b)/frames.length
+        frames=[]
+        if(average>90&&engine!=='3d'&&quality<.9){fallback();return}
+        if(average>42){quality*=.8;resize()}
       }
     }
     prev=now
@@ -236,7 +254,13 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
     const direction=['arrowleft','arrowright','a','q','d','pageup','pagedown'].includes(k)
     if(!move&&!direction&&!onKey(k,e))return
     e.preventDefault();e.stopPropagation()
-    if(move&&(!is3d||motion.matches)){
+    if(locked&&(move||direction)){
+      if(!e.repeat||e.timeStamp-turnKey>70){
+        turnKey=e.timeStamp
+        if(move||k.includes('page'))look(0,['arrowup','w','z','pageup'].includes(k)?.07:-.07)
+        else look(['a','q','arrowleft'].includes(k)?-.083:.083)
+      }
+    }else if(move&&(!is3d||motion.matches)){
       const back=k==='s'||k==='arrowdown'
       if(!e.repeat||e.timeStamp-turnKey>435){
         turnKey=e.timeStamp
@@ -274,7 +298,7 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
     drag.x=point.x;drag.y=point.y
   })
   bind(surface,'pointerup',e=>{
-    if(drag?.id===e.pointerId&&drag.travel<7){
+    if(!locked&&drag?.id===e.pointerId&&drag.travel<7){
       const rect=surface.getBoundingClientRect()
       const a=Math.atan((e.clientX-rect.left-rect.width/2)*2/rect.height*Math.tan(pose.fov*tau/720))
       const next=towards(at,pose.heading+a*1.38)
@@ -305,7 +329,15 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
   bind(motion,'change',()=>{dirty=true;wake()})
   load()
   return {
-    sound,walk,jump,turn,retry:()=>ready?null:load(),
+    sound,walk,jump,turn,retry:()=>retry?.(),
+    lock(value){
+      locked=value
+      if(value){
+        tween=null;keys.clear();pose.x=at.x;pose.z=at.z
+        zoom=0;resize()
+      }
+    },
+    print(){if(render)paint();else projector?.aim(pose.heading,pose.pitch,pose.fov,true);return canvas},
     pause(v){paused=v;keys.clear();prev=0;setSound(false);if(!v)wake()},
     dispose(){
       here=false;generation++;events.abort();cache.clear();obs.disconnect()

@@ -81,7 +81,8 @@ function nav(game){
 function controls(game){
   $$('[data-mode]').forEach(b=>b.onclick=()=>{
     if(b.dataset.mode!=='more')return play(b.dataset.mode)
-    route.popup('WiggGame','<div class="stack">'+Object.entries(games).map(([key,title])=>`<button class="pill" data-alt-game="${key}">${title} ${icon('arrow-right',16)}</button>`).join('')+'</div>')
+    route.popup('WiggGame','<div class="stack"><button class="pill" id="kyoto-lens">'+icon('focus',17)+t('Cinq détails de Kyoto','Five details of Kyoto','Cinco detalles de Kioto')+'</button>'+Object.entries(games).map(([key,title])=>`<button class="pill" data-alt-game="${key}">${title} ${icon('arrow-right',16)}</button>`).join('')+'</div>')
+    $('#kyoto-lens').onclick=()=>route.go('place','kyoto',false,{scene:'street',challenge:'kyoto'})
     $$('[data-alt-game]').forEach(el=>el.onclick=()=>play(el.dataset.altGame))
   })
   $('#challenge').onclick=()=>sharePage(game)

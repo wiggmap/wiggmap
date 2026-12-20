@@ -140,6 +140,49 @@ function wind(scene){
     g.attributes.position.needsUpdate=true
   }
 }
+// Small, independent rising plumes over five cups and the kettle spout.
+// World-space positions use the same local coordinates as the tea room.
+function kettle(scene){
+  const origins=[[-8.12,.88,14.48],[-7.958,.762,14.567],[-5.635,.762,14.567],
+    ...[-1,0,1].map(i=>[-7.015+i*1.264,1.055,9.944])]
+  const seeds=new Float32Array(24*origins.length),positions=new Float32Array(3*seeds.length)
+  seeds.forEach((v,i)=>{seeds[i]=i*.618034;positions.set(origins[Math.floor(i/24)],3*i)})
+  const geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',new T.BufferAttribute(positions,3))
+  geometry.setAttribute('seed',new T.BufferAttribute(seeds,1))
+  const uniforms={time:{value:0},pixels:{value:1}}
+  const mist=new T.Points(geometry,new T.ShaderMaterial({
+    uniforms,transparent:true,depthWrite:false,
+    vertexShader:`
+      uniform float time,pixels;
+      attribute float seed;
+      varying float strength;
+      void main(){
+        float life=fract(seed+time*(.21+.047*sin(seed)));
+        float wave=position.z*.67+position.x*5.+time*1.18-life*3.;
+        vec3 p=position;
+        p.y+=life*.41;
+        p.x+=life*.085*sin(wave)+.011*cos(seed*2.7);
+        p.z+=life*.05*cos(wave*1.43)+.013*sin(seed*2.);
+        vec4 mv=modelViewMatrix*vec4(p,1.);
+        gl_Position=projectionMatrix*mv;
+        gl_PointSize=clamp(pixels*(.039+.192*life)/max(.2,-mv.z),1.,96.);
+        strength=.086*(1.-life)*smoothstep(0.,.26,life)*(.8+.2*sin(wave*2.38));
+      }`,
+    fragmentShader:`
+      varying float strength;
+      void main(){
+        vec2 d=gl_PointCoord-.5;
+        gl_FragColor=vec4(1.,.945,.84,strength*exp(-16.*dot(d,d)));
+      }`
+  }))
+  scene.add(mist)
+  return (t,camera,canvas)=>{
+    mist.visible=camera.position.x<1.6&&Math.abs(camera.position.z-12)<5
+    uniforms.time.value=t
+    uniforms.pixels.value=camera.projectionMatrix.elements[5]*canvas.height*.5
+  }
+}
 export async function createView(canvas,{bake=false,low=false,progress=()=>{}}={}){
   const context=canvas.getContext('webgl2',{alpha:false,antialias:!low,powerPreference:'high-performance',preserveDrawingBuffer:bake})
   if(!context)throw Error('WebGL2')
@@ -172,7 +215,7 @@ export async function createView(canvas,{bake=false,low=false,progress=()=>{}}={
   scene.add(light,new T.HemisphereLight(0xfff6f0,0xbca99d,1.81))
   const env={THREE:T,scene,texture},park=buildGarden(env)
   district(env,park);buildRooms(env);assemble(scene)
-  const sky=heavens(scene,texture),water=channel(scene),people=buildPeople(env),dust=wind(scene)
+  const sky=heavens(scene,texture),water=channel(scene),people=buildPeople(env),dust=wind(scene),steam=bake?null:kettle(scene)
   let disposed=false
   function dispose(){
     if(disposed)return
@@ -184,6 +227,7 @@ export async function createView(canvas,{bake=false,low=false,progress=()=>{}}={
     })
     for(const object of objects)object.dispose()
     water.dispose();shadow.dispose();renderer.dispose()
+    if(!context.isContextLost())renderer.forceContextLoss()
   }
   try{await Promise.all(loading)}catch(e){dispose();throw e}
   function render({x,z,heading,pitch=0,fov=60,t=0,y=1.56}){
@@ -193,6 +237,10 @@ export async function createView(canvas,{bake=false,low=false,progress=()=>{}}={
     camera.aspect=aspect;camera.fov=fov;camera.updateProjectionMatrix()
     camera.rotation.set(pitch,-heading,0,'YXZ')
     camera.position.set(x,y,z);camera.updateMatrixWorld();sky.position.copy(camera.position)
+    if(!bake){
+      steam(t,camera,canvas)
+      light.intensity=5.9+.38*Math.sin(t*.138)+.21*Math.sin(t*.246)
+    }
     people(t,x,z);park.update(t);dust(t)
     water.reflect(renderer,camera,t)
     renderer.render(scene,camera)

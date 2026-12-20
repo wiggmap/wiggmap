@@ -3,6 +3,8 @@
 python world/tools/test_kyoto.py             # Canvas path
 python world/tools/test_kyoto.py --webgl     # force the GPU path even in software
 python world/tools/test_kyoto.py --pair      # two isolated private contexts
+python world/tools/test_kyoto.py --details   # solve the viewfinder game
+python world/tools/test_kyoto.py --motion    # normal motion and CPU throttling
 WIGG_AXE=/path/to/axe.js WIGG_SHOTS=/tmp python world/tools/test_kyoto.py
 """
 import os
@@ -171,11 +173,75 @@ def pairing(browser):
     a.close();b.close()
     print('pair ok',flush=True)
 
+def details(browser):
+    p=page(browser,390,844)
+    start(p,street+'fr&engine=360&challenge=kyoto')
+    check(p,'goals')
+    for goal in ['tea','garden','tower','shop','bank']:
+        p.locator('[data-goal="'+goal+'"]').click()
+        for i in range(25):
+            if p.locator('.k-framing').count():
+                break
+            before=p.locator('#street').get_attribute('data-at')
+            p.locator('.k-guide').click()
+            p.wait_for_function('id=>document.querySelector("#street").dataset.at!==id',arg=before)
+        reached(p,goal)
+        p.wait_for_selector('.k-framing')
+        # Solve by looking at the same instructions that a visitor sees.
+        commands={'À droite':'ArrowRight','À gauche':'ArrowLeft','Plus bas':'ArrowDown','Plus haut':'ArrowUp'}
+        for i in range(60):
+            tip=p.locator('.k-shutter span').inner_text()
+            if tip not in commands:break
+            p.keyboard.press(commands[tip])
+            p.wait_for_timeout(55)
+        p.wait_for_selector('.k-aligned')
+        check(p,'object-'+goal)
+        k(p,'snap').click()
+        p.wait_for_selector('.k-postcard')
+        check(p,'print-'+goal)
+        with p.expect_download() as downloading:
+            p.locator('.k-card a[download]').click()
+        photo=downloading.value
+        assert photo.suggested_filename=='WiggMap-Kyoto-'+goal+'.jpg'
+        data=photo.path().read_bytes()
+        assert len(data)>20000 and data.startswith(b'\xff\xd8')
+        k(p,'focus').click()
+    assert '5 / 5' in p.locator('.k-focus small').inner_text()
+    p.close()
+
+def motion(browser):
+    for w,h,lang in [(1440,900,'fr'),(360,740,'es'),(768,1024,'en')]:
+        p=page(browser,w,h,'no-preference')
+        p.set_default_timeout(30000)
+        if w==360:
+            p.context.new_cdp_session(p).send('Emulation.setCPUThrottlingRate',{'rate':4})
+        start(p,street+lang+'&engine=360')
+        print(w,'bytes at first view',p.evaluate("""performance.getEntriesByType('resource')
+          .reduce((sum,resource)=>sum+resource.transferSize,0)"""))
+        p.click('.k-mini')
+        p.click('[data-pin=tea]')
+        k(p,'guide').click()
+        for stop in ['lantern','curtain','door','tea']:
+            p.click('.k-guide')
+            reached(p,stop)
+        assert not p.locator('.k-guide').count()
+        k(p,'menu').click()
+        k(p,'game').click()
+        p.click('[data-mode=more]')
+        p.click('#kyoto-lens')
+        p.wait_for_selector('.k-focus[open]')
+        p.click('[data-goal=garden]')
+        p.wait_for_selector('.k-guide')
+        assert not errors, errors
+        p.close()
+
 if __name__=='__main__':
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path=which('chromium'),args=['--enable-unsafe-swiftshader'])
         if '--webgl' in sys.argv:three(browser)
         elif '--pair' in sys.argv:pairing(browser)
+        elif '--details' in sys.argv:details(browser)
+        elif '--motion' in sys.argv:motion(browser)
         else:journey(browser)
         browser.close()
         assert not errors,errors

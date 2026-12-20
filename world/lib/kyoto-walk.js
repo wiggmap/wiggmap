@@ -4,9 +4,10 @@ import {roam} from './kyoto-roam.js'
 import {name,areas,number,kept} from './kyoto-names.js'
 import {stories} from './kyoto-stories.js'
 import {pair,together} from './kyoto-pair.js'
+import {title as detail,goals,introduction,aim,print} from './kyoto-focus.js'
 
 const pi=Math.PI,deg=180/pi
-const angle=p=>({tea:-pi/2,door:-pi/2,garden:-pi/2,shop:pi/2,sill:pi/2,water:1.04,bridge:2.55,bank:.6,tower:0,cedar:pi,gate:0})[p.id]??0
+const angle=p=>({tea:-2.21,door:-pi/2,garden:-2.08,shop:pi/2,sill:pi/2,water:.57,bridge:2.55,bank:.6,tower:0,cedar:pi,gate:0})[p.id]??0
 const save=t('Garder cet endroit','Save this spot','Guardar este lugar')
 const saved=t('Retirer du carnet','Remove from journal','Quitar del cuaderno')
 const mapTitle=t('Plan de la promenade','Walk map','Plano del paseo')
@@ -29,13 +30,27 @@ const retryText=t('Vue indisponible','View unavailable','Vista no disponible')
 function line(nodes){
   return nodes.map((p,i)=>(i?'L':'M')+p.x+' '+p.z).join(' ')
 }
+// Footprints for the drawing of the set. They never enter routing or GPS.
+const blocks=[1,-1].map(s=>`
+  <g transform="scale(1 ${s})" stroke-width=".08">
+    <path d="M-25 22H-18V25H-25Z M-17 22H-10V26H-17Z M-9 22H-3V25H-9Z M3 22H11V25H3Z M12 22H18V25H12Z
+      M3 2H8V8H3Z M9 2H17V6H9Z M13 7H17V12H13Z M14 13H17V18H14Z
+      M3 8.5H11V15.2H3Z M3 15.7H13V18H3Z M-11 2H-3V7H-11Z M-11 8H-3V15.8H-11Z M-17 16.4H-3V18H-17Z
+      M-17 12H-12V16H-17Z M-25 12H-22V18H-25Z" fill="#ddd7ab" fill-opacity=".09" stroke="#f9d49e4f"/>
+    <path d="M5 2V8M5 9V15M7 16V18M12 2V6M13 9H17M14 15H17M-9 8V16M-7 2V7M-10 16.5V18" stroke="#fff3" fill="none"/>
+    <g fill="#7abd85" opacity=".29">
+     ${[[-16,4],[-14,6],[-23,8],[-14,9],[-22,4],[-18,9],[-19,12],[-4,19],[3,7],[2.5,17],[16,8],[21,16],[21,6],[9,9]].map(([x,z],i)=>`<circle cx="${x}" cy="${z}" r="${.47+(i%4)*.26}"/>`).join('')}
+    </g>
+    <path d="M20 24H26" stroke-width="1" stroke="#d18057"/>
+  </g>`).join('')
 function diagram(at,heading,seen,marks,destination,mini){
   const path=destination?route(at,destination):[]
   const stop=p=>`<circle cx="${p.x}" cy="${p.z}" r="${mini?.72:.57}" fill="${seen.has(p.id)?'#fff7cf':'#869490'}"/>`
   return `<svg viewBox="-25 -25 50 50" class="k-streets" aria-hidden="true">
     <g fill="#72ae89" opacity=".29"><path d="M-25 -10 H-15 Q-12 -7 -12.8 1 T-15 10 H-25Z"/>
     <circle cx="-19" cy="-12" r="2"/><circle cx="-14" cy="12" r="2.7"/></g>
-    <path d="M23 -25V25" stroke="#52bbdc" stroke-width="2.3" opacity=".62"/>
+    <path d="M24 -25V25" stroke="#4292ae" stroke-width="3.3" opacity=".54"/>
+    ${mini?'':blocks}
     <g stroke="#d7d4be" stroke-linecap="round" fill="none" stroke-width="${mini?.58:.48}">
       <path d="${edges.map(e=>line(e)).join('')}"/>
       <path d="M-6 10 H-10 V14 H-6Z M6 -10 H10 V-14 H6Z" fill="#d2a261" stroke="none"/>
@@ -48,10 +63,13 @@ function diagram(at,heading,seen,marks,destination,mini){
    </svg>`
 }
 function waypoint(p,h){
-  const diff=norm(bearing(p[0],p[1])-h)
-  return Math.abs(diff)>pi*.76?'behind':Math.abs(diff)<pi*.24?'ahead':diff<0?'left':'right'
+  // Quantise the camera once, rather than each edge separately. Even at an
+  // exact diagonal a four-way crossing must retain four distinct controls.
+  const edge=Math.round(bearing(p[0],p[1])*2/pi)
+  return ['ahead','right','behind','left'][(edge-Math.round(h*2/pi)+4)%4]
 }
 function sign(a,b){
+  if(a.id==='tea'||a.id==='shop')return t('Sortir','Exit','Salir')
   if(b.id==='door'||b.id==='sill')return rooms
   if(b.id==='tea'||b.id==='shop')return name(b)
   if(a.area==='tea'||a.area==='shop')return t('Sortir','Exit','Salir')
@@ -74,7 +92,8 @@ export function street({mount,go,notify,share}){
   let heading=params.has('look')&&Number.isFinite(look)&&Math.abs(look)<=360?look/deg:angle(at)
   const use=params.get('engine')
   const engine=['360','3d'].includes(use)?use:params.has('lite')?'360':''
-  const marks=kept(),seen=new Set(),trail=[]
+  const retained=history.state?.kyoto
+  const marks=kept(),seen=new Set(retained?.seen||[]),trail=(retained?.trail||[]).map(id=>byId[id]).filter(Boolean)
   let path=(params.get('via')||'').split('.').slice(0,12).filter(id=>byId[id])
   let target=byId[path[0]],pending,realOff,disposed=false,sound=false,spatial=false
   const get=sel=>mount.querySelector(sel),key=k=>get('[data-k="'+k+'"]')
@@ -82,7 +101,7 @@ export function street({mount,go,notify,share}){
   mount.innerHTML=`<section class="k-walk" aria-label="Kyoto">
     <div class="k-scene" tabindex="0" role="region" aria-label="${desc}"></div>
     <div class="k-grade"></div>
-    <div class="k-progress" role="status">Kyoto <progress max="1"></progress></div>
+    <div class="k-progress" role="status">Kyoto <progress aria-label="Kyoto" max="1"></progress></div>
     <div class="k-top">
       <button data-k="exit">${icon('arrow-left',20)}<span>Kyoto</span></button>
       <button data-k="about">${label} <span></span></button>
@@ -91,6 +110,11 @@ export function street({mount,go,notify,share}){
     <div class="k-float"><button class="k-direct" data-k="map" hidden></button>
       <button class="k-direct" data-k="duo" hidden></button></div>
     <div class="k-signs"></div>
+    <div class="k-camera" hidden>
+      <div class="k-subject"><span></span>${btn('abort','x',n.close)}</div>
+      <div class="k-target"></div>
+      <div class="k-shutter"><span aria-live="polite"></span>${btn('snap','focus',t('Déclencher','Take the shot','Disparar'))}</div>
+    </div>
     <div class="k-bottom">
       <div class="k-titles">
         <div class="k-over"><span class="k-chapter"></span><i></i><span class="k-bearing"></span></div>
@@ -107,6 +131,7 @@ export function street({mount,go,notify,share}){
   </section>`
   const ui=get('.k-walk'),modal=get('dialog'),surface=get('.k-scene'),signs=get('.k-signs')
   let travelTo,layout='',hintTimer,remember
+  let mission=retained?.mission,framing=false,view,card
   const duo=pair({
     notify,view:()=>({at:at.id,look:Math.round(heading*deg+360)%360}),
     change({active,peer,lost}){
@@ -139,7 +164,8 @@ export function street({mount,go,notify,share}){
     url.searchParams.set('look',Math.round(heading*deg))
     if(path.length)url.searchParams.set('via',path.join('.'))
     else url.searchParams.delete('via')
-    history.replaceState(history.state,'',url)
+    if(url.searchParams.get('challenge')==='kyoto')url.searchParams.delete('challenge')
+    history.replaceState({...history.state,kyoto:{seen:[...seen],trail:trail.map(p=>p.id),mission}},'',url)
   }
   const camera=roam({
     surface,start:at,heading,engine,
@@ -166,6 +192,24 @@ export function street({mount,go,notify,share}){
     if(target)get('.k-direct').innerHTML=icon('route',16)+esc(name(target))+' '+icon('chevron-right',14)
     layout='';updateMarks()
   }
+  function frame(id){
+    framing=!!id;mission=id
+    camera.lock(framing)
+    get('.k-camera').hidden=!framing
+    ui.classList.toggle('k-framing',framing)
+    if(framing){
+      get('.k-subject span').textContent=goals[id][2]
+      key('snap').focus({preventScroll:true})
+    }else surface.focus({preventScroll:true})
+  }
+  function aimAt(pose){
+    const hint=aim(mission,pose)
+    const status=get('.k-shutter span')
+    const msg=hint||t('Déclenche !','Take the shot!','¡Dispara!')
+    if(status.textContent!==msg)status.textContent=msg
+    ui.classList.toggle('k-aligned',!hint)
+    key('snap').setAttribute('aria-disabled',String(!!hint))
+  }
   function onVisit(p){
     at=p;mount.dataset.at=p.id
     if(trail.at(-1)!==p){
@@ -174,9 +218,10 @@ export function street({mount,go,notify,share}){
     seen.add(p.id)
     if(target===p){
       path.shift()
-      if(!path.length)notify(t('Arrivée','You’ve arrived','Has llegado')+' · '+name(p))
+      if(!path.length&&!mission)notify(t('Arrivée','You’ve arrived','Has llegado')+' · '+name(p))
     }
     guide()
+    if(mission===p.id)frame(mission)
     get('.k-chapter').textContent=number(p)+' / '+points.length
     if(get('h1').textContent!==name(p))get('h1').textContent=name(p)
     get('[data-k=story] span').textContent=stories[topic(p)].title
@@ -184,12 +229,15 @@ export function street({mount,go,notify,share}){
       ui.classList.add('k-ready');get('.k-progress').hidden=true
       hintTimer=setTimeout(()=>ui.classList.add('k-explored'),5200)
       if(duo.invited)show('duo')
+      else if(params.get('challenge')==='kyoto'&&!framing)show('focus')
     }else ui.classList.add('k-explored')
   }
   function onView(p,pose,is3d){
     clearTimeout(remember);remember=setTimeout(resume,425)
     spatial=is3d
     heading=pose.heading
+    view=pose
+    if(framing)aimAt(pose)
     const direction=Math.round(heading*deg+360)%360,marker=String(direction).padStart(3,'0')+'° '+directions[Math.round(direction/45)%8]
     if(get('.k-bearing').textContent!==marker)get('.k-bearing').textContent=marker
     const spot=get('.k-locator')
@@ -212,9 +260,15 @@ export function street({mount,go,notify,share}){
   }
   function onKey(k,e){
     if(e.repeat)return false
+    if(framing){
+      if(k==='escape')frame()
+      else if((k===' '||k==='enter')&&document.activeElement!==key('abort'))key('snap').click()
+      else return false
+      return true
+    }
     if(k==='escape'){
       if(ui.classList.contains('k-hidden'))ui.classList.remove('k-hidden')
-      else go('place','kyoto')
+      else {resume();go('place','kyoto')}
     }else if(k==='m')show('map')
     else if(k==='h')ui.classList.toggle('k-hidden')
     else if(k==='r')camera.turn(pi)
@@ -275,12 +329,13 @@ export function street({mount,go,notify,share}){
       }).catch(()=>{if(place.isConnected){close();notify(retryText)}})
       return
     }
-    const title={duo:together,map:mapTitle,story:stories[topic(at)].title,menu:'Kyoto',send:t('Viens te promener','Come for a walk','Ven de paseo'),about:label,recent:t('Mes pas','My steps','Mis pasos')}[which]
+    const title={focus:detail,card:goals[at.id]?.[2],duo:together,map:mapTitle,story:stories[topic(at)].title,menu:'Kyoto',send:t('Viens te promener','Come for a walk','Ven de paseo'),about:label,recent:t('Mes pas','My steps','Mis pasos')}[which]
     let content=''
     if(which==='menu')content=`
        ${row('map','map',mapTitle)}
        ${row(target?'stop':'tour','route',target?stopGuide:guideTitle)}
        ${row('duo','users',together)}
+       ${row('focus','focus',detail)}
        ${row('real','images',info+' · 360°')}
        ${row('prints','image',t('Tableaux illustrés','Illustrated scenes','Escenas ilustradas'),'data-prints')}
        ${row('send','share-2',t('Inviter à la promenade','Invite someone along','Invitar al paseo'))}
@@ -291,6 +346,8 @@ export function street({mount,go,notify,share}){
        ${row('compare','wallet',n.compare)}${row('saved','bookmark',n.saved)}
        ${row('globe','earth',n.globe)}${row('match','compass','WiggMatch')}${row('game','gamepad-2','WiggGame')}`
     if(which==='duo')content=duo.body()
+    if(which==='focus')content=introduction()
+    if(which==='card')content=card+row('story','book-open',stories[topic(at)].title)
     if(which==='story')content=narrative()
     if(which==='map')content=map()
     if(which==='send')content=`<p>${t('Le lien ouvre la vue que tu as choisie. Pour créer un parcours, garde plusieurs étapes dans le carnet, dans l’ordre souhaité.','The link opens the view you chose. Save several stops in order to create a route.','El enlace abre tu vista. Guarda varias paradas en orden en el cuaderno para crear una ruta.')}</p>
@@ -319,6 +376,7 @@ export function street({mount,go,notify,share}){
   function close(){
     realOff?.();realOff=null
     modal.close();camera.pause(false)
+    if(modal.classList.contains('k-card')||modal.classList.contains('k-duo'))modal.replaceChildren()
   }
   modal.oncancel=e=>{e.preventDefault();close()}
   function copy(all){
@@ -328,10 +386,11 @@ export function street({mount,go,notify,share}){
     if(all)query.set('via',marks.slice(1,12).join('.'))
     url.search=query;close();share(url.href)
   }
-  function begin(ids){
-    close();path=ids.filter(id=>byId[id])
+  function begin(ids,goal){
+    close();mission=goal;path=ids.filter(id=>byId[id])
     if(path[0]===at.id)path.shift()
     guide();onView(at,{...at,heading},spatial)
+    if(mission===at.id)frame(mission)
     if(travelTo)camera.turn(norm(bearing(at,travelTo)-heading))
   }
   function select(point){
@@ -362,8 +421,21 @@ export function street({mount,go,notify,share}){
     if(!k)return
     if(k in goTo){resume();close();go(...goTo[k]);return}
     switch(k){
+      case 'hunt':begin([b.dataset.goal],b.dataset.goal);break
+      case 'abort':frame();resume();break
+      case 'snap':
+        if(framing&&view&&!aim(mission,view)){
+          card=print(mission,camera.print())
+          frame();resume();show('card');card=null
+        }
+        break
       case 'openduo':await duo.open();break
-      case 'copyduo':await duo.copyLink(get('.k-duo input'));break
+      case 'copyduo':{
+        const input=get('.k-duo input')
+        await duo.copyLink(input)
+        if(input?.isConnected&&document.activeElement!==input)b.textContent=t('Invitation copiée','Invitation copied','Invitación copiada')
+        break
+      }
       case 'endduo':duo.leave();close();break
       case 'meet':{
         const peer=duo.peer()
@@ -391,7 +463,8 @@ export function street({mount,go,notify,share}){
       case 'quality':
         close();go('place','kyoto',true,{scene:'street',engine:spatial?'360':'3d',at:at.id,look:Math.round(heading*deg),...(path.length?{via:path.join('.')}:{})},true);break
       case 'retry':get('.k-fail').hidden=true
-        if(!ui.classList.contains('k-ready')){get('.k-progress').hidden=false;camera.retry()}
+        if(!ui.classList.contains('k-ready'))get('.k-progress').hidden=false
+        camera.retry()
         break
       default:show(k)
     }
