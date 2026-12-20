@@ -37,4 +37,4 @@ L’audit initial sur navigateur montrait une note de 100 ambiguë et un long fo
 
 - `test_choices.py` a réussi ses deux tests, dont 80 contrôles du calcul de délai et les parcours français, anglais et espagnol.
 - Axe, règles WCAG 2.0 et 2.1 A/AA, n’a relevé aucune violation sur les huit états inspectés (deux pages × quatre largeurs).
-- Les six scénarios historiques ciblés de `test_world.py` ont réussi au premier passage. À la reprise pendant les modifications simultanées de l’accueil, les assertions des six parcours sont passées, avec deux échecs au contrôle final des requêtes HTTP pour `evening.js` absent sur l’accueil. Un essai isolé de transition vers les Chroniques a aussi échoué pendant ces modifications. La validation intégrée de l’accueil est à distinguer du test ciblé des outils de décision.
+- Pendant l’intégration, deux requêtes sur le module de balade ont échoué et une transition vers les Chroniques a été interrompue. Le module est maintenant présent. Les 14 tests transversaux de `test_world.py` ont réussi lors de la reprise, y compris les six scénarios concernés. Le lot initial des suggestions passe à trois sur un écran de 760 px ou moins.

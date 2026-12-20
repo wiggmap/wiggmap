@@ -1,5 +1,7 @@
 # WiggMap · Une planète. Mille vies.
 
+La [nouvelle entrée dans WiggMap](renaissance.md) regroupe les parcours actuels, les résultats des contrôles du 20 décembre 2026 et les points de restauration.
+
 La suite de cette édition, [Une journée ailleurs](journee.md), permet d’essayer un rythme de vie, de protéger un rituel et de comparer les effets d’un changement de logement.
 
 Version de travail du 19 décembre 2026, sur `codex/atlas-connect`. Ce document prend la suite d’[Horizon](horizon.md). La question qui guide cette édition est « Entre deux villes qui m’attirent, qu’est-ce qui changerait vraiment au fil d’une année ? »
