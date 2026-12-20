@@ -9,7 +9,8 @@
 .k-walk :is(button,a):hover:not(:disabled){color:var(--accent)}
 .k-walk button{min-height:44px}
 .k-scene,.k-grade,.k-signs{position:absolute;inset:0}
-.k-scene{touch-action:none;cursor:grab;transition:opacity .15s ease-in-out}
+.k-scene{touch-action:none;cursor:grab;transition:opacity .15s ease-in-out;overflow:hidden}
+.k-actor{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}
 .k-scene:active{cursor:grabbing}
 .k-scene:focus-visible{outline-offset:-4px}
 .k-scene canvas{width:100%;height:100%;display:block}
@@ -221,6 +222,13 @@
 .k-shifting ~ .k-signs .k-way{pointer-events:none}
 .k-film .k-signs{transition:opacity .16s ease-out}
 .k-film .k-way.k-ahead{top:63%}
+@media(min-width:741px) and (min-height:580px){
+  .k-film:has(.k-actor[data-actor=walker]:not([hidden])) .k-way.k-ahead{top:69%}
+}
+@media(max-width:740px) and (min-height:760px){
+  .k-film:has(.k-actor[data-actor=walker]:not([hidden])) .k-way.k-ahead:not(.k-guide){top:64%}
+  .k-film:has(.k-actor[data-actor=walker]:not([hidden])) :is(.k-left,.k-right){top:34%}
+}
 .k-film .k-way.k-ahead i{width:64px;height:40px;box-shadow:0 3px 12px #29120a25,inset 0 0 8px #fff3;border:1.6px solid #fff9}
 .k-film .k-way.k-ahead i svg{width:28px}
 .k-film .k-way.k-left,.k-film .k-way.k-right{top:46%}

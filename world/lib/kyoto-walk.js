@@ -2,6 +2,7 @@ import {lang,t,icon,names as n,esc,store} from './catalog.js'
 import {points,edges,byId,norm,bearing,route,itinerary,stops} from './kyoto-plan.js'
 import {roam} from './kyoto-roam.js'
 import {initial,detailed} from './kyoto-light.js'
+import {places as castLocations} from './kyoto-set.js'
 import {projection} from './kyoto-air.js'
 import {name,areas,number,kept} from './kyoto-names.js'
 import {stories} from './kyoto-stories.js'
@@ -107,7 +108,7 @@ const glimpses={
 // The routes are orthogonal. The archways in the illustrations can be
 // slightly off-axis. These optical corrections only affect where we point.
 const sightlines={
-  start:{lantern:-8,gate3:-10,bank3:5},lantern:{curtain:-4},curtain:{door:-2},
+  start:{lantern:-8,gate3:-10,bank3:5},curtain:{door:-2},
   door:{tea:3,curtain:6},tea:{door:0},kiln:{sill:6},sill:{shop:1},shop:{sill:-14},
   cross:{garden3:-3,water3:0},garden1:{garden:-8},bank:{bank1:-30,bank4:-14}
 }
@@ -119,8 +120,17 @@ export function street({mount,go,notify,share}){
   let at=byId[params.get('at')]||byId.start
   const look=Number(params.get('look'))
   const use=params.get('engine')||(params.has('lite')?'360':store.read('kyoto-engine','light'))
-  let engine=['light','gl','360','3d'].includes(use)?use:'light',failure=''
+  let engine=['light','gl','360','3d'].includes(use)?use:'light',failure='',frozen=false
   const film=()=>engine==='light'||engine==='gl'
+  const canPlay=()=>film()&&!navigator.connection?.saveData&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+  const holdLabel=()=>frozen?t('Relancer les mouvements','Resume motion','Reanudar movimiento'):
+    t('Figer la scène','Freeze the scene','Pausar la escena')
+  function freeze(){
+    frozen=!frozen
+    camera.hold(frozen)
+    notify(frozen?t('Scène figée · P pour reprendre','Scene paused · P to resume','Escena en pausa · P para seguir'):
+      t('Mouvement rétabli','Motion resumed','Movimiento reanudado'))
+  }
   const subjects=()=>film()?filmGoals:goals
   const angle=p=>film()?initial(p):modelAngle(p)
   let heading=params.has('look')&&Number.isFinite(look)&&Math.abs(look)<=360?look/deg:angle(at)
@@ -221,7 +231,7 @@ export function street({mount,go,notify,share}){
     get('progress').removeAttribute('value')
     get('.k-fail').hidden=true
     sound=false;key('sound').setAttribute('aria-pressed','false')
-    engine=choice;failure=''
+    engine=choice;failure='';frozen=false
     store.write('kyoto-engine',engine)
     const url=new URL(location.href)
     url.searchParams.set('engine',engine)
@@ -369,6 +379,7 @@ export function street({mount,go,notify,share}){
       else {resume();go('place','kyoto')}
     }else if(k==='m')show('map')
     else if(k==='h')ui.classList.toggle('k-hidden')
+    else if(k==='p'&&canPlay())freeze()
     else if(k==='r')camera.turn(pi)
     else return false
     return true
@@ -432,6 +443,9 @@ export function street({mount,go,notify,share}){
     let content=''
     if(which==='menu')content=`
        ${row('map','map',mapTitle)}
+       ${canPlay()?row('freeze',frozen?'play':'pause',holdLabel()+' · P'):''}
+       ${canPlay()&&(castLocations.includes(at.id)||['tea','shop'].includes(at.id))?
+          row('replay','rotate-ccw',t('Revoir la scène','Replay this scene','Volver a ver la escena')):''}
        ${row(target?'stop':'tour','route',target?stopGuide:guideTitle)}
        ${row('duo','users',together)}
        ${row('focus','focus',detail)}
@@ -465,7 +479,10 @@ export function street({mount,go,notify,share}){
          const active=id===(spatial?'3d':film()?'light':'360')
          return row('quality',active?'circle-check':'layers',text+'<small>'+hint+'</small>',`data-engine="${id}" aria-pressed="${active}"`)
        }).join('')}
-       ${film()?`<p>${t('Les gestes des passants sont saisis dans une image fixe. Les détails d’une façade peuvent varier entre deux haltes.','Passers-by are framed in a still image. Façade details may vary between stops.','Los gestos de los peatones quedan en una imagen fija. Algunos detalles de las fachadas varían entre paradas.')}</p>`:''}
+       ${film()?`<p>${t('Vers la pagode, suis la passante au vélo. À gauche, le marchand ajuste son store. Entre dans le salon pour voir le thé couler, puis cherche le potier au travail. Ces gestes sont animés dans un décor généré. Des silhouettes restent fixes et certains détails changent entre deux pas.',
+         'Walk towards the pagoda behind the woman with a bicycle. On your left, a shopkeeper adjusts his blind. Step inside for tea, then find the potter at work. These movements are animated in a generated setting. Some figures remain still and some details change between steps.',
+         'Sigue a la mujer con la bicicleta hacia la pagoda. A tu izquierda, un comerciante ajusta su persiana. Entra a tomar un té y busca al alfarero. Son gestos animados en un entorno generado. Algunas figuras permanecen inmóviles y ciertos detalles cambian entre pasos.')}</p>
+        ${!canPlay()?`<p>${t('Animation désactivée par le réglage de mouvement réduit ou d’économie de données de cet appareil.','Animation is disabled by the reduced motion or data saver setting on this device.','Las animaciones están desactivadas por los ajustes de movimiento reducido o ahorro de datos.')}</p>`:''}`:''}
        <p>${t('Un quartier de fiction inspiré de Kyoto. Rues, enseignes, silhouettes et sons sont imaginés. Plusieurs matières, arbres et arrière-plans proviennent d’images générées par IA. Les noms et les positions du plan sont propres au décor.','A fictional district inspired by Kyoto. The streets, shops, figures and sounds are imagined. Several textures, trees and backgrounds use AI-generated images. Names and positions refer to the set.','Un barrio ficticio inspirado en Kioto. Las calles, tiendas, figuras y sonidos son imaginarios. Algunas texturas, árboles y fondos usan imágenes generadas por IA. Los nombres y posiciones pertenecen a la escena.')}</p>
        ${row('real','images',info+' · 360°')}
        <small>Three.js © Three.js Authors · MIT · <a target="_blank" href="./lib/three.LICENSE.txt">MIT</a> · <a target="_blank" href="./media/kyoto/garden-credits.txt">CC0</a></small>
@@ -530,6 +547,15 @@ export function street({mount,go,notify,share}){
     if(!k)return
     if(k in goTo){resume();close();go(...goTo[k]);return}
     switch(k){
+      case 'freeze':close();freeze();break
+      case 'replay':{
+        close()
+        if(frozen)freeze()
+        camera.replay()
+        const [yaw,pitch]=at.id==='tea'||at.id==='shop'?glimpses[at.id]:[0,1]
+        camera.turn(norm(yaw/deg-heading),pitch/deg)
+        break
+      }
       case 'peek':{
         if(peek.dataset.state==='read')show('story')
         else{

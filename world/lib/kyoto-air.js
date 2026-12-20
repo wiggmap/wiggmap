@@ -96,11 +96,13 @@ export function air(surface,small,reduce){
   surface.append(canvas)
   let pose,point,prior=0,raf,t=1,paused=false,travel=false
   const stop=()=>{cancelAnimationFrame(raf);raf=prior=0}
-  function paint(now){
+  function paint(now,held=false){
     raf=0
-    if(reduce.matches||paused||!pose||document.hidden||travel)return
-    if(now-prior<(small?57:35)){wake();return}
-    t+=Math.min(.1,(now-prior)*.001);prior=now
+    if(reduce.matches||paused&&!held||!pose||document.hidden||travel)return
+    if(!held){
+      if(now-prior<(small?57:35)){wake();return}
+      t+=Math.min(.1,(now-prior)*.001);prior=now
+    }
     const W=surface.clientWidth,H=surface.clientHeight
     const s=Math.min(devicePixelRatio,1.3,Math.sqrt((small?245000:795000)/(W*H)))
     const w=Math.round(W*s),h=Math.round(H*s)
@@ -114,7 +116,7 @@ export function air(surface,small,reduce){
     else if(point.area!=='shop'){
       if(point.id==='water')stream(ctx,aim,t)
       if(point.id==='start'){
-        const sun=aim(3.55*rad,12.4*rad)
+        const sun=aim(10.6*rad,18.6*rad)
         if(sun)haze(ctx,sun.x,sun.y,sun.scale*.25,.105+.032*sin(t*1.12)+.02*sin(t*2.73),'255,181,96')
       }
       if(leaf)drift(ctx,aim,t,point.x*4+point.z*11+733)
@@ -129,7 +131,11 @@ export function air(surface,small,reduce){
       point=p;pose=view
       travel=moving
       canvas.hidden=moving||reduce.matches
-      if(!canvas.hidden)wake()
+      if(!canvas.hidden){
+        // Even a frozen wisp of steam belongs over its cup as we turn.
+        if(paused)paint(0,true)
+        else wake()
+      }
     },
     pause(v){paused=v;if(v)stop();else wake()},
     stop(){stop();canvas.remove()}

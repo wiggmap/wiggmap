@@ -44,7 +44,7 @@ const surfaceFrame=(w,h,pose,travel)=>{
 }
 function source(image){
   const c=document.createElement('canvas'),ctx=c.getContext('2d',{willReadFrequently:true})
-  const w=c.width=image.naturalWidth,h=c.height=image.naturalHeight
+  const w=c.width=image.naturalWidth||image.width,h=c.height=image.naturalHeight||image.height
   ctx.drawImage(image,0,0)
   const pixels=new Uint32Array(ctx.getImageData(0,0,w,h).data.buffer)
   c.width=c.height=0
@@ -215,7 +215,7 @@ function hardware(canvas,gl){
   }
 }
 
-export function lightLens(canvas,gpu,lite,fetchTile){
+export function lightLens(canvas,gpu,lite,fetchTile,actors){
   // This viewer stops drawing when idle. In WebKit discarding the drawing
   // buffer can leave a black frame or the preview on screen until the next
   // gesture, even when the sharp frame has been rendered. Limit its size below.
@@ -223,14 +223,15 @@ export function lightLens(canvas,gpu,lite,fetchTile){
     antialias:false,preserveDrawingBuffer:true,powerPreference:'low-power'})
   const driver=gl?hardware(canvas,gl):software(canvas)
   canvas.dataset.projector=gl?'webgl2':'canvas'
-  let frame,settle,point,loading,refineTimer
+  let frame,settle,point,loading,refineTimer,neighbourTimer
   const plate=[basis(0,0),basis(0,0)],slots=[]
-  function refine(tile,img){
+  function refine(tile,img,record){
     if(!img||slots.includes(tile)||!point)return
     // Keep the nearer neighbour around the seam. A turn must never throw
     // away the plate still covering the other half of the screen.
     const yaw=frame?.yaw||0
     const index=slots.length<2?slots.length:Math.cos(yaw-slots[1].h)>Math.cos(yaw-slots[0].h)?0:1
+    actors?.refine(tile,record,slots[index])
     slots[index]=tile;plate[index]=basis(tile.h,tile.v);plate.count=slots.length
     driver.upload(img,index)
     canvas.dataset.detail=slots.map(x=>x.key).join(' ')
@@ -239,14 +240,30 @@ export function lightLens(canvas,gpu,lite,fetchTile){
     if(!tile||slots.includes(tile)||loading===tile)return
     const record=fetchTile(tile)
     if(!record)return
-    if(record.tile){refine(tile,record.tile);return}
+    if(record.tile){refine(tile,record.tile,record);return}
     loading=tile
     record.ready.then(img=>{
       if(loading!==tile)return
       loading=null
       if(img&&point&&tile===closestPlate(point,frame?.yaw||0)){
-        refine(tile,img);redraw(false)
+        refine(tile,img,record);redraw(false)
       }
+    })
+  }
+  // A cold link near the seam can frame the shopkeeper while its closest
+  // plate is the one facing west. Keep the north plate present as well.
+  function neighbour(){
+    if(!actors||!point||!frame||loading)return
+    const yaw=frame.yaw
+    if(Math.cos(yaw)<.25)return
+    const north=plates[point]?.find(p=>p.h===0)
+    if(!north||slots.includes(north))return
+    const record=fetchTile(north)
+    if(!record)return
+    const id=point
+    record.ready.then(img=>{
+      if(!img||point!==id||Math.cos(frame.yaw)<.25||slots.includes(north))return
+      refine(north,img,record);redraw(false)
     })
   }
   function redraw(fast){
@@ -260,6 +277,7 @@ export function lightLens(canvas,gpu,lite,fetchTile){
   }
   return {
     install(id,base,yaw){
+      actors?.install(id)
       point=id
       slots.length=0;plate.count=0;loading=null
       clearTimeout(refineTimer)
@@ -268,16 +286,30 @@ export function lightLens(canvas,gpu,lite,fetchTile){
       select(closestPlate(id,yaw))
     },
     aim(pose,travel,still=false){
+      actors?.aim(pose,travel)
       frame=surfaceFrame(canvas.clientWidth,canvas.clientHeight,pose,travel)
       frame.yaw=pose.heading
       const tile=closestPlate(point,pose.heading)
       clearTimeout(refineTimer)
       if(tile&&!slots.includes(tile)&&loading!==tile)
         refineTimer=setTimeout(()=>{select(tile);if(slots.includes(tile))redraw(false)},65)
+      clearTimeout(neighbourTimer)
+      if(tile&&tile.h!==0)neighbourTimer=setTimeout(neighbour,210)
       clearTimeout(settle)
       redraw(!gl&&!still)
       if(!gl&&!still)settle=setTimeout(()=>redraw(false),105)
     },
-    stop(){clearTimeout(settle);clearTimeout(refineTimer);point=null;driver.stop()}
+    snapshot(){
+      if(!actors)return
+      const photos=slots.map(tile=>actors.portrait(tile))
+      if(!photos.some(Boolean))return
+      photos.forEach((p,i)=>{if(p)driver.upload(p.copy,i)})
+      redraw(false)
+      photos.forEach((p,i)=>{if(p)driver.upload(p.tile,i)})
+    },
+    stop(){
+      clearTimeout(settle);clearTimeout(refineTimer);clearTimeout(neighbourTimer)
+      point=null;actors?.stop();driver.stop()
+    }
   }
 }

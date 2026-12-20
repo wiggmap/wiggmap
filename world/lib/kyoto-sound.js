@@ -154,6 +154,50 @@ function build(ctx,listener){
     if(!room)pulse(bus,pan,time+between(.022,.058),stone?.138:.077,.024,.18,2200,940,1.24)
   }
 
+  // The passing woman and bicycle share one world-space distance clock.
+  // Trigger only on crossings seen in consecutive animation frames. No
+  // future note is scheduled, even the wet tread follows a later frame.
+  let actor,prior=-1,lastSeen=-1
+  function hush(){
+    prior=-1
+    actor?.disconnect()
+    actor=null
+  }
+  function passer(d,depth,right,speed){
+    if(ctx.state!=='running'||document.hidden||listener.area!=='street'||
+       !Number.isFinite(d+depth+right+speed)||d<0||speed<=0||depth<=0)return hush()
+    const time=ctx.currentTime,previous=prior,elapsed=time-lastSeen
+    prior=d;lastSeen=time
+    if(previous<0||elapsed>.18||d<=previous||d-previous>.28)return
+    const cs=Math.cos(listener.heading),sn=Math.sin(listener.heading)
+    const forward=cs*depth+sn*right
+    if(forward<=0)return hush()
+    const radius=Math.hypot(depth,right,1.5)
+    const level=Math.min(1,Math.sqrt(speed))*Math.min(1,3.2/radius)*Math.min(1,forward*1.6/radius)
+    const balance=x=>(cs*x-sn*depth)/Math.hypot(depth,x,1.6)
+    // Both feet in kyoto-stride.js land at u = 0, half a stride apart.
+    const phase=d/.56+.9,heel=Math.floor(phase),last=previous/.56+.9
+    const pan=balance(right+(heel%2?.048:-.048))
+    if(!actor){actor=ctx.createGain();actor.connect(bus)}
+    if(heel>Math.floor(last)){
+      const impact=level*between(.85,1.12)
+      pulse(actor,pan,time,.29*impact,.003,.091,between(276,324),118,1.2)
+      pulse(actor,pan,time,.157*impact,.002,.055,between(1450,1900),540,1.4)
+    }else if(Math.floor(phase-.15)>Math.floor(last-.15)){
+      pulse(actor,pan,time,.076*level,.008,.082,860,320,1.1)
+      pulse(actor,pan,time,.036*level,.012,.071,between(2450,3150),1550,1.2)
+    }else if(Math.floor(phase-.73)>Math.floor(last-.73)){
+      pulse(actor,pan,time,.042*level,.024,.092,between(1300,1740),2750,.84)
+    }
+    // A few louder pawl contacts per wheel revolution, offset to her right.
+    const pitch=2*Math.PI*.34/18,tooth=Math.floor(d/pitch)
+    if(tooth>Math.floor(previous/pitch)&&(tooth%18===3||tooth%18===14)){
+      const wheel=balance(right+.45)
+      pulse(actor,wheel,time,.066*level,.001,.031,4080,2090,2.1)
+      pulse(actor,wheel,time,.006*level,.001,.042,2130,2120)
+    }
+  }
+
   let progress=0,stride=.46,lastFoot=-1,lastBell=-2,lastMix=0
   function move(previous){
     const {area,moving,x,z}=listener,time=ctx.currentTime
@@ -192,8 +236,9 @@ function build(ctx,listener){
   tick()
   const timer=setInterval(tick,140)
   return {
-    move,
+    move,passer,hush,
     end(){
+      hush()
       clearInterval(timer)
       fade(bus.gain,0,ctx.currentTime,.012)
     }
@@ -206,7 +251,7 @@ export function kyotoSound(){
   const visibility=()=>{
     if(!ctx||!graph)return
     const active=ctx
-    if(document.hidden)active.suspend().catch(()=>{})
+    if(document.hidden){graph.hush();active.suspend().catch(()=>{})}
     else active.resume().catch(()=>{if(active===ctx)stop()})
   }
   function stop(){
@@ -259,5 +304,6 @@ export function kyotoSound(){
     if(graph&&ctx.state==='running')graph.move(previous)
   }
   function dispose(){disposed=true;stop()}
-  return {start,update,stop,dispose}
+  function passer(d,depth,right,speed){graph?.passer(d,depth,right,speed)}
+  return {start,update,passer,stop,dispose}
 }
