@@ -1,4 +1,4 @@
-import {$,t,icon,esc,photo,names as n,lang,db,parent,cities,fmt} from './catalog.js'
+import {$,t,icon,esc,photo,names as n,lang,db,parent,cities,fmt,byValue} from './catalog.js'
 import {climate,citation,numeric} from './facts.js'
 import {arc,along,distance,reduce} from './planet.js'
 
@@ -186,12 +186,75 @@ function preview(earth,a,b){
   return restore
 }
 
+// A third zoom step crosses into a survey map. Waiting for the camera
+// to settle avoids starting a new view on every wheel or pinch event.
+function surfaceGate({stage,earth,current,target,search,popup,go,share}){
+  const pair=$('#pairing',stage),params=new URLSearchParams(location.search)
+  const pose=params.get('pose')
+  const active=!pair&&current&&['atlas','region','horizon'].includes(pose)
+  const near=document.createElement('button')
+  near.className='pill ground-link'
+  near.innerHTML=icon('mountain-snow',18)+`<span>${t('Au sol','Ground','Suelo')}</span>`
+  near.title=t('Du pays au panorama à 360°','From country to 360° panorama','Del país al panorama de 360°')
+  $('.mapbar',stage).append(near)
+  const previous=earth.actions.draw
+  let timer,close,stopped=false
+  const destination=()=>{
+    if(pair)return target
+    if(current&&distance(earth,current)<90)return current
+    return byValue[earth.center()]
+  }
+  function enter(p){
+    go('globe',p.id,false,{pose:p.parent?'region':'atlas'})
+  }
+  near.onclick=()=>{
+    const p=destination()||current
+    if(p)enter(p)
+    else search(enter)
+  }
+  earth.actions.draw=model=>{
+    previous(model)
+    clearTimeout(timer)
+    if(active||pair||model.layer||model.time!==null||model.zoom<2.33||model.host.classList.contains('grabbing'))return
+    const p=destination()
+    if(p)timer=setTimeout(()=>{
+      if(!$('dialog[open]')&&!document.body.classList.contains('departing'))enter(p)
+    },280)
+  }
+  if(active){
+    cancelAnimationFrame(earth.frame)
+    const scene=document.createElement('section')
+    scene.className='descent'
+    scene.dataset.level=pose
+    scene.innerHTML=`<div class="scope-loading">${icon('mountain-snow',28)} ${esc(current.name)}</div>`
+    stage.append(scene)
+    $('#system').inert=true
+    import('./descent.js').then(async({descent})=>{
+      if(stopped)return
+      close=await descent({scene,current,search,popup,go,share,params})
+      if(stopped)close?.()
+    }).catch(()=>{
+      if(stopped)return
+      scene.innerHTML=`<div class="scope-loading stack"><p>${t('Relief indisponible sur cet appareil.','Terrain unavailable on this device.','Relieve no disponible en este dispositivo.')}</p>
+        <button class="pill" data-nav="globe">${n.globe}</button><button class="cta" data-open="${current.id}">${esc(current.name)}</button></div>`
+    })
+  }
+  return ()=>{
+    stopped=true
+    clearTimeout(timer)
+    close?.()
+    earth.actions.draw=previous
+    if($('.descent',stage))$('#system').inert=false
+  }
+}
+
 export function expedition({stage,earth,current,target,search,popup,go,share}){
   const draw=earth.actions.draw
   earth.actions.draw=model=>{
     draw(model)
     earth.host.classList.toggle('xp-near',model.zoom>1.2)
   }
+  const exitSurface=surfaceGate({stage,earth,current,target,search,popup,go,share})
   const pair=$('#pairing',stage)
   const params=new URLSearchParams(location.search)
   const pool=cities.filter(isMeasured)
@@ -340,6 +403,7 @@ export function expedition({stage,earth,current,target,search,popup,go,share}){
   render()
   return ()=>{
     unmount?.()
+    exitSurface()
     changes.disconnect()
     toggle.remove()
     earth.actions.draw=draw

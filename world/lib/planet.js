@@ -413,6 +413,7 @@ export class Planet {
       this.zoom=clamp(this.zoom*Math.exp(-e.deltaY*.0012),.7,3)
       redraw()
     }
+    let keyBurst=0
     host.onkeydown=e=>{
       if(e.target!==host)return
       const d=12/this.zoom
@@ -423,7 +424,24 @@ export class Planet {
       }else if(Object.hasOwn(steps,e.key)){
         e.preventDefault()
         const [y,x]=steps[e.key]
-        this.fly({lat:clamp(this.lat+y,-87,87),lon:this.lon+x},this.zoom*(e.key==='+'?1.3:e.key==='-'?.77:1),160)
+        const point={lat:clamp(this.lat+y,-87,87),lon:this.lon+x}
+        const zoom=this.zoom*(e.key==='+'?1.3:e.key==='-'?.77:1)
+        if(reduce.matches&&this.actions.full()){
+          // Avoid queuing full-resolution terrain renders for a burst of
+          // discrete keyboard steps. Enter still sees the new point now.
+          cancelAnimationFrame(this.frame)
+          this.lat=point.lat
+          this.lon=wrap(point.lon)
+          this.zoom=clamp(zoom,.7,3)
+          const now=performance.now()
+          if(!keyBurst||now-keyBurst>128)keyBurst=now
+          const deadline=Math.min(keyBurst+100,now+48)
+          const settleKeys=t=>{
+            if(t<deadline)this.frame=requestAnimationFrame(settleKeys)
+            else{keyBurst=0;this.paint()}
+          }
+          this.frame=requestAnimationFrame(settleKeys)
+        }else this.fly(point,zoom,160)
       }
     }
   }
