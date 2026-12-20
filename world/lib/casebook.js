@@ -23,16 +23,17 @@ function amounts(obj,all){
 function parse(data){
   check(data.schema==='wigglife/1'&&Array.isArray(data.places)&&data.places.length>0&&data.places.length<=4)
   check(data.places.every(validId)&&new Set(data.places).size===data.places.length)
-  const {origin,currency,housing,style,gross,index,months,shock,changes}=data.plan
+  const {origin,currency,housing,style,gross,index,months,shock,changes,delay=0}=data.plan
   check(validId(origin)&&Object.keys(profiles).includes(style)&&Object.keys(homeTypes).includes(housing))
   check(['EUR','USD','CAD','GBP','CHF','JPY'].includes(currency)&&typeof gross==='boolean'&&typeof index==='boolean')
   check([6,12,24,36,60].includes(months)&&Number.isInteger(shock)&&shock>=0&&shock<=40)
+  check(Number.isInteger(delay)&&delay>=0&&delay<=months)
   const overrides={}
   for(const [id,row] of Object.entries(changes)){
     check(data.places.includes(id))
     overrides[id]=amounts(row,false)
   }
-  return {origin,currency,housing,style,gross,index,months,shock,changes:overrides,...amounts(data.plan,true)}
+  return {origin,currency,housing,style,gross,index,months,shock,delay,changes:overrides,...amounts(data.plan,true)}
 }
 export function plans(list,popup,notify,apply){
   const download=t('Télécharger avec les montants','Download with amounts','Descargar con importes')

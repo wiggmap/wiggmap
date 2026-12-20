@@ -1,0 +1,111 @@
+/* Life choices. Full-width photo lead, then compact comparisons. */
+:is(.matchmaking,.scenarios) :is(#calculator, .life-right, #matches, .match, .wrap, summary, .portrait, .stack) {min-width:0}
+:is(.matchmaking,.scenarios) :is(.life-right,#matches) {grid-template-columns:minmax(0,1fr)}
+:is(.matchmaking,.scenarios) :is(#calculator,#match-count,#priorities summary,#runway,#bars,#short) {scroll-margin-top:20px}
+:is(.matchmaking,.scenarios) small {line-height:1.55}
+:is(.matchmaking,.scenarios) #calculator {scroll-padding:15px;scrollbar-color:#556579 transparent}
+.matchmaking #calculator .stack {gap:8px}
+.matchmaking #origin {font-size:14px}
+.matchmaking #weights output {color:var(--mint)}
+.matchmaking #weights label {overflow-wrap:anywhere}
+.matchmaking #priorities > small {margin-top:12px}
+#match-toolbar {gap:15px}
+#match-toolbar #match-count {margin-right:auto}
+#profile-jump {display:none}
+.matchmaking .life-right {gap:16px}
+#forks:empty,.fits:empty {display:none}
+#forks .chip {padding:7px 12px;font-size:13px;gap:8px}
+#forks .chip b {font-weight:550;font-variant-numeric:tabular-nums}
+#matches {gap:0}
+#matches .match {grid-template-columns:30% minmax(0,1fr);gap:clamp(16px,2vw,34px);border-radius:0;border-bottom:1px solid var(--hair);padding:24px 0}
+#matches .match .stack {padding:5px 0;gap:10px}
+#matches .match .wrap {gap:9px 16px}
+#matches .match .fit {background:none;padding:0;line-height:1.25}
+#matches .match .portrait {min-height:180px;isolation:isolate;display:flex;align-items:end;align-self:start;width:100%;aspect-ratio:1.52}
+#matches .match .portrait img {inset:0;z-index:-2;object-fit:cover}
+#matches .portrait::before {content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 15%,rgba(3,13,22,.15) 31%,rgba(3,13,22,.92) 100%);z-index:-1}
+#matches .choice-city {padding:16px;min-width:0;text-shadow:0 1px 5px #06141b75}
+#matches .choice-city small {display:block;color:white}
+#matches .choice-city button {display:flex;align-items:baseline;gap:7px;text-align:left;color:white;min-height:40px}
+#matches .choice-city h3 {font-size:clamp(23px,2vw,38px);font-weight:540;letter-spacing:-.05em;line-height:1.08;overflow-wrap:anywhere}
+#matches .choice-city button:hover {color:var(--mint)}
+#matches details[open] {border-left:2px solid #80efc944;padding-left:13px}
+#matches .match .choices-actions {margin-top:auto;gap:2px 15px}
+#matches .choices-actions button {min-height:37px;font-size:14px;text-align:left}
+#matches .spotlight {grid-template-columns:minmax(0,45%) minmax(0,1fr);background:#0b1824e8;padding:0;border-radius:20px;overflow:hidden;border:1px solid var(--hair)}
+#matches .spotlight .portrait {border-radius:0;min-height:370px;aspect-ratio:auto;align-self:stretch}
+#matches .spotlight>.stack {padding:24px 24px 20px 0;gap:14px}
+#matches .spotlight .choice-city {padding:clamp(20px,2.1vw,36px)}
+#matches .spotlight h3 {font-size:clamp(36px,4.35vw,76px)}
+#matches .spotlight .choice-city small {font-size:15px}
+#matches .temp-year {padding:12px 0;border-block:1px solid var(--hair);font-size:13px;line-height:1.4;font-variant-numeric:tabular-nums}
+#matches .temp-year b {color:var(--mint);font-weight:530}
+#matches .temp-year svg {width:100%;height:auto;max-height:134px;display:block;margin-bottom:6px;color:#b1cccf}
+#matches .temp-year .spread {flex-wrap:wrap;gap:4px 10px}
+#matches .temp-year>small {font-size:12px}
+#matches #further {margin:20px auto}
+@media(min-width:801px) and (max-width:1080px),(max-width:680px){
+ #matches .match,#matches .spotlight {grid-template-columns:1fr;gap:12px}
+ #matches .match .portrait {aspect-ratio:2.6;min-height:154px}
+ #matches .spotlight .portrait {aspect-ratio:1.8;min-height:185px}
+ #matches .spotlight>.stack {padding:5px 18px 15px}
+}
+@media(max-width:800px){
+ .matchmaking #profile-jump {display:flex;font-size:14px}
+ .matchmaking .life-right {display:contents}
+ .matchmaking #match-toolbar {order:-3;justify-content:start;gap:8px 14px}
+ .matchmaking #forks {order:-2}
+ .matchmaking #matches {order:-1}
+ .matchmaking #calculator {scroll-margin-top:10px}
+ .matchmaking #jump-results {position:sticky;bottom:calc(80px + env(safe-area-inset-bottom));background:#0b282b;color:var(--mint);border-color:#80efc966;min-height:42px;z-index:2}
+ .matchmaking #match-count {font-size:17px}
+ .life-layout.matchmaking {gap:15px}
+ #matches .spotlight h3 {font-size:clamp(34px,10vw,49px)}
+}
+@media (prefers-reduced-motion:no-preference) and (hover:hover) {
+ #matches .portrait img {transition:transform .75s cubic-bezier(.2,.6,.35,1)}
+ #matches .portrait:hover img {transform:scale(1.05)}
+}
+
+/* Forecast scrubber is a native range, so arrows and screen readers work. */
+#budget-nav {justify-content:space-between;border-block:1px solid var(--hair);padding:7px 0;gap:4px 12px}
+#budget-nav button {font-size:14px;min-height:36px}
+#budget-nav button:hover {color:var(--mint)}
+#budget-nav button:first-child {display:none}
+#runway label output {color:var(--mint);font-weight:550}
+#runway .delay-key {color:#ffd799}
+.savings-plot {position:relative;cursor:crosshair;margin-block:-5px}
+.savings-plot:focus-within {outline:2px solid var(--mint);outline-offset:3px}
+#forecast .savings-plot svg {height:clamp(150px,13vw,240px);display:block}
+#forecast #read-time {position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:crosshair;opacity:0}
+#runway :is(#read-month,.read-balance) {font-variant-numeric:tabular-nums}
+#runway .runway-rows {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(285px,100%),1fr));gap:20px}
+#runway .runway-rows article {border-top:1px solid var(--hair);padding-top:16px;display:grid;align-content:start;gap:8px}
+#runway .runway-rows article>.spread:first-child {font-size:19px;letter-spacing:-.03em}
+#runway .runway-rows .spread {gap:4px 10px}
+#runway .runway-rows .spread:not(:first-child) {align-items:baseline;font-variant-numeric:tabular-nums}
+#runway .runway-rows .spread:not(:first-child) b {font-weight:520;font-size:14px}
+#runway .runway-rows .spread:not(:first-child) small {font-size:13px}
+.scenarios #options {scroll-margin-top:20px}
+@media(max-width:800px){
+ .scenarios .life-right {display:contents}
+ .scenarios #short {order:-3}
+ .scenarios #budget-nav {order:-2;justify-content:start;padding:5px 0}
+ .scenarios #budget-nav button:first-child {display:flex}
+ .scenarios #budget-nav button {font-size:13px}
+ .scenarios {gap:15px}
+ .scenarios #short .tile,.scenarios #short .add-tile {height:118px}
+}
+
+#negotiation {display:grid;gap:12px;padding:20px 0;border-block:1px solid var(--hair)}
+#negotiation h3 {font-size:clamp(20px,2vw,32px);letter-spacing:-.03em}
+#negotiation strong {font-variant-numeric:tabular-nums;color:var(--mint);font-size:20px}
+#negotiation>div {padding-left:12px;border-left:2px solid #80efc944}
+#negotiation>div>.spread {gap:3px 12px}
+#read-month {min-width:3ch}
+.scenarios #currency {min-width:84px}
+@media(min-width:801px){.matchmaking #jump-results{display:none}}
+@media(max-width:800px){
+ .scenarios #short:has(>:nth-child(3)):not(:has(>:nth-child(4))) .add-tile {grid-column:span 2;height:44px;min-height:44px;flex-direction:row}
+ .matchmaking #jump-results {box-shadow:0 6px 13px #00161d6b}
+}

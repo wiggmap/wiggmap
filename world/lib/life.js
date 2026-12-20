@@ -3,13 +3,15 @@ import {$, $$, names as n,t,lang,icon,esc,button,kind,db,places,countries,saved,
 import {latest,signal,mapped,label,ref,citation,money,numeric} from './facts.js'
 import {plan as s,profiles,homeTypes,fields,expenses,budget,mobility,homeTrials} from './plan.js'
 import {seasonalPlan} from './seasons.js'
+import {runwayControls,drawRunway} from './runway.js'
+import {clearMatchBudget} from './compass.js'
 
 const safe=items=>Array.isArray(items)?[...new Set(items.filter(id=>typeof id==='string'&&db[id]))].slice(0,4):[]
 export function shortlist(){return safe(store.read('shortlist',[]))}
 let selection=[],metric='prices',selected
 const start=t('Point de départ','Home base','Origen')
 const basis=t('Budget du foyer','Household budget','Presupuesto del hogar')
-const trajectory=t('Trajectoires','Trajectories','Trayectorias')
+const trajectory=t('Ma réserve dans le temps','My savings over time','Mis ahorros en el tiempo')
 const adjust=t('Adapter','Customize','Ajustar')
 const left=t('Épargne mensuelle','Monthly savings','Ahorro mensual')
 const indicator=t('Comparer un indicateur','Compare a measure','Comparar un indicador')
@@ -31,11 +33,12 @@ function moneyFirst(){
   const keys=['pay','rent','food','travel','health','saving']
   if(s.style==='family')keys.push('care')
   if(s.style==='pair'||s.style==='family')keys.splice(1,0,'otherIncome')
-  if(s.style==='retire')keys.splice(1,0,'cash')
+  keys.push('cash','move')
   if(s.gross)keys.splice(1,0,'tax')
   return keys
 }
 export function life({stage,current,search,notify,popup,go}){
+  s.delay??=0
   const url=new URL(location.href)
   if(!selection.length||url.searchParams.has('resume')){
     selection=shortlist().length?shortlist():saved.size?safe([...saved]):['lisbon','kyoto','bali']
@@ -54,19 +57,30 @@ export function life({stage,current,search,notify,popup,go}){
     <aside class="surface stack" id="calculator"></aside>
     <div class="stack life-right">
       <div id="short"></div>
+      <div class="wrap" id="budget-nav">
+        <button class="text" data-skip="calculator">${icon('sliders-horizontal',16)}${basis}</button>
+        <button class="text" data-skip="bars">${left}</button>
+        <button class="text" data-skip="runway">${trajectory}</button>
+        <button class="text" data-skip="options">${indicator}</button>
+      </div>
       <section id="between" class="surface stack" hidden></section>
       <section id="bars" class="surface stack"></section>
-      <section class="surface stack">
+      <section class="surface stack" id="runway">
         <div class="spread wrap"><h2>${trajectory}</h2><select aria-label="${trajectory}" id="months">${options(Object.fromEntries([6,12,24,36,60].map(m=>[m,m+' '+units])),s.months)}</select></div>
         <label>${t('Si les dépenses augmentent de','If costs increase by','Si los gastos suben un')} <output id="stress"></output>
         <input type="range" min="0" max="40" step="1" value="${s.shock}" id="shock"></label>
-        <div id="forecast" class="stack"></div>
-        <small>${t('Réserve initiale moins installation, puis solde mensuel après hausse constante des dépenses. Aucun rendement ni change futur supposé.','Initial savings minus moving costs plus the stressed monthly balance. No investment return or future exchange rate assumed.','Ahorro inicial menos mudanza más el saldo mensual tras la subida fija. Sin rentabilidad ni cambio futuro supuesto.')}</small></section>
+        ${runwayControls()}</section>
       <section class="surface stack" id="options"><h2>${indicator}</h2>
       <select id="measure" aria-label="${indicator}">${options(Object.fromEntries([...mapped,'minimum','food','travel','fun','school','health','electric'].map(k=>[k,signal[k]])),metric)}</select>
       <div id="pairs"></div><details><summary>${n.source}</summary><div id="foot"></div></details><div id="ranking"></div></section>
     </div></div>`
   const between=$('#between')
+  $$('[data-skip]').forEach(b=>b.onclick=()=>{
+    const el=$('#'+b.dataset.skip)
+    el.tabIndex=-1
+    el.focus({preventScroll:true})
+    el.scrollIntoView({block:'start'})
+  })
   const clearFare=()=>{if($('#transfer'))$('#transfer').value=''}
   if(season){
     const months=new Intl.DateTimeFormat(lang,{month:'short',timeZone:'UTC'})
@@ -122,14 +136,15 @@ export function life({stage,current,search,notify,popup,go}){
     <button class="text negative" id="reset-plan">${t('Effacer les montants','Clear amounts','Borrar importes')}</button>`
     $$('[data-profile]').forEach(b=>b.onclick=()=>{s.style=b.dataset.profile;sidebar();update()})
     $('#origin').onclick=()=>search(p=>{s.origin=p.id;sidebar();update()})
-    $('#currency').onchange=e=>{s.currency=e.target.value;clearFare();notify(same);update()}
+    $('#currency').onchange=e=>{s.currency=e.target.value;clearMatchBudget();clearFare();notify(same);update()}
     $('#housing').onchange=e=>{s.housing=e.target.value;s.rent='';for(const val of Object.values(s.changes))delete val.rent;sidebar();update()}
     $('#gross').onchange=e=>{s.gross=e.target.checked;sidebar();update()}
     $('#indexed').onchange=e=>{s.index=e.target.checked;update()}
     $('#reset-plan').onclick=()=>{
       homeTrials.clear()
+      clearMatchBudget()
       for(const k of Object.keys(fields))s[k]=''
-      s.changes={};clearFare();sidebar();update()
+      s.changes={};s.delay=0;clearFare();sidebar();update()
     }
     $$('[data-cost]').forEach(el=>el.oninput=()=>{s[el.dataset.cost]=el.validity.valid?el.value:'';update()})
   }
@@ -177,15 +192,15 @@ export function life({stage,current,search,notify,popup,go}){
   }
   function update(){
     const bad=$$('[data-cost]').find(el=>!el.validity.valid)
-    if(bad){yearBudget([],bad);$('#bars').textContent=bad.validationMessage;$('#forecast').replaceChildren();return}
+    if(bad){yearBudget([],bad);$('#bars').textContent=bad.validationMessage;$('#forecast').replaceChildren();$('#negotiation').replaceChildren();return}
     const rows=selection.map(id=>({id,p:db[id],...budget(db[id])}))
     yearBudget(rows)
     $('#bars').innerHTML=`<div class="spread wrap"><h2>${left}</h2><small>${s.currency} · ${homeTypes[s.housing]}</small></div>
-      <small>${warning}</small>
+      <small>${warning} ${t('Les mêmes hypothèses valent pour chaque lieu. Utilise « Adapter » pour tester un autre revenu ou un autre loyer.','The same assumptions apply everywhere. Choose Customize to test another income or rent.','Los mismos supuestos se aplican a cada lugar. Usa Ajustar para probar otros ingresos o alquileres.')}</small>
       ${rows.map(r=>`<div class="outcome"><div class="spread wrap"><button class="text" data-open="${r.id}">${esc(r.p.name)} ↗</button>
        <strong class="${r.left<0?'negative':'accent'}">${price(r.left)}</strong><button class="chip" data-adjust="${r.id}">${adjust}</button></div>
        <div class="track"><div style="width:${r.ready?Math.min(100,r.total*100/Math.max(1,r.net)):0}%"></div></div>
-       <div class="spread wrap"><small>${title} · ${price(r.incomeKnown?r.net:null)}</small><small>${t('Dépenses','Expenses','Gastos')} · ${price(r.total)}</small></div>
+       <div class="spread wrap"><small>${title} · ${price(r.incomeKnown?r.net:null)}</small><small>${t('Dépenses','Expenses','Gastos')} · ${price(r.empty.length===expenses.length?null:r.total)}</small></div>
        ${constraints(r)}
        ${r.p.zone?`<button class="text accent" data-live="${r.id}" data-origin="${rows.find(other=>other!==r&&other.p.zone)?.id||''}">${icon('sunrise',16)}${n.live} ↗</button>`:''}
        <details><summary>${n.budget} · ${expenses.length-r.empty.length}/${expenses.length}</summary>
@@ -195,16 +210,7 @@ export function life({stage,current,search,notify,popup,go}){
     $$('[data-adjust]').forEach(b=>b.onclick=()=>customize(b.dataset.adjust))
     if($('#shared-time'))$('#shared-time').onclick=()=>{const [a,b]=rows.filter(r=>r.p.zone);go('parallel',a.id,false,{to:b.id})}
     $('#stress').textContent=s.shock+' %'
-    const valid=rows.filter(r=>r.ready)
-    const domain=[0,...valid.flatMap(r=>[r.end,r.values.cash-r.values.move])]
-    const lo=Math.min(...domain),hi=Math.max(...domain),y=v=>144-132*(v-lo)/Math.max(1,hi-lo)
-    const colors=['#80efc9','#fac67a','#7fcbff','#ff9b9b']
-    $('#forecast').innerHTML=!valid.length?`<small>${warning}</small>`:`<svg viewBox="0 0 400 160" preserveAspectRatio="none" aria-hidden="true"><path d="M0 ${y(0)}H400" stroke="#8599aa" stroke-dasharray="4 5"/>
-      ${valid.map((r,i)=>`<path d="M4 ${y(r.values.cash-r.values.move)}L396 ${y(r.end)}" stroke="${colors[i]}" stroke-width="2.5"/><circle cx="396" cy="${y(r.end)}" r="4" fill="${colors[i]}"/>`).join('')}</svg>
-      <div class="spread"><small>0</small><small>${s.months} ${units}</small></div>
-      ${valid.map((r,i)=>`<div><div class="spread wrap"><b style="color:${colors[i]}">${esc(r.p.name)}</b><strong>${price(r.end)}</strong></div><small>${left} · ${price(r.stress)} · ${t('Écart à la cible','Above/below target','Diferencia con el objetivo')} ${price(r.margin)}</small>
-        ${r.gap!=null?`<small class="block">${t('Réserve à ajouter pour ne jamais passer sous zéro','Extra cash needed to stay above zero','Reserva adicional para evitar saldo negativo')} · ${price(r.gap)}</small>`:''}
-        ${r.breakEven?`<small class="block">${t('Délai pour reconstituer les frais de départ','Time to recoup moving costs','Plazo para recuperar los gastos de mudanza')} · ${r.breakEven} ${units}</small>`:''}</div>`).join('')}`
+    drawRunway(rows,warning)
   }
   function compare(){
     const ranked=countries.filter(p=>latest(p,metric)!==null).sort((a,b)=>latest(b,metric)-latest(a,metric))
@@ -222,13 +228,15 @@ export function life({stage,current,search,notify,popup,go}){
     })
   }
   $('#shock').oninput=e=>{s.shock=+e.target.value;update()}
-  $('#months').onchange=e=>{s.months=+e.target.value;update()}
+  $('#months').onchange=e=>{s.months=+e.target.value;s.delay=Math.min(s.months,s.delay);update()}
+  $('#delay').oninput=e=>{s.delay=+e.target.value;update()}
   $('#measure').onchange=e=>{metric=e.target.value;compare()}
   $('#casebook').onclick=()=>{
     const bad=$$('[data-cost]').find(el=>!el.validity.valid)
     if(bad){bad.reportValidity();return}
     plans(selection,popup,notify,ids=>{
       selection=ids
+      clearMatchBudget()
       clearFare()
       $('#months').value=s.months
       $('#shock').value=s.shock

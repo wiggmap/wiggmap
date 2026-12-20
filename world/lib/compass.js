@@ -1,8 +1,9 @@
 import { $, $$, names as n, t, icon, esc, mark, parent, db, cities, countries, photo, normalize, fetchJSON, lang } from './catalog.js'
-import {signal,ref,climate,context,latest,numeric,language,money,missing} from './facts.js'
+import {signal,ref,climate,context,latest,numeric,language,money,missing,citation} from './facts.js'
 import {distance} from './planet.js'
 import {sectorQuery} from './work.js'
 import {plan,profiles,costRatio,budget} from './plan.js'
+import {compareFits,alternatives} from './decision.js'
 const calcs=new Map()
 const h=m=>Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')
 function times(zone){
@@ -45,7 +46,7 @@ const purposes={
  remote:t('Télétravailler','Remote work','Teletrabajar'),study:t('Étudier','Study','Estudiar'),retire:profiles.retire
 }
 const labels={
- base:t('Où vis-tu ?','Where do you live?','¿Dónde vives?'),goal:t('Projet','Goal','Proyecto'),
+ base:t('Ville de départ','Home city','Ciudad de origen'),goal:t('Projet','Goal','Proyecto'),
  goods:t('Budget actuel du foyer','Current household spending','Gasto actual del hogar'),
  limit:t('Maximum à destination','Spending limit abroad','Límite en destino'),
  lives:t('Foyer','Household','Hogar'),
@@ -56,7 +57,7 @@ const labels={
  all:t('Tous les pays','All countries','Todos los países'),
  verified:t('Mes droits de travail confirmés','My confirmed work rights','Mis permisos confirmados'),
  mobility:t('Mobilité dans l’UE pour citoyen UE','EU mobility for EU nationals','Movilidad en la UE de ciudadanos UE'),
- explain:t('Comment lire les points ?','How do points work?','¿Cómo leer los puntos?'),
+ explain:t('Pourquoi ces villes ?','Why these cities?','¿Por qué estas ciudades?'),
  weights:t('Mes priorités','My priorities','Mis prioridades'),
  flags:t('Droit de séjour et de travail à vérifier','Residence and work rights to verify','Verificar residencia y permiso de trabajo'),
  entry:t('Périmètre administratif','Administrative scope','Ámbito administrativo'),
@@ -65,10 +66,16 @@ const labels={
  reason:t('Pourquoi cette ville ?','Why this city?','¿Por qué esta ciudad?')
 }
 const settings={goal:'explore',langs:[lang],job:'',budget:'',max:'',cold:5,hot:30,call:18,scope:'all',allow:[],required:false,allCalls:false,light:8,weight:{}}
+export function clearMatchBudget(){settings.budget='';settings.max=''}
 const option=(values,sel)=>Object.entries(values).map(([v,text])=>`<option value="${v}" ${v===sel?'selected':''}>${text}</option>`).join('')
-const proof=t('Les points sont les préférences satisfaites, pondérées sur 100. Une donnée absente ne rapporte rien et reste signalée. La fourchette indique le maximum possible si toutes les inconnues convenaient. Aucun score ne garantit une embauche ou un visa.',
- 'Points reflect fulfilled preferences, weighted out of 100. Unknowns earn no points and remain visible. The upper bound assumes all unknowns match. No score guarantees employment or a visa.',
- 'Los puntos reflejan las preferencias cumplidas, ponderadas sobre 100. Los datos ausentes no suman. El máximo supone que todos los datos desconocidos encajan. No se garantiza empleo ni visado.')
+const tiers=[t('Ignorer','Ignore','Omitir'),t('Bonus','Bonus','Extra'),t('Souhait','Preference','Preferencia'),t('Important','Important','Importante'),t('Prioritaire','Top priority','Prioritario')]
+const proof=t('On regarde tes priorités de la plus forte à la plus faible. À chaque niveau, on retient d’abord le plus de critères confirmés, puis le moins de désaccords. Les inconnues restent ouvertes. À égalité, la ville la plus proche passe devant. Modifie les priorités proposées pour ton projet et ton foyer.',
+ 'We check your preferences from highest to lowest priority. Within each level, most confirmed matches come first, then fewest conflicts. Unknowns remain unresolved. Distance breaks ties. Adjust the suggested priorities for your goals and household.',
+ 'Revisamos de mayor a menor prioridad. En cada nivel se prefieren más coincidencias confirmadas y luego menos discrepancias. Los datos ausentes siguen pendientes. Desempata la distancia. Ajusta las prioridades sugeridas para tu proyecto y hogar.')
+const status=ok=>ok===true?t('Oui','Yes','Sí'):ok===false?t('Non','No','No'):t('À vérifier','Check','Por verificar')
+const abroad=t('Changer de pays','Move abroad','Cambiar de país')
+const exact=t('Tous les critères confirmés','All checks pass','Todos los criterios confirmados')
+const budgetHint=t('Remplis les deux montants mensuels pour comparer les niveaux de prix.','Enter both monthly amounts to compare price levels.','Indica ambos importes mensuales para comparar los precios.')
 const method=t('Budget actuel × rapport des niveaux de prix nationaux (PPA de consommation / taux de change officiel, Banque mondiale 2024). Ce repère ne prévoit pas le loyer local. Les pourcentages nationaux décrivent un contexte, pas une école, une assurance ou une vitesse de connexion. Le critère métier exige un mot présent dans le guide national.',
  'Current spending × relative national price levels (household PPP / official exchange rate, World Bank 2024). This cannot predict local rent. National percentages describe context, not a particular school, insurance policy or internet speed. The job signal uses text in the national guide.',
  'Gasto actual × relación entre niveles de precios nacionales (PPA de consumo / tipo de cambio oficial, Banco Mundial 2024). No predice el alquiler local. Los porcentajes nacionales describen un contexto, no una escuela, seguro o velocidad de conexión. El criterio laboral busca palabras en la guía nacional.')
@@ -90,17 +97,17 @@ export function evaluate(p,dates,home){
   const ratio=costRatio(home,p)
   if(+s.budget>0&&+s.max>0){
     const projected=ratio?+s.budget*ratio:null
-    add('cost',projected===null?null:projected<=s.max,projected?'≈ '+money(projected,plan.currency)+' / '+money(+s.max,plan.currency):missing,labels.basket)
+    add('cost',projected===null?null:projected<=s.max,projected?'≈ '+money(projected,plan.currency,2)+' / '+money(+s.max,plan.currency,2):missing,labels.basket)
   }
   const temp=climate(p)?.months
   add('climate',temp?Math.min(...temp)>=s.cold&&Math.max(...temp)<=s.hot:null,
-    temp?numeric(Math.min(...temp))+' – '+numeric(Math.max(...temp))+' °C':missing,'NOAA · 1991–2020')
+    temp?numeric(Math.min(...temp))+' – '+numeric(Math.max(...temp))+' °C':missing,'NOAA · 1991–2020'+(temp?' · '+climate(p).station+' · '+numeric(climate(p).distance)+' km':''))
   const ls=context(p).languages
   if(s.langs.length)add('language',ls.length?ls.some(l=>s.langs.includes(l)):null,ls.map(language).join(', ')||missing,'CLDR 49')
-  if(s.job.trim()){
+  if(normalize(s.job)){
     const hit=sectorIndex[scope.id]?.find(line=>normalize(line).includes(normalize(s.job)))
     if(!hit&&s.required)return
-    add('job',hit?true:null,hit||t('Secteur non cité','Sector unmentioned','Sector no citado'),'WiggMap · '+scope.name)
+    add('job',hit?true:null,hit||t('Secteur non cité','Sector unmentioned','Sector no citado'),t('Mention éditoriale sans garantie d’embauche','Editorial mention, no promise of work','Mención editorial sin garantía de empleo')+' · WiggMap · '+scope.name)
   }
   const limits={homicide:[3,false],air:[10,false],renewables:[25,true],school:[5,true],net:[90,true],health:[25,false]}
   for(const [k,[x,more]] of Object.entries(limits)){
@@ -115,16 +122,13 @@ export function evaluate(p,dates,home){
   add('near',km<=3000,numeric(km)+' km · ≤ 3 000 km',t('À vol d’oiseau','Great circle','En línea recta'))
   const rad=Math.PI/180
   const length=Math.round(1440/Math.PI*Math.acos(Math.min(1,Math.tan(rad*Math.abs(p.lat))*Math.tan(rad*23.44))))
-  add('light',length>=s.light*60,h(length)+' ≥ '+s.light+' h',t('Solstice à horizon plat','Level horizon at solstice','Solsticio en horizonte plano'))
+  add('light',length>=s.light*60,h(length)+' · ≥ '+s.light+' h',t('Solstice à horizon plat','Level horizon at solstice','Solsticio en horizonte plano'))
   const at=dates.map(ts=>times(p.zone).format(ts))
   const ok=at.filter(time=>time>='08:00'&&time<'22:00').length
   if(s.allCalls&&ok<12)return
   add('call',ok===12,ok+'/12 · '+[...new Set(at)].join(' / '),'IANA · 08–22')
-  const weight=rows=>rows.reduce((sum,r)=>sum+r.w,0)
-  const total=weight(lines)
-  const percent=rows=>total?Math.round(weight(rows)*100/total):0
-  const score=percent(lines.filter(r=>r.ok===true)),high=percent(lines.filter(r=>r.ok!==false))
-  return {p,score,high,lines,total,at,ok,km,ratio}
+  lines.sort((a,b)=>b.w-a.w)
+  return {p,lines,at,ok,km,ratio}
 }
 export async function compass({stage,search,go,popup,notify}){
   const s=settings
@@ -146,16 +150,16 @@ export async function compass({stage,search,go,popup,notify}){
     <h1>${t('Où te sentir <em>chez toi ?</em>','Where feels like <em>home?</em>','¿Dónde sentirte <em>en casa?</em>')}</h1></div>
     <button class="pill" id="method">${icon('info',17)}${labels.explain}</button></section>
     <div class="life-layout matchmaking">
-    <aside class="surface stack" id="calculator"><button class="pill" id="origin"></button>
-    <button class="chip" id="jump-results"></button>
+    <aside class="surface stack" id="calculator" tabindex="-1"><button class="pill" id="origin"></button>
+    <label class="flex"><input type="checkbox" id="abroad" ${s.abroad?'checked':''}>${abroad}</label>
     <div class="money-grid"><label>${labels.goal}<select id="goal">${option(purposes,s.goal)}</select></label><label>${labels.lives}<select id="family">${option(profiles,plan.style)}</select></label></div>
     <div class="stack"><div class="spread"><b>${criterion.cost} · ${plan.currency}</b><button class="text accent" id="life">WiggLife →</button></div>
-    <div class="money-grid">${[['budget',labels.goods],['max',labels.limit]].map(([k,l])=>`<label>${l}<input type="number" id="${k}" min="1" max="99999999" value="${esc(s[k])}" placeholder="—"></label>`).join('')}</div>
-    <small>${labels.basket}</small>
+    <div class="money-grid">${[['budget',labels.goods],['max',labels.limit]].map(([k,l])=>`<label>${l}<input type="number" id="${k}" autocomplete="off" inputmode="decimal" step="0.01" min="0.01" max="99999999" value="${esc(s[k])}" placeholder="—"></label>`).join('')}</div>
+    <small>${labels.basket}</small><small id="cost-hint">${budgetHint}</small>
     ${currentBudget.ready&&currentBudget.total>0&&spendable>0?`<button id="copy-life" class="chip">${t('Utiliser le budget commun','Use shared budget','Usar presupuesto común')} · WiggLife</button>`:''}</div>
     <label>${labels.keywords}<input id="profession" maxlength="60" autocomplete="off" placeholder="${t('Robotique','Robotics','Robótica')}" value="${esc(s.job)}"></label>
     <label class="flex"><input type="checkbox" id="industry" ${s.required?'checked':''}>${labels.only}</label>
-    <details open><summary>${criterion.language} · CLDR</summary><div class="wrap">${langOptions}</div></details>
+    <details><summary>${criterion.language} · <span id="lang-list"></span></summary><div class="wrap">${langOptions}</div></details>
     <details open><summary>${criterion.climate} · °C</summary><div class="stack">${range('cold',labels.cold,-20,22)}${range('hot',labels.hot,12,42)}${range('light',criterion.light,6,12)}</div></details>
     <details id="permits"><summary>${labels.entry}</summary><div class="stack">
     <select id="scope" aria-label="${labels.entry}">${option({all:labels.all,eu:labels.mobility,verified:labels.verified},s.scope)}</select>
@@ -164,13 +168,17 @@ export async function compass({stage,search,go,popup,notify}){
     <details id="sundays"><summary>${criterion.call}</summary><div class="stack">${range('call',t('Appel le dimanche','Sunday call','Llamada dominical'),7,22)}
     <small>${t('Heure au départ · premier dimanche des 12 prochains mois, entre 8 h et 22 h à destination.','Home hour · first Sunday of the next 12 months, 08:00 to 22:00 at destination.','Hora de origen · primer domingo de los próximos 12 meses, de 8 a 22 en destino.')}</small>
     <label class="flex"><input type="checkbox" id="every" ${s.allCalls?'checked':''}>12/12</label></div></details>
-    <details id="priorities"><summary>${labels.weights} · 0–4</summary><div id="weights"></div></details>
-    <small>${method}</small></aside>
-    <section class="life-right stack"><div class="spread wrap"><h3 id="match-count" aria-live="polite"></h3><button class="text" id="tune">${icon('sliders-horizontal',17)}${labels.weights}</button></div>
+    <details id="priorities"><summary>${labels.weights}</summary><small>${proof}</small><div id="weights"></div></details>
+    <small>${method}</small><button class="chip" id="jump-results"></button></aside>
+    <section class="life-right stack"><div class="spread wrap" id="match-toolbar"><h3 id="match-count" aria-live="polite" tabindex="-1"></h3><button class="text" id="tune">${icon('sliders-horizontal',17)}${labels.weights}</button><button class="chip" id="profile-jump">${t('Mon profil','My profile','Mi perfil')}</button></div>
+    <div id="forks"></div>
     <div id="matches"></div></section></div>`
   function weights(){
-    $('#weights').innerHTML=priorities.map(k=>`<label>${criterion[k]} · <output>${s.weight[k]??baseWeight(k)}</output><input type="range" min="0" max="4" value="${s.weight[k]??baseWeight(k)}" data-weight="${k}"></label>`).join('')
-    $$('[data-weight]').forEach(el=>el.oninput=()=>{s.weight[el.dataset.weight]=+el.value;$('output',el.parentElement).textContent=el.value;display()})
+    $('#weights').innerHTML=priorities.map(k=>{
+      const w=s.weight[k]??baseWeight(k)
+      return `<label>${criterion[k]} · <output>${tiers[w]}</output><input type="range" min="0" max="4" value="${w}" aria-valuetext="${tiers[w]}" data-weight="${k}"></label>`
+    }).join('')
+    $$('[data-weight]').forEach(el=>el.oninput=()=>{s.weight[el.dataset.weight]=+el.value;$('output',el.parentElement).textContent=tiers[el.value];el.setAttribute('aria-valuetext',tiers[el.value]);display()})
   }
   function allowances(){
     const node=$('#allowances')
@@ -178,47 +186,95 @@ export async function compass({stage,search,go,popup,notify}){
     if($('#authorize'))$('#authorize').onclick=()=>search(p=>{s.allow.push(p.id);allowances();display()},{pool:countries.filter(p=>!s.allow.includes(p.id))})
     $$('[data-remove]').forEach(el=>el.onclick=()=>{s.allow=s.allow.filter(id=>id!==el.dataset.remove);allowances();display()})
   }
-  let limit=8
-  function display(){
+  // Detailed explanations are scoped to one city. The same 12 observations
+  // feed the sparkline, the comfort range and the accessible text alternative.
+  const month=new Intl.DateTimeFormat(lang,{month:'short',timeZone:'UTC'})
+  const monthName=i=>month.format(Date.UTC(2020,i,1))
+  const average=t('Moyennes mensuelles','Monthly averages','Medias mensuales')
+  const tempYear=p=>{
+    const station=climate(p)
+    if(!station)return ''
+    const values=station.months
+    const inRange=v=>v>=s.cold&&v<=s.hot
+    const low=Math.min(-10,s.cold,...values),high=Math.max(35,s.hot,...values)
+    const y=v=>9+47*(high-v)/(high-low)
+    const x=i=>13+24*i
+    const description=values.map((v,i)=>monthName(i)+' '+numeric(v)+' °C').join(', ')
+    return `<section class="temp-year"><div class="spread"><small>${average} · °C</small><b>${values.filter(inRange).length}/12 · ${s.cold}–${s.hot} °C</b></div>
+      <svg viewBox="0 0 290 76" role="img" aria-label="${esc(description)}">
+        <rect y="${y(s.hot)}" width="290" height="${y(s.cold)-y(s.hot)}" fill="#80efc918"/>
+        <polyline stroke="currentColor" stroke-width="1.5" points="${values.map((v,i)=>x(i)+','+y(v)).join(' ')}" fill="none"/>
+        ${values.map((v,i)=>`<g><title>${monthName(i)} · ${numeric(v)} °C</title><circle cx="${x(i)}" cy="${y(v)}" r="3" fill="${inRange(v)?'#80efc9':'#ffc17d'}"/><text x="${x(i)}" y="71" text-anchor="middle" fill="#c8d7e4" font-size="9">${monthName(i).slice(0,4)}</text></g>`).join('')}
+      </svg><small>NOAA · 1991–2020 · ${numeric(station.distance)} km</small></section>`
+  }
+  let limit=8,fork=''
+  function display(next=''){
     const home=base,dates=sundays(home.zone,s.call)
-    $('#origin').innerHTML=esc(home.name)+icon('chevron-down',17)
-    $('#origin').title=labels.base
-    const list=cities.filter(p=>p!==home).map(p=>evaluate(p,dates,home)).filter(r=>r?.total).sort((a,b)=>b.score-a.score||a.high-b.high||a.km-b.km)
+    $('#origin').innerHTML=labels.base+' · '+esc(home.name)+icon('chevron-down',17)
+    $('#lang-list').textContent=s.langs.map(language).join(', ')||tiers[0]
+    $('#cost-hint').hidden=Boolean(+s.budget&&+s.max)
+    const all=cities.filter(p=>p!==home&&(!s.abroad||parent(p)!==parent(home))).map(p=>evaluate(p,dates,home)).filter(r=>r?.lines.length).sort(compareFits)
+    const perfect=all.filter(row=>row.lines.every(x=>x.ok===true))
+    const groups=alternatives(all)
+    const options=new Map([['',all],['ok',perfect],...groups])
+    if(fork!==next)limit=8
+    fork=options.get(next)?.length?next:''
+    const list=options.get(fork)
     $('#match-count').textContent=list.length+' · '+n.cities
-    $('#jump-results').textContent=t('Voir les résultats','See results','Ver resultados')+' · '+list.length+' ↓'
-    $('#matches').innerHTML=list.slice(0,limit).map(({p,lines,score,high,total,at,ok})=>{
-      const hit=lines.filter(l=>l.ok).sort((a,b)=>b.w-a.w)
+    $('#jump-results').textContent=t('Voir les résultats','See results','Ver resultados')+' · '+list.length
+    const filter=(key,name)=>`<button class="chip" data-fork="${key}" aria-pressed="${fork===key}">${name} <b>${options.get(key).length}</b></button>`
+    $('#forks').innerHTML=all.length?`<div class="wrap">${filter('',t('Toutes','All','Todas'))}${perfect.length?filter('ok',exact):''}
+      ${groups.size?`<small>${t('Un seul compromis','Just one trade-off','Una sola concesión')}</small>${[...groups.keys()].map(k=>filter(k,criterion[k])).join('')}`:''}</div>`:''
+    $$('[data-fork]').forEach(b=>b.onclick=()=>{
+      const key=b.dataset.fork
+      display(key)
+      $('[data-fork="'+key+'"]').focus({preventScroll:true})
+    })
+    $('#matches').innerHTML=list.slice(0,limit).map(({p,lines,at,ok,km},index)=>{
+      const hit=lines.filter(l=>l.ok)
       const unresolved=lines.filter(l=>l.ok===null).map(l=>criterion[l.key])
-      const fail=lines.filter(l=>l.ok===false).map(l=>criterion[l.key])
-      return `<article class="surface match"><div class="portrait">${photo(p)}${mark(p)}</div><div class="stack">
-        <div class="spread wrap"><div><button data-open="${p.id}"><h3>${esc(p.name)}</h3>${icon('arrow-up-right',16)}</button><small class="block">${esc(parent(p).name)}</small></div>
-        <strong class="accent score">${score}${high>score?'–'+high:''}<small> / 100</small></strong></div>
-        ${lines.some(l=>l.key==='cost')?`<small>${labels.basket} · ${esc(lines.find(l=>l.key==='cost').detail)}</small>`:''}
-        <div class="wrap">${hit.slice(0,3).map(l=>`<small class="fit">${icon('check',14)} ${criterion[l.key]}</small>`).join('')}</div>
-        ${fail.length?`<small class="negative">${t('Compromis','Trade-offs','Concesiones')} · ${fail.join(', ')}</small>`:''}
-        ${unresolved.length?`<small>${missing} · ${unresolved.join(', ')}</small>`:''}
+      const fail=lines.filter(l=>l.ok===false)
+      const overview=index===0
+      const other=all[0].p
+      const price=lines.find(l=>l.key==='cost')
+      return `<article class="match ${overview?'spotlight':''}"><div class="portrait">${photo(p,'',overview)}${mark(p)}
+        <div class="choice-city"><small>${esc(parent(p).name)} · ${numeric(km,0)} km</small><button data-open="${p.id}"><h3>${esc(p.name)}</h3>${icon('arrow-up-right',19)}</button></div></div>
+        <div class="stack">
+        <div class="wrap fits">${hit.map(l=>`<small class="fit">${icon('check',14)} ${criterion[l.key]}</small>`).join('')}</div>
+        ${fail.map(l=>`<small class="negative">${l.key==='cost'?labels.basket:criterion[l.key]} · ${esc(l.detail)}</small>`).join('')}
+        ${unresolved.length?`<small>${status(null)} · ${unresolved.join(', ')}</small>`:''}
+        ${price?.ok!==false&&price?`<small>${labels.basket} · ${esc(price.detail)}</small>`:''}
+        ${overview&&lines.some(l=>l.key==='climate')?tempYear(p):''}
         <details><summary>${labels.reason}</summary><div class="stack">
-          ${lines.map(l=>`<small><b class="${l.ok?'accent':l.ok===false?'negative':''}">${criterion[l.key]} · ${l.ok===null?'?':l.ok?l.w:0}/${l.w}</b> · ${esc(l.detail)}<br>${esc(l.source)}</small>`).join('')}
+          ${lines.map(l=>`<small><b class="${l.ok?'accent':l.ok===false?'negative':''}">${criterion[l.key]} · ${status(l.ok)}</b> · ${tiers[l.w]}<br>${esc(l.detail)}<br>${esc(l.source)}</small>`).join('')}
           <small>${s.scope==='verified'?labels.verified:labels.flags} · ${proof}</small>
+          <small>${criterion.call} · ${s.call} h · ${esc(home.name)}</small>
           <div class="flex"><div class="matrix">${at.map(time=>`<i class="${time>='08:00'&&time<'22:00'?'ok':''}" title="${time}"></i>`).join('')}</div><small>${ok}/12</small></div>
+          <button class="text" data-hub="${p.id}">Connect ↗</button>
         </div></details>
-        <div class="wrap"><button class="text" data-hub="${p.id}">Connect ↗</button><button class="text accent" data-pair="${p.id}">WiggLife →</button>
+        <div class="wrap choices-actions"><button class="text accent" data-pair="${p.id}">WiggLife →</button>
         <button class="text" data-live="${p.id}" data-origin="${home.id}">${icon('sunrise',17)}${n.live}</button>
-        <button class="text" data-duo="${p.id}">${t('Vies parallèles','Parallel lives','Vidas paralelas')}</button></div>
+        <button class="text" data-duo="${p.id}">${t('Vies parallèles','Parallel lives','Vidas paralelas')}</button>
+        ${other!==p?`<button class="text" data-vs="${p.id}">${icon('scale',16)}${t('Comparer avec','Compare with','Comparar con')} ${esc(other.name)}</button>`:''}</div>
         </div></article>`
     }).join('')||`<p class="surface">${t('Aucun résultat. Vérifie le périmètre, le métier et tes priorités.','No results. Check scope, sector and priorities.','Sin resultados. Revisa el ámbito, el sector y tus prioridades.')}</p>`
     if(list.length>limit){
       $('#matches').insertAdjacentHTML('beforeend',`<button class="pill" id="further">+ ${t('Voir plus','Show more','Ver más')}</button>`)
-      $('#further').onclick=()=>{limit+=8;display()}
+      $('#further').onclick=()=>{limit+=8;display(fork);$$('.match')[limit-8].querySelector('[data-open]').focus()}
     }
     $$('[data-hub]').forEach(b=>b.onclick=()=>go('community',b.dataset.hub))
     $$('[data-duo]').forEach(b=>b.onclick=()=>go('parallel',home.id,false,{to:b.dataset.duo}))
     $$('[data-pair]').forEach(b=>b.onclick=()=>go('compare',home.id,false,{to:b.dataset.pair}))
+    $$('[data-vs]').forEach(b=>b.onclick=()=>go('compare',all[0].p.id,false,{to:b.dataset.vs}))
   }
-  $('#jump-results').onclick=()=>$('#match-count').scrollIntoView()
-  $('#method').onclick=()=>popup(labels.explain,`<div class="stack"><p>${proof}</p><p>${method}</p><p>${labels.flags}</p></div>`)
+  const jump=selector=>{$(selector).focus({preventScroll:true});$(selector).scrollIntoView({block:'start'})}
+  $('#jump-results').onclick=()=>jump('#match-count')
+  $('#profile-jump').onclick=()=>jump('#calculator')
+  $('#abroad').onchange=e=>{s.abroad=e.target.checked;display()}
+  $('#method').onclick=()=>popup(labels.explain,`<div class="stack"><p>${proof}</p><p>${method}</p><p>${labels.flags}</p>
+   <details><summary>${n.source}</summary>${['climate','languages','ppp','fx','net','homicide','school','health','air','renewables'].map(citation).join('')}</details></div>`)
   if($('#copy-life'))$('#copy-life').onclick=()=>{
-    s.budget=Math.ceil(currentBudget.total)
+    s.budget=currentBudget.total
     s.max=spendable
     $('#budget').value=s.budget;$('#max').value=s.max
     notify(t('Dépenses hors installation. Plafond après épargne et hausse prévue.','Spending excludes moving costs. Cap after savings and expected cost increase.','Gastos sin mudanza. Límite tras el ahorro y la subida prevista.'))
@@ -226,7 +282,7 @@ export async function compass({stage,search,go,popup,notify}){
   }
   $('#life').onclick=()=>go('compare',plan.origin)
   $('#origin').onclick=()=>search(p=>{base=p;plan.origin=p.id;display()},{title:labels.base,pool:cities})
-  $('#tune').onclick=()=>{$('#priorities').open=true;$('#priorities').scrollIntoView()}
+  $('#tune').onclick=()=>{$('#priorities').open=true;jump('#priorities summary')}
   $('#goal').onchange=e=>{s.goal=e.target.value;s.weight={};weights();display()}
   $('#family').onchange=e=>{plan.style=e.target.value;s.weight={};weights();display()}
   $('#scope').onchange=e=>{s.scope=e.target.value;allowances();display()}
@@ -240,7 +296,13 @@ export async function compass({stage,search,go,popup,notify}){
     el.ariaPressed=String(s.langs.includes(k));display()
   })
   for(const k of ['cold','hot','light','call','budget','max'])$('#'+k).oninput=e=>{
-    s[k]=e.target.validity.valid?+e.target.value:''
+    s[k]=e.target.validity.valid&&e.target.value!==''?+e.target.value:''
+    if(s.cold>s.hot){
+      const other=k==='cold'?'hot':'cold'
+      s[other]=s[k]
+      $('#'+other).value=s[k]
+      $('#out-'+other).textContent=s[k]
+    }
     if($('#out-'+k))$('#out-'+k).textContent=s[k]
     display()
   }
