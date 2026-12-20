@@ -90,3 +90,30 @@ Les dates ne quittent pas la page et ne sont pas incluses dans les liens ou les 
 Le contrôle `--cache` vérifie désormais 39 empreintes distinctes, les extraits documentaires de Kyoto et 14 extraits supplémentaires pour le Royaume-Uni et l’Union européenne. Les dates de publication inconnues restent nulles. En complément des commandes précédentes, exécuter `python world/tools/test_review.py ../sources/axe.js` avec le pilote local. Le test compare les résultats à un second calcul exhaustif sur 1 860 combinaisons de dates et traite séparément une journée isolée, un long intervalle, une inversion et un chevauchement.
 
 Les 795 routes ont de nouveau été parcourues dans Chromium. Les 1 860 comparaisons concordent. Les trois parcours ciblés du Portugal, du Royaume-Uni et de Kyoto ont réussi en français à 1 366 px, en espagnol à 360 px et en anglais à 768 px. Le contrôle inclut l’export réel du mémo et le retour au passage. Les six états du calculateur et de la note britannique n’ont déclenché aucune alerte axe-core WCAG A/AA sur la version contrôlée. Ces tests vérifient le calcul défini ici, sans constituer une comparaison des décisions individuelles des consulats.
+
+## Nouvelle édition des carnets de ville · 20 décembre 2026
+
+Cette édition remplace la lecture de trois chroniques dans le pilote. Les constats précédents sur les montants, les textes et les occurrences décrivent toujours les archives originales. Leurs fichiers et leurs URL historiques sont conservés. Une correction du lecteur ne corrige donc pas les anciennes pages accessibles par une URL directe.
+
+- [Rio de Janeiro](/world/?lang=fr&view=reader&story=rio-de-janeiro) invite à choisir une sortie de General Osório. MetrôRio documente les accès A et E, les ascenseurs, les panneaux d’Alice Klesck et la correspondance avec le BRT à Jardim Oceânico. L’histoire des ardoises des peintres est attribuée à Riotur. Aucun classement photographique ne figure dans l’entrée ou le récit.
+- [Kyoto](/world/?lang=fr&view=reader&story=kyoto) distingue le sanctuaire de la pagode. La recommandation d’itinéraire et la durée indicative de marche proviennent du guide municipal. La scène de laboratoire s’appuie sur le passage « One day in February of 1985 » du [récit de Koichi Tanaka](https://www.nobelprize.org/prizes/chemistry/2002/tanaka/biographical/). Les références de l’ancien erratum sur Shimadzu et le titre de bus expiré se retrouvent en fin de récit.
+- [Bangkok](/world/?lang=fr&view=reader&story=bangkok) s’appuie sur [la présentation de l’opérateur](https://www.chaophrayaexpressboat.com/?lang=en) et [ses lignes voyageurs](https://www.chaophrayaexpressboat.com/chaophrayaexpressboat?lang=en). La grille datée du 23 novembre 2026 affiche 23 et 32 THB pour les lignes jaune et rouge entre Nonthaburi et Sathorn en semaine. L’écart simulé vaut deux billets par jour multipliés par 9 THB et par le nombre de jours. Il exclut les correspondances et les réductions. Ni les horaires du retour ni la disponibilité d’un service précis ne sont garantis.
+
+Les rencontres d’ouverture sont imaginées. Les trois images de couverture sont signalées comme générées. Les montants, classements de sécurité, droits de séjour et affirmations médicales des trois anciennes éditions sont écartés du nouveau texte en l’absence de preuves suffisantes. Aucun loyer, salaire ou budget mensuel local n’est déduit de ces récits.
+
+### Maintenance
+
+Les accroches dans `edition-leads.js` alimentent les fiches et le lecteur. `city-editions.js` génère les textes et recalcule leurs mentions par thème dans la bibliothèque. Les sources sont identifiées par paragraphe. Les autres données proviennent de `street-sources.js` et `data/reading-sources.json`. Lors d’une mise à jour des tarifs, relever les montants, trajets, sens et dates, réviser les trois langues, le calcul et ses tests, puis renouveler l’empreinte seulement après lecture. La date de consultation est distincte de celle du document.
+
+`audit_claims.py` examine les 795 textes historiques. Le lexique « le plus photographié » apparaît 24 fois dans les trois langues réunies. Les éditions de Rio et six retouches trilingues ciblées, plus celle de Málaga en espagnol et ses deux variantes, suppriment ces formulations dans le pilote. Deux autres retouches concernent la sécurité nocturne à George Town et les promesses de réservation sans risque dans le guide étudiant. Les liens commerciaux gardent leur signalement. Les expressions relevées par l’outil peuvent être des négations, des citations ou des formulations anodines. Les autres comparaisons mondiales, promesses de sécurité et garanties financières restent à examiner individuellement.
+
+```bash
+python world/tools/audit_claims.py --csv /tmp/wigg-claims.csv
+python world/tools/check_editions.py --boats ../cinema/edito --axe ../sources/axe.js
+```
+
+`--boats` accepte les deux pages HTML brutes nommées `boat` et `boats`. Ces copies locales et axe-core sont facultatifs et exclus du dépôt. Les 41 empreintes du contrôle d’archives ont été reproduites séparément. Les deux pages de la compagnie passent le contrôle des empreintes et extraits. Dans Chromium, les neuf lectures ciblées ont passé les vérifications clavier, liens HTTPS, calculs et axe-core WCAG 2.0/2.1 A/AA en français à 1 366 px, espagnol à 360 px et anglais à 768 px. Un contrôle distinct des 315 fichiers du catalogue a vérifié les retouches sur neuf titres par langue, la conservation du nombre de liens sponsorisés et le retrait des expressions visées hors des originaux de Rio.
+
+Le premier parcours de la bibliothèque vers le globe a rencontré une erreur `repin` pendant les changements de l’atlas. Le passage par `#storymap` a été rejoué en espagnol à 360 px sans erreur. Ces contrôles ne couvrent ni un appareil physique ni une vérification exhaustive de toutes les affirmations de l’archive.
+
+La traversée complète du lecteur pendant le développement a terminé ses 795 parcours sans erreur détectée par `test_readers.py`. Elle relève 17 liens sponsorisés dans six documents par langue. Un lien affiché et étiqueté ne prouve ni le maintien de l’affiliation ni l’attribution d’une commission.

@@ -2,12 +2,12 @@ import {t,esc,fetchJSON} from './catalog.js'
 
 const notes={
  'rio-transit':{
-  place:'rio-de-janeiro',match:/(?:mais pas|but not|pero no la) Barra da Tijuca/i,
+  place:'rio-de-janeiro',match:/Jardim Oceânico/i,
   title:t('Rio · Le métro dessert Barra da Tijuca',
     'Rio · The metro serves Barra da Tijuca','Río · El metro llega a Barra da Tijuca'),
-  text:t('Le passage sur la desserte du métro est erroné. MetrôRio place Jardim Oceânico / Barra da Tijuca sur la ligne 4 et indique la correspondance avec le BRT par l’accès C. L’opérateur donne aussi Pavuna comme terminus de la ligne 2. Vérifie le trajet jusqu’à ton adresse précise.',
-    'The description of metro coverage is incorrect. MetrôRio lists Jardim Oceânico / Barra da Tijuca on Line 4 and the BRT connection at entrance C. The operator also identifies Pavuna as a terminus of Line 2. Check the last leg to your address.',
-    'La descripción de la cobertura del metro es incorrecta. MetrôRio sitúa Jardim Oceânico / Barra da Tijuca en la línea 4 y señala la conexión con el BRT por el acceso C. También identifica Pavuna como terminal de la línea 2. Comprueba el último tramo hasta tu dirección.')
+  text:t('La desserte indiquée dans l’ancienne édition était erronée. MetrôRio place Jardim Oceânico / Barra da Tijuca sur la ligne 4 et indique la correspondance avec le BRT par l’accès C. L’opérateur donne aussi Pavuna comme terminus de la ligne 2. Vérifie le trajet jusqu’à ton adresse précise.',
+    'The archived edition gave an incorrect account of metro coverage. MetrôRio lists Jardim Oceânico / Barra da Tijuca on Line 4 and the BRT connection at entrance C. The operator also identifies Pavuna as a terminus of Line 2. Check the last leg to your address.',
+    'La cobertura del metro se describía mal en la edición anterior. MetrôRio sitúa Jardim Oceânico / Barra da Tijuca en la línea 4 y señala la conexión con el BRT por el acceso C. También identifica Pavuna como terminal de la línea 2. Comprueba el último tramo hasta tu dirección.')
  },
  'japan-remote':{
    place:'tokyo',match:/Il n'existe pas de visa digital nomad officiel au Japon|There is no official digital nomad visa in Japan|No existe visado específico para nómadas digitales en Japón|10 millions de yens|10 million yen|10 millones de yenes/i,
@@ -70,4 +70,44 @@ export async function corrections(key){
     }
   }
   return {html,annotate}
+}
+
+// Narrow, reviewed edits to the pilot reader only. The original source, its
+// checksum and the searchable evidence record remain available for review.
+export function editArchive(key,html){
+  switch(key){
+    case 'malaga':return html.replace(/, très photographié| and is extensively photographed| y uno de los espacios más fotografiados de Málaga/,'')
+    case 'study-abroad-practical-guide-2026':return html
+      .replace(/(?:Réserver à distance sans risque|Booking remotely without the risk|Reservar a distancia sin riesgo)[^<]*/,t(
+        'Avant de payer, vérifie les conditions de remboursement et la procédure de contestation. Garde une copie du contrat.',
+        'Before you pay, check the refund policy and dispute process. Keep a copy of the contract.',
+        'Antes de pagar, comprueba las condiciones de reembolso y el procedimiento de reclamación. Guarda una copia del contrato.'))
+      .replace(/ (?:sans risque|without risk|sin riesgo)\./,'.')
+    case 'george-town':return html.replace(/<p>George Town (?:est très sûre|is one of the safer cities|es una de las ciudades más seguras)[^<]*<\/p>/,t(
+      '<p>Pour choisir où vivre à George Town, renseigne-toi sur les trajets du soir. Quel chemin prendrais-tu entre ton arrêt et ton logement une fois les magasins fermés ?</p>',
+      '<p>When choosing where to live in George Town, look into evening travel. Which route would you take from your stop to your home after the shops close?</p>',
+      '<p>Para elegir dónde vivir en George Town, infórmate sobre los trayectos nocturnos. ¿Por dónde irías de la parada a casa una vez cerradas las tiendas?</p>'))
+    case 'miami':return html.replace(/Capitman (?:saved one of the world|a sauvé l&#x27;un des ensembles|salvó uno de los conjuntos)[^<]*?(?:plus photographiés des États-Unis — et|most photographed in America — and|más fotografiados de América — y)/,t(
+      'Capitman a défendu le quartier Art déco. Celui-ci',
+      'Capitman defended the Art Deco district. The neighbourhood',
+      'Capitman defendió el barrio art déco. Hoy el barrio'))
+    case 'munich':return html.replace(/[^<.]*?(?:plus photographié de Munich|most photographed spot after Marienplatz|más fotografiado de Múnich)[^<]*/,t(
+      ' Vérifie sur le site de la ville si la pratique est autorisée avant de t’y rendre.',
+      ' Check with the city whether surfing is permitted before you go.',
+      ' Consulta con el ayuntamiento si está permitido surfear antes de ir.'))
+    case 'phuket':return html.replace(/(?:Les <strong>îles Phi Phi|The <strong>Phi Phi Islands|Las <strong>islas Phi Phi)<\/strong>[^<]*?(?:pour une bonne raison|for good reason|con razón)\./,t(
+      'Pour les îles Phi Phi, demande quel est le quai de départ et si la traversée est maintenue ce jour-là.',
+      'For the Phi Phi Islands, check which pier to use and whether boats are running that day.',
+      'Para las islas Phi Phi, pregunta por el muelle de salida y confirma que haya servicio ese día.'))
+    case 'mexico-city':return html.replace(/(?:Le|The|El) <strong>Museo Soumaya<\/strong>[^<]*?(?:plus photographiés|most photographed|más fotografiados)[^<]*/,t(
+      'Pour le Museo Soumaya, vérifie les horaires et les conditions d’entrée auprès du musée.',
+      'For the Museo Soumaya, check opening hours and entry conditions with the museum.',
+      'Consulta con el Museo Soumaya los horarios y las condiciones de entrada.'))
+    case 'hoi-an':return html.replace(/\(Chùa Cầu\) (?:est le symbole|es el símbolo|is Hội An)[^.<]*\./,t(
+      '(Chùa Cầu) est un symbole de Hội An.',
+      '(Chùa Cầu) is a symbol of Hội An.',
+      '(Chùa Cầu) es un símbolo de Hội An.'))
+    case 'study-abroad-europe-erasmus-2026':return html.replace(/ \((?:un des plus photographiés|one of the most photographed|uno de los más fotografiados)[^)<]*\)/,'')
+    default:return html
+  }
 }

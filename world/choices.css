@@ -349,3 +349,95 @@
  .matchmaking #together {padding:6px 10px}
  .matchmaking #inspect-city {padding-block:5px}
 }
+
+/* Search first, detailed profile below the itinerary. Keep destination art
+   spacious, letting the facts flow into a separate column at large widths. */
+.life-layout.matchmaking {display:flex;flex-direction:column;align-items:stretch;gap:26px}
+.matchmaking .life-right {display:grid;gap:13px}
+.matchmaking #profile-jump {display:flex}
+.matchmaking #match-toolbar {gap:8px 18px;justify-content:start}
+.matchmaking #calculator {position:static;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:25px;padding:clamp(16px,2.4vw,36px);max-height:none;overflow:visible}
+.matchmaking #calculator h3 {font-size:20px;letter-spacing:-.025em}
+.matchmaking #calculator .stack {gap:14px}
+.matchmaking #calculator :is(label,.money-grid) {min-width:0}
+.matchmaking #jump-results {display:flex;grid-column:1/-1;justify-self:center;cursor:pointer}
+.matchmaking #origin {min-height:44px}
+.matchmaking #tune {min-height:36px}
+#life-receipt {gap:6px;border-color:#96ddb933;background:#04162185;padding-inline:16px}
+#life-receipt .wrap {gap:2px 18px}
+#life-receipt [data-adjust] {min-height:34px;text-align:left;color:var(--mint)}
+#life-receipt .quality {gap:7px}
+#life-receipt .chip {padding:8px 14px;font-size:13px}
+#matches .spotlight {grid-template-columns:46% minmax(0,1fr);gap:clamp(18px,2.2vw,36px)}
+#matches .spotlight .portrait {min-height:clamp(300px,24vw,390px);aspect-ratio:auto}
+#matches .spotlight .choice-city {padding:clamp(20px,2.4vw,44px)}
+#matches .spotlight .choice-city h3 {font-size:clamp(42px,5vw,85px);letter-spacing:-.06em}
+#matches .spotlight>.stack {align-content:center;gap:15px;padding-block:26px}
+#matches .match:not(.spotlight) {grid-template-columns:minmax(230px,26%) minmax(0,1fr);gap:30px}
+#matches .match:not(.spotlight) .portrait {aspect-ratio:1.75}
+#matches .match:not(.spotlight)>.stack {align-content:center}
+#matches .local-season {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));align-items:start;gap:14px;padding-block:16px}
+#matches .local-season b {font-weight:520;font-size:clamp(16px,1.35vw,25px);line-height:1.25;letter-spacing:-.035em;margin:4px 0}
+#matches .local-season small {display:block}
+#matches .local-season small:last-child {color:#b4cad7;font-size:11px}
+#matches .match .match-checks {display:grid;gap:5px;margin:0}
+#matches .match-checks button.text {display:inline-flex;font-size:14px;min-height:26px;justify-self:start;text-align:left}
+#matches .match .choices-actions {margin-top:0}
+#matches .choices-actions button[data-pair] {font-weight:550}
+#matches .spotlight .fit {font-size:14px}
+#matches .spotlight .choices-actions {column-gap:22px}
+#matches .portrait::before {background:linear-gradient(180deg,#07141c12 20%,#07141c34 42%,#04101aea 100%)}
+#matches #pivot {padding-block:22px}
+.matchmaking #matches .match .match-checks small,.matchmaking #matches .match .negative {font-size:14px}
+@media(min-width:801px) and (max-width:1080px){
+  .matchmaking #calculator {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .matchmaking #calculator>.stack:nth-child(3){grid-column:1/-1}
+  #matches .spotlight {grid-template-columns:39% minmax(0,1fr)}
+  #matches .spotlight .portrait {align-self:stretch}
+  #matches .match:not(.spotlight) .portrait {aspect-ratio:1.4}
+  #matches .spotlight>.stack {padding:18px 18px 18px 0}
+}
+@media(max-width:800px){
+  .matchmaking #calculator {grid-template-columns:minmax(0,1fr);gap:24px}
+  .matchmaking #match-toolbar {gap:6px 12px}
+  .matchmaking #match-toolbar #match-count {margin-right:auto}
+  .matchmaking #match-toolbar #profile-jump {margin-right:0}
+  .matchmaking #forks>.wrap {flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-block:3px 6px}
+  .matchmaking #forks>.wrap>* {white-space:nowrap;flex-shrink:0}
+  .matchmaking #forks .chip {font-size:12px;padding:7px 10px}
+  .matchmaking .life-right {gap:9px}
+  #matches .spotlight,#matches .match:not(.spotlight) {grid-template-columns:minmax(0,1fr);gap:10px}
+  #matches .spotlight .portrait {aspect-ratio:1.84;min-height:160px}
+  #matches .spotlight>.stack {padding:8px 17px 18px;gap:11px}
+  #matches .spotlight .choice-city h3 {font-size:clamp(33px,10vw,50px)}
+  #matches .match:not(.spotlight) .portrait {aspect-ratio:2.1}
+  #matches .local-season {gap:10px 16px}
+  #life-receipt {padding-inline:0;background:none}
+  #life-receipt .quality .chip {font-size:12px;padding:7px 10px}
+}
+.match-paths {margin:24px 0 2px;padding-bottom:24px;border-bottom:1px solid var(--hair)}
+.match-paths h3 {font-size:clamp(18px,1.5vw,26px);font-weight:550;letter-spacing:-.03em}
+.match-paths>div {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:15px 25px;margin-top:12px}
+.match-paths button {text-align:left;display:flex;align-items:center;gap:14px;min-width:0;min-height:84px;border-top:1px solid var(--hair);padding:11px 0}
+.match-paths button span {display:grid;gap:3px;overflow-wrap:anywhere}
+.match-paths button b {font-weight:520;font-size:clamp(18px,1.5vw,26px);letter-spacing:-.035em}
+.match-paths button img {width:clamp(65px,6.6vw,112px);aspect-ratio:1.04;object-fit:cover;border-radius:4px}
+.match-paths button svg {flex:none;margin-left:auto}
+.match-paths button[aria-pressed=true],.match-paths button:hover {border-color:var(--mint);color:var(--mint)}
+.match-paths>small {display:block;margin-top:4px;font-size:12px}
+@media(max-width:800px){
+ .match-paths>div {gap:4px 18px}
+ .match-paths button {padding:8px 0}
+ .match-paths button small {font-size:13px}
+ .matchmaking #match-toolbar #match-count {font-size:14px}
+ .matchmaking #match-toolbar {gap:5px 9px}
+ #life-search .wrap {flex-wrap:nowrap;overflow-x:auto;padding-block:2px;scrollbar-width:none}
+ #life-search .wrap button {white-space:nowrap;flex-shrink:0}
+ .matchmaking #match-toolbar #together {font-size:12px;padding:5px 8px}
+}
+
+#life-receipt {scroll-margin-top:12px}
+@media(max-width:800px){
+ #life-search .wrap,.matchmaking #forks>.wrap{flex-wrap:wrap;overflow-x:visible;gap:6px}
+ #life-search .wrap button,.matchmaking #forks>.wrap>*{flex-shrink:1;white-space:normal;min-height:36px}
+}

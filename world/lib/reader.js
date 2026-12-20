@@ -1,7 +1,7 @@
 import {lenses,focusName,readingFiles,guideSources,marker,bindLens,bindReview,navigatorBar} from './reading.js'
-import {corrections} from './editorial.js'
+import {corrections,editArchive} from './editorial.js'
 import {supported,walk} from './street-entry.js'
-import {sets} from './street-places.js'
+import {prepareEditions,editionHTML,bindEdition,sourceDate} from './city-editions.js'
 import {$, $$, names as n, lang, t, icon, esc, button, db, parent, normalize, fetchJSON, mark, store, photo, dayKey, seed} from './catalog.js'
 import {observations,thermal,bindThermal} from './facts.js'
 
@@ -18,16 +18,20 @@ export async function readView({stage,go,popup},archive=false){
   stage.replaceChildren(host)
   host.innerHTML='<div class="loading">WiggMap</div>'
   try{
-    const [library,[reading,sources]]=await Promise.all([index||fetchJSON('./library/'+lang+'.json'),readingFiles()])
-    index=library
+    const [library,[archiveReading,sources]]=await Promise.all([index||fetchJSON('./library/'+lang+'.json'),readingFiles()])
+    const current=prepareEditions(library,archiveReading,sources)
+    index=current.library
+    const reading=current.reading
     if(!host.isConnected)return
     if(archive||!key)return browse(host,reading,go)
     const article=Object.hasOwn(index,key)?index[key]:null
     if(!article&&!db[key])return browse(host,reading,go)
     const p=article?db[article.place||key]:parent(db[key])
+    const edition=editionHTML(key)
     let html,review
     if(article){
-      ;[html,review]=await Promise.all([fetchJSON('./library/'+key+'-'+lang+'.json'),corrections(key)])
+      ;[html,review]=await Promise.all([edition||fetchJSON('./library/'+key+'-'+lang+'.json'),corrections(key)])
+      if(!edition)html=editArchive(key,html)
     }else{
       const data=await fetchJSON('/data/details'+(lang==='en'?'':'-'+lang)+'/'+parent(p).id+'.json')
       html=data.article.split(/\n+/).map(line=>{
@@ -46,8 +50,10 @@ export async function readView({stage,go,popup},archive=false){
     const next=Object.keys(index).filter(k=>!!index[k].place===!!article?.place)
     const related=p?parent(p).children.filter(k=>k.id!==key&&index[k.id]):[]
     const following=related[0]?.id||next[(next.indexOf(key)+1)%next.length]
+    const notes=`<div id="reading-review"></div>${review?.html||''}${p?guideSources(parent(p),sources):''}`
+    const imageLabel=edition?t('Illustration générée','Generated illustration','Ilustración generada'):t('Illustration','Illustration','Ilustración')
     document.title=caption+' · WiggMap'
-    host.innerHTML=`<article class="reader">
+    host.innerHTML=`<article class="reader${edition?' dispatch':''}">
       <div class="spread wrap reading-head">
         <button class="pill" data-nav="archive">${icon('book-open',17)}${title}</button>
         <div class="flex">${depth>.03&&depth<.98?`<button id="resume-reading" class="chip">${readOn} ${Math.round(depth*100)}%</button>`:''}
@@ -55,7 +61,7 @@ export async function readView({stage,go,popup},archive=false){
       <header class="spread portrait-lede">${photo(article||p,'',true)}
         <div><div class="eyebrow">WiggMap · ${marker(key,article)}</div>
         <h1>${esc(caption)}</h1>
-        <div class="wrap"><b>Wigg</b> · ${article?.date||t('Archive','Archive','Archivo')} · ~${minutes} min · ${t('Illustration','Illustration','Ilustración')}</div></div></header>
+        <div class="wrap"><b>Wigg</b> · ${article?.date||t('Archive','Archive','Archivo')} · ~${minutes} min · ${imageLabel}</div></div></header>
       <div class="book-grid">
         <aside class="book-side stack"><button class="text accent" id="contents">${icon('list',19)}${book}</button>
           <button class="text" id="magnify" aria-pressed="false">${icon('scan',18)}${focusName}</button>
@@ -65,22 +71,31 @@ export async function readView({stage,go,popup},archive=false){
 
         </aside>
         <div class="book-flow">
-          <div class="origin-note">${icon('info',17)}<small>${warning}</small></div>
-          <div id="reading-review"></div>${review?.html||''}${p?guideSources(parent(p),sources):''}
+          <div class="origin-note">${icon('info',17)}<small>${edition?sourceDate:warning}</small></div>
+          ${edition?'':notes}
           ${navigatorBar()}<section id="chapter">${html}</section>
+          ${edition?notes:''}
           ${p?`<section class="surface" id="context"><h2>${details}</h2>${thermal(p)}${observations(p,true)}</section>`:''}
           <button data-read="${following}" class="next-read">${photo(index[following])}<span>${esc(index[following].title)}</span>${icon('arrow-right')}</button>
         </div>
       </div>
       <progress id="progress" max="1" value="0" aria-label="${readOn}"></progress></article>`
+    if(edition){
+      const actions=document.createElement('nav')
+      actions.className='dispatch-actions'
+      actions.ariaLabel=t('Prolonger le récit','Explore further','Seguir explorando')
+      const side=$('.book-side',host)
+      for(const b of $$('[data-open],[data-nav],[data-live]',side))actions.append(b)
+      $('#chapter',host).after(actions)
+    }
     if(p)bindThermal($('#context'),p)
     if(supported(p)){
       const street=document.createElement('button')
       street.className='text accent'
       street.id='reader-walk'
-      street.innerHTML=icon('map-pin',17)+t('Marcher','Walk','Pasear')+' · '+sets[p.id].name+' ↗'
+      street.innerHTML=icon('map-pin',17)+t('Entrer dans','Step into','Entrar en')+' '+esc(p.name)+' ↗'
       street.onclick=()=>walk(go,p)
-      $('.book-side').append(street)
+      $('.book-side').prepend(street)
     }
     const chapter=$('#chapter'),sections=$$('h2,h3',chapter)
     const paid=$$('a[rel~="sponsored"]',chapter)
@@ -114,7 +129,8 @@ export async function readView({stage,go,popup},archive=false){
       if(pos>.02)timer=setTimeout(()=>store.write('reading',{key,lang,depth:pos,title:caption}),350)
     }
     addEventListener('scroll',track,{passive:true})
-    bindReview({chapter,key,place:p?parent(p):null,patterns:reading.patterns,sources,popup,title:caption,date:article?.date})
+    if(edition)bindEdition(chapter)
+    if(!edition||key==='kyoto')bindReview({chapter,key,place:p?parent(p):null,patterns:reading.patterns,sources,popup,title:caption,date:article?.date})
     review?.annotate(chapter)
     bindLens(chapter,reading.patterns)
     dispose=()=>{clearTimeout(timer);removeEventListener('scroll',track)}
@@ -135,7 +151,7 @@ function browse(host,reading,go){
   host.innerHTML=`<section class="page-heading spread"><div><div class="eyebrow">WiggMap · ${books.length}</div><h1>${title}<em>.</em></h1></div>
      <button class="pill" data-nav="stories">${icon('book-open',17)}${t('Premières lignes','Opening lines','Primeras líneas')}</button></section>
      <div class="library-tools">
-     ${prior?.title&&prior.lang===lang&&prior.depth<.98&&(index[prior.key]||db[prior.key])?`<button class="text accent continue-book" data-read="${esc(prior.key)}">${readOn} · ${esc(prior.title)}</button>`:''}
+     ${prior?.title&&prior.lang===lang&&prior.depth<.98&&(index[prior.key]||db[prior.key])?`<button class="text accent continue-book" data-read="${esc(prior.key)}">${readOn} · ${esc(index[prior.key]?.title||prior.title)}</button>`:''}
      <div class="library-controls"><input type="search" id="library-search" placeholder="${placeholder}" aria-label="${placeholder}">
      <select id="book-topic" aria-label="${focusName}" aria-describedby="topic-tip"><option value="">${focusName}</option>${labels.map(k=>`<option value="${k}">${lenses[k]}</option>`).join('')}</select></div>
      <small id="topic-tip">${tip}</small>
@@ -147,7 +163,7 @@ function browse(host,reading,go){
     $$('[data-set]').forEach(el=>el.ariaPressed=String(el.dataset.set===group))
     const q=normalize(input.value),topic=picker.value,at=labels.indexOf(topic)
     const list=books.filter(([k,a])=>(group==='all'||group===category(k,a))&&
-      (!topic||reading.hits[k]?.[at])&&normalize(a.title+' '+(db[a.place]?.search||'')).includes(q))
+      (!topic||reading.hits[k]?.[at])&&normalize([a.title,a.lead,db[a.place]?.search].join(' ')).includes(q))
     if(topic)list.sort(([a],[b])=>reading.hits[b][at]-reading.hits[a][at])
     else if(!q&&list.length>1){
       // Rotate the cover each day, keeping the remaining index in its original order.

@@ -5,11 +5,11 @@ import {arc} from './planet.js'
 // the polar margins equally in the image and SVG, without moving any marker.
 export const point=p=>({x:(p.lon+180)*2,y:(70-p.lat)*2})
 export function state(row){
-  if(row.lines.some(l=>l.ok===null))return 'unknown'
+  if(!row.lines.length||row.lines.some(l=>l.ok===null))return 'unknown'
   return row.lines.some(l=>l.ok===false)?'trade':'yes'
 }
 const names={
-  yes:t('Tous les critères','All checks pass','Todos los criterios'),
+  yes:t('Sans écart','Checks pass','Sin diferencias'),
   trade:t('Compromis','Trade-offs','Concesiones'),
   unknown:t('À vérifier','Needs checking','Por verificar')
 }

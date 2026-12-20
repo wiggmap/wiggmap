@@ -57,14 +57,15 @@ export function budget(p,s=plan){
   const total=cents(expenses.reduce((n,k)=>n+values[k],0))
   const left=ready?cents(net-total):null
   const stress=ready?cents(net-total*(1+s.shock/100)):null
-  const end=ready?cents(values.cash-values.move+stress*s.months):null
+  const forecastReady=ready&&supplied('cash')&&supplied('move')
+  const end=forecastReady?cents(values.cash-values.move+stress*s.months):null
   const margin=ready?cents(stress-values.saving):null
   // Invert the stress scenario. Round a rent ceiling downward so that a displayed
   // ceiling never overstates affordability. A blank non-rent line remains a caveat.
   const ceiling=incomeKnown&&supplied('saving')?Math.floor((100*(net-values.saving)/(100+s.shock)-total+values.rent)*100+1e-7)/100:null
-  const gap=ready&&supplied('move')&&supplied('cash')?cents(Math.max(0,values.move-values.cash,values.move-values.cash-stress*s.months)):null
+  const gap=forecastReady?cents(Math.max(0,values.move-values.cash,values.move-values.cash-stress*s.months)):null
   const breakEven=ready&&supplied('move')&&values.move>0&&stress>0?Math.ceil(Math.round(values.move*100)/Math.round(stress*100)):null
-  return {values,net,total,left,stress,end,margin,withheld,missing,ratio,ready,incomeKnown,ceiling,gap,breakEven,hasGoal:supplied('saving'),empty:expenses.filter(k=>!supplied(k))}
+  return {values,net,total,left,stress,end,margin,withheld,missing,ratio,ready,forecastReady,incomeKnown,ceiling,gap,breakEven,hasGoal:supplied('saving'),empty:expenses.filter(k=>!supplied(k))}
 }
 // A seasonal plan occupies one home at a time. Compare the same 12 months
 // to staying in January's city, independent of the static forecast horizon.

@@ -1,9 +1,9 @@
 import { $, $$, names as n, t, icon, esc, mark, parent, db, cities, countries, photo, normalize, fetchJSON, lang } from './catalog.js'
-import {signal,ref,climate,context,latest,numeric,language,money,missing,citation} from './facts.js'
+import {signal,ref,climate,context,latest,numeric,language,money,missing,citation,label} from './facts.js'
 import {distance} from './planet.js'
 import {sectorQuery} from './work.js'
-import {plan,profiles,costRatio,budget} from './plan.js'
-import {compareFits,alternatives} from './decision.js'
+import {plan,profiles,costRatio,budget,priceLevel} from './plan.js'
+import {compareFits,alternatives,discoveryPaths} from './decision.js'
 import {pivots,warmerPivot} from './pivot.js'
 import {field} from './result-map.js'
 import {together,togetherTitle,street,walk} from './together.js'
@@ -46,7 +46,7 @@ const criterion={
 }
 const priorities=Object.keys(criterion)
 const purposes={
- explore:t('Découvrir','Explore','Explorar'),work:t('Changer de travail','Change jobs','Cambiar de trabajo'),
+ explore:t('Découvrir','Explore','Explorar'),work:t('Trouver un emploi','Find a job','Buscar empleo'),
  remote:t('Télétravailler','Remote work','Teletrabajar'),study:t('Étudier','Study','Estudiar'),retire:profiles.retire
 }
 const labels={
@@ -69,7 +69,12 @@ const labels={
  basket:t('Panier national indicatif · WDI 2024','Indicative national basket · WDI 2024','Cesta nacional indicativa · WDI 2024'),
  reason:t('Pourquoi cette ville ?','Why this city?','¿Por qué esta ciudad?')
 }
-const settings={goal:'explore',langs:[lang],job:'',budget:'',max:'',cold:5,hot:30,call:18,scope:'all',allow:[],required:false,allCalls:false,light:8,weight:{}}
+const relativeOptions={
+  '':t('Pas de limite relative','No relative limit','Sin límite relativo'),
+  same:t('Prix ≤ pays de départ','Prices ≤ home country','Precios ≤ país de origen'),
+  less:t('Prix < pays de départ','Prices < home country','Precios < país de origen')
+}
+const settings={relative:'',goal:'explore',langs:[lang],job:'',budget:'',max:'',cold:5,hot:30,call:18,scope:'all',allow:[],required:false,allCalls:false,light:8,weight:{}}
 export function clearMatchBudget(){settings.budget='';settings.max=''}
 const option=(values,sel)=>Object.entries(values).map(([v,text])=>`<option value="${v}" ${v===sel?'selected':''}>${text}</option>`).join('')
 const tiers=[t('Ignorer','Ignore','Omitir'),t('Bonus','Bonus','Extra'),t('Souhait','Preference','Preferencia'),t('Important','Important','Importante'),t('Prioritaire','Top priority','Prioritario')]
@@ -78,12 +83,13 @@ const proof=t('On regarde tes priorités de la plus forte à la plus faible. À 
  'Revisamos de mayor a menor prioridad. En cada nivel se prefieren más coincidencias confirmadas y luego menos discrepancias. Los datos ausentes siguen pendientes. Desempata la distancia. Ajusta las prioridades sugeridas para tu proyecto y hogar.')
 const status=ok=>ok===true?t('Oui','Yes','Sí'):ok===false?t('Non','No','No'):t('À vérifier','Check','Por verificar')
 const abroad=t('Changer de pays','Move abroad','Cambiar de país')
-const exact=t('Tous les critères confirmés','All checks pass','Todos los criterios confirmados')
+const exact=t('Sans compromis mesuré','All measured checks pass','Sin concesiones medidas')
 const budgetHint=t('Remplis les deux montants mensuels pour comparer les niveaux de prix.','Enter both monthly amounts to compare price levels.','Indica ambos importes mensuales para comparar los precios.')
 const method=t('Budget actuel × rapport des niveaux de prix nationaux (PPA de consommation / taux de change officiel, Banque mondiale 2024). Ce repère ne prévoit pas le loyer local. Les pourcentages nationaux décrivent un contexte, pas une école, une assurance ou une vitesse de connexion. Le critère métier exige un mot présent dans le guide national.',
  'Current spending × relative national price levels (household PPP / official exchange rate, World Bank 2024). This cannot predict local rent. National percentages describe context, not a particular school, insurance policy or internet speed. The job signal uses text in the national guide.',
  'Gasto actual × relación entre niveles de precios nacionales (PPA de consumo / tipo de cambio oficial, Banco Mundial 2024). No predice el alquiler local. Los porcentajes nacionales describen un contexto, no una escuela, seguro o velocidad de conexión. El criterio laboral busca palabras en la guía nacional.')
 function baseWeight(key){
+  if(settings.searching&&['climate','light','language'].includes(key))return 0
   if(key==='net'&&settings.goal==='remote'||key==='school'&&(settings.goal==='study'||plan.style==='family')||key==='health'&&(plan.style==='retire'||settings.goal==='retire')||key==='job'&&settings.goal==='work')return 4
   if(['net','health','school','sea','relief','air','renewables','homicide'].includes(key))return 0
   if(key==='call'||key==='near')return plan.style==='family'?2:0
@@ -93,6 +99,13 @@ let sectorIndex,outdoors
 // Like the profile, these two reversible experiments survive a trip to a city
 // and back in the same document. Nothing enters the URL or browser storage.
 let decisive='',previousCold=null
+// The common WDI year covers households nationally. Never label this a
+// local price or use it to predict a salary, rent or individual job offer.
+function priceIndex(ratio){
+  if(ratio==null)return missing
+  if(ratio===1)return t('Identiques','Same level','Iguales')
+  return (ratio<1?'−':'+')+numeric(Math.abs(1-ratio)*100,1)+' %'
+}
 export function evaluate(p,dates,home){
   const s=settings,scope=parent(p)
   if(s.scope==='verified'&&!s.allow.includes(scope.id)||s.scope==='eu'&&!eu.has(scope.iso))return
@@ -101,10 +114,13 @@ export function evaluate(p,dates,home){
     const w=s.weight[key]??baseWeight(key)
     if(w)lines.push({key,w,ok,detail,source})
   }
-  const ratio=costRatio(home,p)
+  const ratio=priceLevel(home)&&priceLevel(p)?costRatio(home,p):null
   if(+s.budget>0&&+s.max>0){
     const projected=ratio?+s.budget*ratio:null
-    add('cost',projected===null?null:projected<=s.max,projected?'≈ '+money(projected,plan.currency,2)+' / '+money(+s.max,plan.currency,2):missing,labels.basket)
+    add('cost',projected===null?null:projected<=s.max,projected?'≈ '+money(projected,plan.currency)+' / '+money(+s.max,plan.currency):missing,labels.basket)
+  }else if(s.relative){
+    const same=s.relative==='same'
+    add('cost',ratio==null?null:same?ratio<=1:ratio<1,priceIndex(ratio)+' · '+relativeOptions[s.relative],labels.basket)
   }
   const temp=climate(p)?.months
   add('climate',temp?Math.min(...temp)>=s.cold&&Math.max(...temp)<=s.hot:null,
@@ -130,7 +146,7 @@ export function evaluate(p,dates,home){
   const rad=Math.PI/180
   const length=Math.round(1440/Math.PI*Math.acos(Math.min(1,Math.tan(rad*Math.abs(p.lat))*Math.tan(rad*23.44))))
   add('light',length>=s.light*60,h(length)+' · ≥ '+s.light+' h',t('Solstice à horizon plat','Level horizon at solstice','Solsticio en horizonte plano'))
-  const at=dates.map(ts=>times(p.zone).format(ts))
+  const at=s.allCalls||(s.weight.call??baseWeight('call'))?dates.map(ts=>times(p.zone).format(ts)):[]
   const ok=at.filter(time=>time>='08:00'&&time<'22:00').length
   if(s.allCalls&&ok<12)return
   add('call',ok===12,ok+'/12 · '+[...new Set(at)].join(' / '),'IANA · 08–22')
@@ -154,19 +170,23 @@ export async function compass({stage,search,go,popup,notify}){
   const languages=[...new Set(cities.flatMap(p=>context(p).languages))].sort()
   const langOptions=languages.map(l=>`<button class="chip" data-speech="${l}" aria-pressed="${s.langs.includes(l)}">${esc(language(l))}</button>`).join('')
   holder.innerHTML=`<section class="page-heading match-lead"><div class="match-question"><div class="eyebrow">WiggMatch</div>
-    <h1>${t('Où te sentir <em>chez toi ?</em>','Where feels like <em>home?</em>','¿Dónde sentirte <em>en casa?</em>')}</h1>
+    <h1>${t('Et si tu vivais <em>ailleurs ?</em>','What if you lived <em>elsewhere?</em>','¿Y si vivieras <em>en otro lugar?</em>')}</h1>
     ${prompt()}</div><div id="city-field"></div></section>
     <div id="life-receipt" role="status"></div>
     <div class="life-layout matchmaking">
-    <aside class="surface stack" id="calculator" tabindex="-1"><button class="pill" id="origin"></button>
+    <aside class="surface stack" id="calculator" tabindex="-1">
+    <div class="stack match-profile"><h3>${t('Mon point de départ','My starting point','Mi punto de partida')}</h3>
+    <button class="pill" id="origin"></button>
     <label class="flex"><input type="checkbox" id="abroad" ${s.abroad?'checked':''}>${abroad}</label>
     <div class="money-grid"><label>${labels.goal}<select id="goal">${option(purposes,s.goal)}</select></label><label>${labels.lives}<select id="family">${option(profiles,plan.style)}</select></label></div>
-    <div class="stack"><div class="spread"><b>${criterion.cost} · ${plan.currency}</b><button class="text accent" id="life">WiggLife →</button></div>
+    <label>${labels.keywords}<input id="profession" maxlength="60" autocomplete="off" placeholder="${t('Robotique','Robotics','Robótica')}" value="${esc(s.job)}"></label>
+    <label class="flex"><input type="checkbox" id="industry" ${s.required?'checked':''}>${labels.only}</label></div>
+    <div class="stack"><div class="spread"><h3>${criterion.cost} · ${plan.currency}</h3><button class="text accent" id="life">WiggLife →</button></div>
     <div class="money-grid">${[['budget',labels.goods],['max',labels.limit]].map(([k,l])=>`<label>${l}<input type="number" id="${k}" autocomplete="off" inputmode="decimal" step="0.01" min="0.01" max="99999999" value="${esc(s[k])}" placeholder="—"></label>`).join('')}</div>
+    <label>${t('À défaut de deux montants','Without both amounts','Si faltan importes')}<select id="relative">${option(relativeOptions,s.relative)}</select></label>
     <small>${labels.basket}</small><small id="cost-hint">${budgetHint}</small>
     ${currentBudget.ready&&currentBudget.total>0&&spendable>0?`<button id="copy-life" class="chip">${t('Utiliser le budget commun','Use shared budget','Usar presupuesto común')} · WiggLife</button>`:''}</div>
-    <label>${labels.keywords}<input id="profession" maxlength="60" autocomplete="off" placeholder="${t('Robotique','Robotics','Robótica')}" value="${esc(s.job)}"></label>
-    <label class="flex"><input type="checkbox" id="industry" ${s.required?'checked':''}>${labels.only}</label>
+    <div class="stack"><h3>${t('Mes préférences','My preferences','Mis preferencias')}</h3>
     <details><summary>${criterion.language} · <span id="lang-list"></span></summary><div class="wrap">${langOptions}</div></details>
     <details open><summary>${criterion.climate} · °C</summary><div class="stack">${range('cold',labels.cold,-20,22)}${range('hot',labels.hot,12,42)}${range('light',criterion.light,6,12)}</div></details>
     <details id="permits"><summary>${labels.entry}</summary><div class="stack">
@@ -177,12 +197,14 @@ export async function compass({stage,search,go,popup,notify}){
     <small>${t('Heure au départ · premier dimanche des 12 prochains mois, entre 8 h et 22 h à destination.','Home hour · first Sunday of the next 12 months, 08:00 to 22:00 at destination.','Hora de origen · primer domingo de los próximos 12 meses, de 8 a 22 en destino.')}</small>
     <label class="flex"><input type="checkbox" id="every" ${s.allCalls?'checked':''}>12/12</label></div></details>
     <details id="priorities"><summary>${labels.weights}</summary><small>${proof}</small><div id="weights"></div></details>
-    <small>${method}</small><button class="chip" id="jump-results"></button></aside>
+    </div><button class="chip" id="jump-results"></button></aside>
     <section class="life-right stack"><div class="spread wrap" id="match-toolbar"><h3 id="match-count" aria-live="polite" tabindex="-1"></h3><button class="text" id="tune">${icon('sliders-horizontal',17)}${labels.weights}</button><button class="chip" id="profile-jump">${t('Mon profil','My profile','Mi perfil')}</button>
     <button class="pill" id="together">${icon('users',17)}<span>${togetherTitle}<span id="pair-total"></span></span></button>
     <button class="round" id="method" aria-label="${labels.explain}" title="${labels.explain}">${icon('info',17)}</button></div>
     <div id="forks"></div>
     <div id="matches"></div></section></div>`
+  // Keep the result first for keyboard users too.
+  $('.matchmaking').append($('#calculator'))
   const pair=together({popup,notify,go})
   const drawField=field($('#city-field'),id=>{
     display(fork,id)
@@ -207,17 +229,28 @@ export async function compass({stage,search,go,popup,notify}){
   const month=new Intl.DateTimeFormat(lang,{month:'short',timeZone:'UTC'})
   const monthName=i=>month.format(Date.UTC(2020,i,1))
   const average=t('Moyennes mensuelles','Monthly averages','Medias mensuales')
-  const seasonSummary=(p,lines)=>{
-    const readings=climate(p)?.months
-    if(!readings||!lines.some(l=>l.key==='climate'))return ''
-    const light=lines.find(l=>l.key==='light')
-    const entry=(name,value)=>`<div><small>${name}</small><b>${value}</b></div>`
-    return `<section class="local-season" aria-label="${average}">
-      ${entry(t('Mois le plus froid','Coldest month','Mes más frío'),numeric(Math.min(...readings))+' °C')}
-      ${entry(t('Mois le plus chaud','Warmest month','Mes más cálido'),numeric(Math.max(...readings))+' °C')}
-      ${light?entry(t('Jour le plus court','Shortest day','Día más corto'),esc(light.detail.split(' · ')[0])):''}
-      <small>NOAA · 1991–2020${light?' · '+esc(light.source):''}</small>
-    </section>`
+  function highlights(p,lines,ratio){
+    const requested=k=>lines.some(l=>l.key===k)
+    const temp=climate(p)?.months
+    const coast=outdoors[p.id]?.sea
+    const facts=[]
+    const item=(title,value,source)=>facts.push(`<div><small>${title}</small><b>${esc(value)}</b><small>${esc(source)}</small></div>`)
+    if(requested('sea'))item(t('Distance à la mer','Coast distance','Distancia al mar'),coast==null?'—':coast>50?'> 50 km':'≈ '+numeric(coast)+' km','Natural Earth')
+    if(requested('climate'))item(average,temp?numeric(Math.min(...temp))+' – '+numeric(Math.max(...temp))+' °C':'—','NOAA · 1991–2020')
+    item(t('Prix nationaux','National prices','Precios nacionales')+' vs '+esc(parent(base).name),priceIndex(ratio),'WDI · 2024')
+    if(s.goal==='work'||s.job){
+      const unemployed=latest(p,'jobless')
+      item(t('Chômage national','National unemployment','Desempleo nacional'),label('jobless',unemployed),t('OIT','ILO','OIT')+' · WDI 2024')
+    }else if(requested('language'))item(criterion.language,context(p).languages.map(language).join(', ')||'—','CLDR 49')
+    return `<section class="local-season">${facts.join('')}</section>`
+  }
+  function nextChecks(p,ratio){
+    const work=s.goal==='work'||s.job
+    const net=+s.budget>0&&ratio?money(+s.budget*ratio,plan.currency):null
+    return `<div class="match-checks">
+      <small>${net?t('Net mensuel pour le même panier national, hors épargne','Monthly take-home for an equivalent national basket before savings','Neto mensual para una cesta nacional equivalente sin ahorro')+' ≈ '+net+'. '+t('Loyer local à vérifier.','Check local rent.','Verificar el alquiler local.'):t('Revenu nécessaire inconnu. Vérifie le loyer et ton budget local.','Income needed is unknown. Check rent and your local budget.','Ingreso necesario desconocido. Comprueba el alquiler y tu presupuesto local.')} ${!s.budget&&ratio?`<button class="text accent" data-adjust="budget">${t('Estimer avec mes dépenses','Estimate from my spending','Estimar según mis gastos')} ↗</button>`:''}</small>
+      ${work?`<small>${t('Le chômage national ne dit rien des postes ouverts dans ta ville.','National unemployment does not measure local openings.','El desempleo nacional no mide las vacantes locales.')} <button class="text accent" data-sector="${parent(p).id}">${t('Secteurs cités','Listed sectors','Sectores citados')} ↗</button></small>`:''}
+      <button class="text" data-adjust="scope">${s.scope==='verified'?labels.verified:labels.flags} ↗</button></div>`
   }
   const tempYear=p=>{
     const station=climate(p)
@@ -246,12 +279,10 @@ export async function compass({stage,search,go,popup,notify}){
     const title=`<h3>${whatIf}</h3>`
     if(!choice){
       const higher=previousCold===null?warmerPivot(baseline,s.cold,s.hot,climate):null
+      if(higher===null)return s.searching?'':`<section id="pivot"><div class="spread wrap">${title}<button class="text accent" id="pivot-adjust">${labels.weights} →</button></div></section>`
       return `<section id="pivot"><div class="spread wrap">${title}<button class="text accent" id="pivot-adjust">${labels.weights} →</button></div>
-        <small>${t('Tes priorités actuelles ne font apparaître aucun autre groupe en tête.',
-          'None of your current priorities puts a different group in front.',
-          'Tus prioridades actuales no colocan a otro grupo en cabeza.')}</small>
-        ${higher===null?'':`<div class="wrap"><button class="chip" id="winter-trial" data-low="${higher}">${t('Tester un hiver plus doux','Try a milder winter','Probar un invierno más suave')} · ≥ ${higher} °C</button>
-        <small>${t('Moyenne du mois le plus froid','Coldest monthly average','Media del mes más frío')}</small></div>`}</section>`
+        <div class="wrap"><button class="chip" id="winter-trial" data-low="${higher}">${t('Tester un hiver plus doux','Try a milder winter','Probar un invierno más suave')} · ≥ ${higher} °C</button>
+        <small>${t('Moyenne du mois le plus froid','Coldest monthly average','Media del mes más frío')}</small></div></section>`
     }
     const {key,current,next}=choice
     const first=next[0],base=current[0]
@@ -271,17 +302,44 @@ export async function compass({stage,search,go,popup,notify}){
       <div class="wrap"><button id="pivot-try" class="chip" data-key="${key}" aria-pressed="${!!active}">${active?undo:t('Essayer cette priorité','Try this priority','Probar esta prioridad')}</button>
       <button class="text" data-try-city="${first.p.id}">${trial} · ${esc(first.p.name)} ↗</button></div></section>`
   }
+  function pathsAcross(rows,selected){
+    const routes=discoveryPaths(rows)
+    if(!routes.length)return ''
+    const titles={
+      near:t('Au plus près','Closest to home','Más cerca'),
+      lower:t('Prix nationaux les plus bas¹','Lowest national prices¹','Precios nacionales más bajos¹'),
+      far:t('Au plus loin','Furthest away','Más lejos')
+    }
+    const note=t('¹ Parmi les pays renseignés, panier national WDI 2024. Le loyer local peut changer le résultat.','¹ Among countries with data, WDI 2024 national basket. Local rent can change the result.','¹ Entre países con datos, cesta nacional WDI 2024. El alquiler local puede cambiar el resultado.')
+    return `<section class="match-paths">
+      <h3>${t('Même recherche, autres horizons','Same search, different horizons','Misma búsqueda, otros horizontes')}</h3>
+      <div>${routes.map(({key,row:{p,ratio,km}})=>`<button data-path="${p.id}" aria-pressed="${selected===p.id}">
+        ${photo(p)}<span><small>${titles[key]}</small><b>${esc(p.name)}</b>
+        <small>${key==='lower'?priceIndex(ratio)+' vs '+esc(parent(base).name):numeric(km,0)+' km · '+esc(base.name)}</small></span>${icon('arrow-up-right',19)}</button>`).join('')}</div>
+      ${routes.some(x=>x.key==='lower')?`<small>${note}</small>`:''}</section>`
+  }
   function display(next='',inspect=''){
-    const home=base,dates=sundays(home.zone,s.call)
+    const home=base,dates=s.allCalls||(s.weight.call??baseWeight('call'))?sundays(home.zone,s.call):[]
     $('#origin').innerHTML=labels.base+' · '+esc(home.name)+icon('chevron-down',17)
     $('#lang-list').textContent=s.langs.map(language).join(', ')||tiers[0]
-    $('#cost-hint').hidden=Boolean(+s.budget&&+s.max)
-    const baseline=cities.filter(p=>p!==home&&(!s.abroad||parent(p)!==parent(home))).map(p=>evaluate(p,dates,home)).filter(r=>r?.lines.length).sort(compareFits)
+    $('#relative').disabled=Boolean(+s.budget&&+s.max)
+    $('#cost-hint').hidden=$('#relative').disabled||!!s.relative
+    $$('[data-quality]').forEach(b=>b.ariaPressed=String((s.weight[b.dataset.quality]??baseWeight(b.dataset.quality))>0))
+    const assumptions={cold:average+' · '+s.cold+'–'+s.hot+' °C',relative:$('#relative').disabled?labels.limit:relativeOptions[s.relative]}
+    for(const [k,text] of Object.entries(assumptions)){
+      const el=$('#life-receipt [data-adjust='+k+']')
+      if(el)el.firstChild.textContent=text+' '
+    }
+    const baseline=cities.filter(p=>p!==home&&(!s.abroad||parent(p)!==parent(home))).map(p=>evaluate(p,dates,home)).filter(Boolean).sort(compareFits)
     const choices=pivots(baseline)
     const active=choices.find(c=>c.key===decisive)
     if(!active)decisive=''
     const all=active?.order||baseline
-    const perfect=all.filter(row=>row.lines.every(x=>x.ok===true))
+    const perfect=all.filter(row=>row.lines.length&&row.lines.every(x=>x.ok===true))
+    const conclusion=$('#life-conclusion')
+    if(conclusion)conclusion.textContent=all[0]?.lines.length?
+      t(`Critères mesurables remplis · ${perfect.length} sur ${all.length}`,`All measurable criteria met · ${perfect.length} of ${all.length}`,`Criterios medibles cumplidos · ${perfect.length} de ${all.length}`):
+      t('Aucune comparaison possible avec ces critères','No comparison available for these criteria','No hay comparación posible con estos criterios')
     const groups=alternatives(all)
     const options=new Map([['',all],['ok',perfect],...groups])
     if(fork!==next)limit=batch
@@ -290,11 +348,12 @@ export async function compass({stage,search,go,popup,notify}){
     const picked=subset.find(r=>r.p.id===inspect)
     const list=picked?[picked]:subset
     drawField(subset,home,picked?.p.id)
-    $('#match-count').textContent=list.length+' · '+(list.length===1?n.city:n.cities)
+    $('#match-count').textContent=list.length+' '+(list.length===1?t('destination','destination','destino'):n.trip.toLocaleLowerCase(lang))
+    $('#profile-jump').textContent=t('Départ','From','Desde')+' · '+base.name+' ↘'
     $('#jump-results').textContent=t('Voir les résultats','See results','Ver resultados')+' · '+list.length
     const filter=(key,name)=>`<button class="chip" data-fork="${key}" aria-pressed="${fork===key}">${name} <b>${options.get(key).length}</b></button>`
     $('#forks').innerHTML=all.length?`<div class="wrap">${filter('',t('Toutes','All','Todas'))}${perfect.length?filter('ok',exact):''}
-      ${groups.size?`<small>${t('Un seul compromis','Just one trade-off','Una sola concesión')}</small>${[...groups.keys()].map(k=>filter(k,criterion[k])).join('')}`:''}</div>`:''
+      ${groups.size?`<small>${t('Un seul compromis','Just one trade-off','Una sola concesión')}</small>${[...groups.keys()].map(k=>filter(k,k==='cost'&&s.relative&&!(+s.budget&&+s.max)?t('Prix nationaux','National prices','Precios nacionales'):criterion[k])).join('')}`:''}</div>`:''
     $$('[data-fork]').forEach(b=>b.onclick=()=>{
       const key=b.dataset.fork
       display(key)
@@ -309,7 +368,7 @@ export async function compass({stage,search,go,popup,notify}){
         <button id="leave-city" class="text accent">${t('Retour au classement','Back to results','Volver a los resultados')} ×</button></div>`)
       $('#leave-city').onclick=()=>{display(fork);jump('#match-count')}
     }
-    $('#matches').innerHTML=list.slice(0,limit).map(({p,lines,at,ok,km},index)=>{
+    $('#matches').innerHTML=list.slice(0,limit).map(({p,lines,at,ok,km,ratio},index)=>{
       const hit=lines.filter(l=>l.ok)
       const unresolved=lines.filter(l=>l.ok===null).map(l=>criterion[l.key])
       const fail=lines.filter(l=>l.ok===false)
@@ -318,16 +377,22 @@ export async function compass({stage,search,go,popup,notify}){
       const overview=index===0
       const other=all[0].p
       const price=lines.find(l=>l.key==='cost')
+      const priceOnly=!!s.relative&&!(+s.budget&&+s.max)
+      const matched=l=>l.key==='cost'&&priceOnly?t('Prix nationaux','National prices','Precios nacionales'):criterion[l.key]
       return `<article class="match ${overview?'spotlight':''}"><div class="portrait">${photo(p,'',overview)}${mark(p)}
         <div class="choice-city"><small>${esc(parent(p).name)} · ${numeric(km,0)} km</small><button data-open="${p.id}"><h3>${esc(p.name)}</h3>${icon('arrow-up-right',19)}</button></div></div>
         <div class="stack">
-        <div class="wrap fits">${hit.map(l=>`<small class="fit">${icon('check',14)} ${criterion[l.key]}</small>`).join('')}</div>
+        ${!lines.length?`<small>${t('Aucun critère mesurable. Tri par distance.','No measurable criteria. Sorted by distance.','Sin criterios medibles. Orden por distancia.')}</small>`:''}
+        <div class="wrap fits">${hit.map(l=>`<small class="fit">${icon('check',14)} ${matched(l)}</small>`).join('')}</div>
         ${fail.length?`<small class="match-barrier">${t('Ce qui coince','What gets in the way','Qué dificulta el cambio')}</small>
           ${fail.map(l=>`<small class="negative">${l.key==='cost'?labels.basket:criterion[l.key]} · ${esc(l.detail)}${preference(l.key)}</small>`).join('')}`:''}
         ${unresolved.length?`<small>${status(null)} · ${unresolved.join(', ')}</small>`:''}
-        ${price?.ok!==false&&price?`<small>${labels.basket} · ${esc(price.detail)}</small>`:''}
-        ${overview?seasonSummary(p,lines):''}
+        ${price?.ok!==false&&price&&+s.max&&+s.budget?`<small>${labels.basket} · ${esc(price.detail)}</small>`:''}
+        ${overview?highlights(p,lines,ratio):''}
+        ${overview&&(s.goal==='work'||s.job||s.relative||+s.budget)?nextChecks(p,ratio):''}
         <details><summary>${labels.reason}</summary><div class="stack">
+          ${overview?'':highlights(p,lines,ratio)}
+          ${!overview||!(s.goal==='work'||s.job||s.relative||+s.budget)?nextChecks(p,ratio):''}
           ${lines.some(l=>l.key==='climate')?tempYear(p):''}
           ${lines.map(l=>`<small><b class="${l.ok?'accent':l.ok===false?'negative':''}">${criterion[l.key]} · ${status(l.ok)}</b> · ${tiers[l.w]}<br>${esc(l.detail)}<br>${esc(l.source)}</small>`).join('')}
           <small>${s.scope==='verified'?labels.verified:labels.flags} · ${proof}</small>
@@ -336,13 +401,18 @@ export async function compass({stage,search,go,popup,notify}){
           <button class="text" data-live="${p.id}" data-origin="${home.id}">${icon('sunrise',17)}${t('Rythme quotidien','Daily rhythm','Ritmo diario')}</button>
           <button class="text" data-hub="${p.id}">Connect ↗</button>
         </div></details>
-        <div class="wrap choices-actions">${street(p.id)?`<button class="text accent" data-city-walk="${p.id}">${walk} →</button>`:''}<button class="text accent" data-pair="${p.id}">WiggLife →</button>
+        <div class="wrap choices-actions">${street(p.id)?`<button class="text accent" data-city-walk="${p.id}">${walk} →</button>`:''}<button class="text accent" data-pair="${p.id}">${t('Comparer les budgets','Compare budgets','Comparar presupuestos')} →</button>
         <button class="text" data-try-city="${p.id}">${trial} ↗</button>
         ${pair.button(p.id)}
         <button class="text" data-duo="${p.id}">${t('Vies parallèles','Parallel lives','Vidas paralelas')}</button>
         ${other!==p?`<button class="text" data-vs="${p.id}">${icon('scale',16)}${t('Comparer avec','Compare with','Comparar con')} ${esc(other.name)}</button>`:''}</div>
-        </div></article>${overview&&!fork&&!picked&&all.length>1?pivotPanel(choices,active,baseline):''}`
+        </div></article>${overview?pathsAcross(subset,p.id):''}${overview&&!fork&&!picked&&all.length>1?pivotPanel(choices,active,baseline):''}`
     }).join('')||`<p class="surface">${t('Aucun résultat. Vérifie le périmètre, le métier et tes priorités.','No results. Check scope, sector and priorities.','Sin resultados. Revisa el ámbito, el sector y tus prioridades.')}</p>`
+    $$('[data-path]').forEach(b=>b.onclick=()=>{
+      const id=b.dataset.path
+      display(fork,id)
+      jump('#picked-city')
+    })
     if(list.length>limit){
       $('#matches').insertAdjacentHTML('beforeend',`<button class="pill" id="further">+ ${t('Voir plus','Show more','Ver más')}</button>`)
       $('#further').onclick=()=>{limit+=batch;display(fork);$$('.match')[limit-batch].querySelector('[data-open]').focus()}
@@ -372,17 +442,24 @@ export async function compass({stage,search,go,popup,notify}){
     $$('[data-try-city]',holder).forEach(b=>b.onclick=()=>go('place',b.dataset.tryCity,false,{scene:'trial'}))
     $$('[data-city-walk]',holder).forEach(b=>b.onclick=()=>go('place',b.dataset.cityWalk,false,{scene:'street'}))
     pair.bind()
+    $$('#matches [data-adjust]').forEach(b=>b.onclick=()=>adjust(b.dataset.adjust))
+    $$('#matches [data-sector]').forEach(b=>b.onclick=()=>go('work',b.dataset.sector))
     $$('[data-hub]').forEach(b=>b.onclick=()=>go('community',b.dataset.hub))
     $$('[data-duo]').forEach(b=>b.onclick=()=>go('parallel',home.id,false,{to:b.dataset.duo}))
     $$('[data-pair]').forEach(b=>b.onclick=()=>go('compare',home.id,false,{to:b.dataset.pair}))
     $$('[data-vs]').forEach(b=>b.onclick=()=>go('compare',all[0].p.id,false,{to:b.dataset.vs}))
   }
   const jump=selector=>{$(selector).focus({preventScroll:true});$(selector).scrollIntoView({block:'start'})}
+  function adjust(key){
+    const node=$('#'+key)
+    node.closest('details')?.setAttribute('open','')
+    jump(node.disabled?'#max':'#'+key)
+  }
   $('#jump-results').onclick=()=>jump('#match-count')
   $('#profile-jump').onclick=()=>jump('#calculator')
   $('#abroad').onchange=e=>{s.abroad=e.target.checked;display()}
   $('#method').onclick=()=>popup(labels.explain,`<div class="stack"><p>${proof}</p><p>${method}</p><p>${labels.flags}</p>
-   <details><summary>${n.source}</summary>${['climate','languages','ppp','fx','net','homicide','school','health','air','renewables'].map(citation).join('')}</details></div>`)
+   <details><summary>${n.source}</summary>${['climate','languages','ppp','fx','jobless','net','homicide','school','health','air','renewables'].map(citation).join('')}</details></div>`)
   if($('#copy-life'))$('#copy-life').onclick=()=>{
     s.budget=currentBudget.total
     s.max=spendable
@@ -393,8 +470,9 @@ export async function compass({stage,search,go,popup,notify}){
   $('#life').onclick=()=>go('compare',plan.origin)
   $('#origin').onclick=()=>search(p=>{base=p;plan.origin=p.id;display()},{title:labels.base,pool:cities})
   $('#tune').onclick=()=>{$('#priorities').open=true;jump('#priorities summary')}
-  $('#goal').onchange=e=>{s.goal=e.target.value;s.weight={};weights();display()}
-  $('#family').onchange=e=>{plan.style=e.target.value;s.weight={};weights();display()}
+  $('#relative').onchange=e=>{s.relative=e.target.value;display()}
+  $('#goal').onchange=e=>{s.goal=e.target.value;weights();display()}
+  $('#family').onchange=e=>{plan.style=e.target.value;weights();display()}
   $('#scope').onchange=e=>{s.scope=e.target.value;allowances();display()}
   $('#profession').oninput=e=>{s.job=e.target.value;display()}
   $('#industry').onchange=e=>{s.required=e.target.checked;display()}
@@ -403,10 +481,13 @@ export async function compass({stage,search,go,popup,notify}){
     const k=el.dataset.speech
     if(s.langs.includes(k))s.langs=s.langs.filter(code=>code!==k)
     else s.langs.push(k)
+    if(s.searching&&s.weight.language==null){s.weight.language=2;weights()}
     el.ariaPressed=String(s.langs.includes(k));display()
   })
   for(const k of ['cold','hot','light','call','budget','max'])$('#'+k).oninput=e=>{
     if(k==='cold'||k==='hot')previousCold=null
+    const key={cold:'climate',hot:'climate',light:'light'}[k]
+    if(key&&s.searching&&s.weight[key]==null){s.weight[key]=3;weights()}
     s[k]=e.target.validity.valid&&e.target.value!==''?+e.target.value:''
     if(s.cold>s.hot){
       const other=k==='cold'?'hot':'cold'
@@ -417,9 +498,9 @@ export async function compass({stage,search,go,popup,notify}){
     if($('#out-'+k))$('#out-'+k).textContent=s[k]
     display()
   }
-  attachSearch({s,criterion,labels,purposes,sync(){
+  attachSearch({s,criterion,labels,purposes,adjust,relativeOptions,sync(){
     previousCold=null;decisive='';preview='';limit=batch
-    for(const k of ['cold','hot','budget','max','goal']){
+    for(const k of ['cold','hot','budget','max','goal','relative']){
       $('#'+k).value=s[k]
       if($('#out-'+k))$('#out-'+k).textContent=s[k]
     }

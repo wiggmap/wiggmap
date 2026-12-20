@@ -23,6 +23,23 @@ export function alternatives(rows){
   return groups
 }
 
+// Hold all measurable criteria fixed. Missing prices never win the
+// basket comparison. Distance breaks ties for identical country levels.
+export function discoveryPaths(rows){
+  const confirmed=rows.filter(row=>row.lines.length&&row.lines.every(x=>x.ok===true))
+  if(confirmed.length<2)return []
+  const byDistance=confirmed.sort((a,b)=>a.km-b.km)
+  const ranked=byDistance.filter(r=>Number.isFinite(r.ratio)&&r.ratio>0)
+  const paths=[{key:'near',row:byDistance[0]}]
+  if(ranked.length>=2){
+    const lower=ranked.reduce((a,b)=>b.ratio<a.ratio?b:a)
+    if(lower!==byDistance[0]&&ranked.some(r=>r.ratio>lower.ratio))paths.push({key:'lower',row:lower})
+  }
+  const far=byDistance.at(-1)
+  if(!paths.some(x=>x.row===far))paths.push({key:'far',row:far})
+  return paths
+}
+
 // Invert the savings path for a job seeker with no offer yet. The initial
 // reserve must survive until the first paycheck, independently of its amount.
 export function offerFloor(row,months,delay,shock,hasMove){

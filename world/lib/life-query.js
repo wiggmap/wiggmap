@@ -7,7 +7,7 @@ const patterns=[
   ['style','retire',/\b(?:retrait[e]?e?s?|retraite|retire(?:d|ment)?|jubilad[oa]s?|jubilacion)\b/g],
   ['goal','remote',/\b(?:teletravail(?:ler|le|lant|leur|leuse)?|travail(?:ler|le)? a distance|remote(?: work(?:er)?)?|work(?:ing)? (?:from home|remotely)|digital nomad|nomade numerique|teletrabaj(?:o|ar)|trabaj(?:o|ar) (?:remoto|a distancia)|nomada digital)\b/g],
   ['goal','study',/\b(?:etudiant[e]?|etudier|etudes|study(?:ing)?|student|estudiante|estudiar)\b/g],
-  ['goal','work',/\b(?:changer (?:de travail|de metier)|trouver un emploi|find a job|change jobs|buscar trabajo|cambiar de trabajo)\b/g],
+  ['goal','work',/\b(?:changer (?:de travail|de metier)|(?:trouver|chercher|cherche) un (?:emploi|travail|poste)|(?:de bonnes? )?(?:opportunites?|perspectives?|offres?) (?:professionnelles?|d emploi|de travail)|(?:find|looking for) (?:a job|work)|change jobs|(?:good )?(?:job|career|work|employment|professional) (?:opportunities|prospects)|(?:busco|buscar|encontrar) (?:un )?(?:empleo|trabajo)|cambiar de trabajo|(?:buenas? )?(?:oportunidades|perspectivas|ofertas) (?:profesionales|laborales|de empleo|de trabajo))\b/g],
   ['weight','sea',/\b(?:(?:(?:au |en )?bord de (?:la )?|pres de (?:la )?|proche de (?:la )?|a la )?(?:mer|plage)|littoral|ocean|(?:near (?:the )?|by (?:the )?)?(?:coast|sea|beach)|coastal|(?:cerca del |junto al )?mar|playa|costa)\b/g],
   ['weight','relief',/\b(?:montagnes?|relief|collines?|mountains?|hills?|montanas?|colinas?)\b/g],
   ['weight','air',/\b(?:air pur|air propre|qualite de l air|clean air|air quality|aire limpio|aire puro|calidad del aire)\b/g],
@@ -17,6 +17,9 @@ const patterns=[
   ['weight','near',/\b(?:pres de chez moi|proche de chez moi|close to home|near home|cerca de casa)\b/g],
   ['weight','health',/\b(?:sante|assurance maladie|healthcare|health care|salud|sanidad)\b/g],
   ['weight','school',/\b(?:ecoles?|education|school(?:s)?|colegio(?:s)?|educacion|escuela(?:s)?)\b/g],
+  ['relative','same',/\b(?:(?:un )?(?:cout de (?:la )?vie|budget|vie) (?:raisonnable|abordable|modere)|(?:reasonable|affordable|moderate) (?:cost of living|prices)|affordable (?:city|living)|(?:costo|coste) de (?:la )?vida (?:razonable|asequible|moderado)|vida (?:asequible|economica))\b/g],
+  ['relative','less',/\b(?:moins (?:cher|chere|couteu[xs]e?)|bon marche|cheaper|less expensive|lower cost of living|mas barat[oa]|mas economic[oa]|menor cost[oe] de vida)\b/g],
+  ['comfort',true,/\b(?:climat (?:agreable|tempere)|(?:pleasant|nice|temperate|comfortable) (?:weather|climate)|clima (?:agradable|templado))\b/g],
   ['cold',10,/\b(?:hivers? doux|climat doux|mild winters?|mild climate|inviernos? suaves?|clima suave)\b/g],
   ['cold',16,/\b(?:climat chaud|hivers? chauds?|warm (?:weather|climate|winters?)|clima calido|inviernos? calidos?)\b/g],
   ['hot',26,/\b(?:pas trop chaud|sans canicule|not too hot|no demasiado calor|sin demasiado calor)\b/g],
@@ -39,7 +42,7 @@ const patterns=[
 const denominations={'€':'EUR',eur:'EUR',euro:'EUR',euros:'EUR',usd:'USD','£':'GBP',gbp:'GBP',chf:'CHF',jpy:'JPY',cad:'CAD'}
 const money=/\b(depenses? actuelles?|je depense|i spend|current spending|gasto actual|gasto|mon budget|budget(?: de| of| is| mensual| mensuel)?|plafond(?: de)?|maximum(?: de)?|max(?: de)?|up to|hasta|presupuesto(?: de)?|avec|with|con)\s*(?:de\s+)?([€£]?)\s*(\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d{1,8})(?:[,.](\d{1,2}))?\s*(€|£|euros?\b|eur\b|usd\b|gbp\b|chf\b|cad\b|jpy\b)?(?:\s*(?:par mois|a month|per month|monthly|al mes|por mes|\/\s*(?:mois|mo|mes)))?/g
 const isCurrent=/^(?:depenses? actuelles?|je depense|i spend|current spending|gasto actual|gasto)$/
-const filler=/\b(?:je|j|veux|voudrais|souhaite|aimerais|vivre|dans|un|une|la|le|les|du|a|et|avec|de|je parle|parle|des|i|want|to|live|in|a|an|the|and|with|speak|quiero|vivir|en|el|y|con|hablo|una)\b/g
+const filler=/\b(?:je|j|veux|voudrais|souhaite|aimerais|vivre|dans|un|une|la|le|les|du|a|et|avec|de|parle|des|ville|i|want|would|like|d like|to|live|in|an|the|and|with|speak|city|quiero|vivir|en|el|y|con|hablo|una|ciudad|me gustaria)\b/g
 function negative(text,i){
   const prefix=text.slice(0,i).split(/[,.;!?]|(?:\b(?:mais|but|pero)\b)/).pop()
   return /\b(?:pas|sans|ne|ni|n|aucun|aucune|eviter|sauf|not|never|avoid|except|don t|without|no|sin|evitar)\b/.test(prefix)
@@ -48,6 +51,14 @@ function negative(text,i){
 export function readLife(raw,currency='EUR'){
   const source=raw.slice(0,350).normalize('NFC')
   const text=source.replace(/[’']|-(?=[a-zA-Z])/g,' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+  // These fragments invite clarification, never a filter. In particular keep
+  // nationality separate from languages spoken, origin and legal rights.
+  const background=[
+    ['nationality', /\b(?:je suis|j ai la nationalite|i am|i m|soy) (?:francais(?:e)?|french|francesa?|espanol(?:a)?|espagnol(?:e)?|spanish|english|anglais(?:e)?|ingles(?:a)?|japanese|japonais(?:e)?|japones(?:a)?|portuguese|portugais(?:e)?|portugues(?:a)?|allemand(?:e)?|german|aleman(?:a)?|brazilian|bresilien(?:ne)?|brasilen[oa])\b/g],
+    ['age', /\b(?:(?:j ai |tengo |i am |i m )?\d{1,3} (?:ans|anos|years? old)|(?:i am|i m) \d{1,3}(?=[,.;]|$))\b/g],
+    ['quality', /\b(?:(?:une )?(?:(?:vraie|bonne|meilleure) )?qualite de vie|(?:(?:a )?(?:real|high|good|better|great) )?quality of life|(?:una )?(?:(?:buena|verdadera|mejor|gran) )?calidad de vida)\b/g]
+  ]
+  const clarify=new Set()
   const mask=Array(text.length).fill(false)
   const edits={},weights=new Set(),languages=new Set(),found=[],skipped=[]
   const covered=(i,n)=>mask.slice(i,i+n).some(Boolean)
@@ -58,6 +69,13 @@ export function readLife(raw,currency='EUR'){
     if(type==='weight')weights.add(value)
     else if(type==='lang')languages.add(value)
     else edits[type]=value
+  }
+  for(const [kind,re] of background){
+    for(const m of text.matchAll(re)){
+      if(negative(text,m.index))continue
+      mask.fill(true,m.index,m.index+m[0].length)
+      clarify.add(kind)
+    }
   }
   for(const match of text.matchAll(money)){
     const [whole,kind,before,integer,fraction,after]=match
@@ -82,7 +100,7 @@ export function readLife(raw,currency='EUR'){
       if(covered(m.index,m[0].length)||negative(text,m.index))continue
       if(type==='style'&&m[0]==='solo'&&/\b(?:quiero|busco|hablo)\b/.test(text))continue
       if(!['lang','weight'].includes(type)&&edits[type]!==undefined)continue
-      if(type==='lang'&&/\b(?:je suis|i am|soy)\s*$/.test(text.slice(0,m.index)))continue
+      if(type==='lang'&&/\b(?:je suis|i am|i m|soy)\s*$/.test(text.slice(0,m.index)))continue
       use(m,type,type==='job'?source.slice(m.index,m.index+m[0].length):value)
     }
   }
@@ -98,5 +116,5 @@ export function readLife(raw,currency='EUR'){
     }
     start=i+1
   }
-  return {edits,weights:[...weights],languages:[...languages],found,leftovers,skipped}
+  return {edits,weights:[...weights],languages:[...languages],found,leftovers,skipped,clarify:[...clarify]}
 }

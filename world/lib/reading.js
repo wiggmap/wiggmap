@@ -28,9 +28,9 @@ const kyotoNotes=[
   {
     id:'tanaka',pattern:/Koichi Tanaka/i,
     title:t('Shimadzu · Le parcours de Koichi Tanaka','Shimadzu · Koichi Tanaka’s career','Shimadzu · La trayectoria de Koichi Tanaka'),
-    text:t('La chronique attribue à tort à Koichi Tanaka la fondation de Shimadzu. Dans son autobiographie, il raconte avoir rejoint l’entreprise en 1983. Il y travaillait à Kyoto lorsqu’il a partagé le prix Nobel de chimie en 2002.',
-      'The story incorrectly identifies Koichi Tanaka as Shimadzu’s founder. In his autobiography he describes joining the company in 1983. He worked there in Kyoto when he shared the 2002 Nobel Prize in Chemistry.',
-      'La crónica atribuye por error la fundación de Shimadzu a Koichi Tanaka. En su autobiografía cuenta que se incorporó a la empresa en 1983. Trabajaba allí, en Kioto, cuando compartió el Premio Nobel de Química en 2002.'),
+    text:t('L’ancienne édition attribuait à tort à Koichi Tanaka la fondation de Shimadzu. Dans son autobiographie, il raconte avoir rejoint l’entreprise en 1983. Il y travaillait à Kyoto lorsqu’il a partagé le prix Nobel de chimie en 2002.',
+      'The archived edition incorrectly identified Koichi Tanaka as Shimadzu’s founder. In his autobiography he describes joining the company in 1983. He worked there in Kyoto when he shared the 2002 Nobel Prize in Chemistry.',
+      'La edición anterior atribuía por error la fundación de Shimadzu a Koichi Tanaka. En su autobiografía cuenta que se incorporó a la empresa en 1983. Trabajaba allí, en Kioto, cuando compartió el Premio Nobel de Química en 2002.'),
     docs:['kyoto-prize','shim-bio']
   }
 ]
@@ -82,7 +82,7 @@ export function bindLens(chapter,patterns){
   const candidates=[],walker=document.createTreeWalker(chapter,NodeFilter.SHOW_TEXT)
   while(walker.nextNode()){
     const item=walker.currentNode
-    if(item.data.trim()&&!item.parentElement.closest('button'))candidates.push(item)
+    if(item.data.trim()&&!item.parentElement.closest('button,output'))candidates.push(item)
   }
   for(const note of kyotoNotes){
     const target=document.getElementById('kyoto-'+note.id)

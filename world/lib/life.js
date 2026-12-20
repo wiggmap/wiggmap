@@ -1,3 +1,4 @@
+import {comparisons} from './benchmarks.js'
 import {plans,casebook} from './casebook.js'
 import {$, $$, names as n,t,lang,icon,esc,button,kind,db,places,countries,saved,store,photo,parent} from './catalog.js'
 import {latest,signal,mapped,label,ref,citation,money,numeric} from './facts.js'
@@ -40,7 +41,7 @@ export function life({stage,current,search,notify,popup,go}){
   s.delay??=0
   const url=new URL(location.href)
   if(!selection.length||url.searchParams.has('resume')){
-    selection=shortlist().length?shortlist():saved.size?safe([...saved]):['lisbon','kyoto','bali']
+    selection=shortlist().length?shortlist():saved.size?safe([...saved]):['lisbon','kyoto','rio-de-janeiro']
   }
   const other=db[url.searchParams.get('to')]
   if(current&&other&&current!==other)selection=[current.id,other.id]
@@ -52,10 +53,20 @@ export function life({stage,current,search,notify,popup,go}){
   stage.innerHTML=`<section class="page-heading spread decisions-heading">
     <div><div class="eyebrow">WiggLife</div><h1>${t('Et si je','What if I','¿Y si')} <em>${t('partais ?','moved?','me fuera?')}</em></h1></div>
     <div class="wrap"><button class="pill" id="casebook">${icon('file-text',17)}${casebook}</button><button class="pill" data-nav="match">${icon('sparkles',18)}WiggMatch</button><button class="cta" id="keep">${icon('bookmark',17)}${save}</button></div></section>
+    <section class="bench" aria-label="${t('Les lieux en regard','Side by side','Comparación directa')}">
+      <div class="bench-toolbar"><div id="bench-menu"></div><button id="add" class="text">${icon('plus',18)}${n.add}</button></div>
+      <div id="glance">
+        <div id="bench-heading"></div>
+        <div id="short"></div>
+        <div class="bench-foot">
+          <details id="bench-notes"><summary>${t('Sources et calcul','Sources and method','Fuentes y método')}</summary><div id="bench-how"></div></details>
+          <button class="text accent" id="budget-jump">${t('Simuler mon budget','Test my budget','Simular mi presupuesto')} ↓</button>
+        </div>
+      </div>
+    </section>
     <div class="life-layout scenarios">
     <aside class="surface stack" id="calculator" tabindex="-1"></aside>
     <div class="stack life-right">
-      <div id="short"></div>
       <section id="between" class="surface stack" hidden></section>
       <section class="surface stack" id="runway" tabindex="-1">
         <div class="spread wrap"><h2>${trajectory}</h2><select aria-label="${trajectory}" id="months">${options(Object.fromEntries([6,12,24,36,60].map(m=>[m,m+' '+units])),s.months)}</select></div>
@@ -72,6 +83,7 @@ export function life({stage,current,search,notify,popup,go}){
     </div></div>`
   const between=$('#between')
   const jump=el=>{el.focus({preventScroll:true});el.scrollIntoView({block:'start'})}
+  const benchmarks=comparisons(customize,jump)
   $$('[data-stress]').forEach(b=>b.onclick=()=>{
     s.delay=+b.dataset.wait
     s.shock=+b.dataset.stress
@@ -138,7 +150,7 @@ export function life({stage,current,search,notify,popup,go}){
     const household=()=>{sidebar();$('#household').open=true;update()}
     $$('[data-profile]').forEach(b=>b.onclick=()=>{s.style=b.dataset.profile;household();$('[data-profile="'+s.style+'"]').focus()})
     $('#origin').onclick=()=>search(p=>{s.origin=p.id;household()})
-    $('#currency').onchange=e=>{s.currency=e.target.value;clearMatchBudget();clearFare();notify(same);update()}
+    $('#currency').onchange=e=>{s.currency=e.target.value;clearMatchBudget();clearFare();notify(same);benchmarks(selection);update()}
     $('#housing').onchange=e=>{s.housing=e.target.value;s.rent='';for(const val of Object.values(s.changes))delete val.rent;household();$('#housing').focus()}
     $('#gross').onchange=e=>{s.gross=e.target.checked;sidebar();update()}
     $('#indexed').onchange=e=>{s.index=e.target.checked;update()}
@@ -146,32 +158,37 @@ export function life({stage,current,search,notify,popup,go}){
       homeTrials.clear()
       clearMatchBudget()
       for(const k of Object.keys(fields))s[k]=''
-      s.changes={};s.delay=0;s.shock=0;$('#shock').value=0;clearFare();sidebar();update()
+      s.changes={};s.delay=0;s.shock=0;$('#shock').value=0;clearFare();sidebar();benchmarks(selection);update()
     }
     $$('[data-cost]').forEach(el=>el.oninput=()=>{s[el.dataset.cost]=el.validity.valid?el.value:'';update()})
   }
-  function customize(id,trial){
+  function customize(id,trial,transit){
     selected=id
     popup(db[id].name,`<form class="stack" id="specific">
        <p>${s.currency} · ${homeTypes[s.housing]} · ${t('Un montant saisi ici remplace la base commune. Efface-le pour la rétablir.','Enter an amount to override the shared budget. Clear it to revert.','Introduce un importe para sustituir la base. Bórralo para restaurarla.')}</p>
        ${trial!==undefined?`<small class="accent">${t('Le loyer proposé est un seuil calculé avec tes hypothèses. Il ne provient pas du marché local.','The proposed rent is a threshold calculated from your assumptions, independent of local market prices.','El alquiler propuesto es un umbral calculado con tus hipótesis, independiente de los precios locales.')} · ${price(+trial)}</small>`:''}
+       ${transit?`<small class="accent">${t('Transports proposés','Proposed transport','Transporte propuesto')} · ${transit.count} × ${t('tarif unitaire','single fare','tarifa individual')} · ${price(transit.total)}. ${t('Modifie ou valide ce montant pour ce lieu uniquement.','Edit or confirm this amount for this place only.','Modifica o confirma el importe solo para este lugar.')}</small>`:''}
        <div class="money-grid">${editKeys().map(k=>input(k,true)).join('')}</div>
        <button class="cta">${t('Appliquer','Apply','Aplicar')}</button></form>`)
     if(trial!==undefined)$('[data-edit=rent]').value=trial
+    if(transit)$('[data-edit=travel]').value=transit.total
     $('#specific').onsubmit=e=>{
       e.preventDefault()
       s.changes[id]=Object.fromEntries($$('[data-edit]').filter(el=>el.value!=='').map(el=>[el.dataset.edit,el.value]))
-      $('#modal').close();update()
+      $('#modal').close();benchmarks(selection);update()
     }
   }
   function overview(){
     $('#short').style.setProperty('--count',Math.max(1,selection.length))
     $('#short').innerHTML=selection.map(id=>{
       const p=db[id]
-      return `<article class="tile">${photo(p)}<button class="tilelink" data-city-edit="${p.id}" title="${esc(kind(p))}"><b>${esc(p.name)}</b><span>${icon('sliders-horizontal',14)}${adjust}</span></button>
-        ${button('drop','x',n.remove,'round mark-remove','data-key="'+id+'"')}
-        ${button('swap','arrow-left-right',n.search,'round swap','data-key="'+id+'"')}</article>`
-    }).join('')+(selection.length<4?`<button class="add-tile" id="add">${icon('plus',23)}${n.add}</button>`:'')
+      return `<article class="bench-city"><div class="tile">${photo(p)}<button class="tilelink" data-city-edit="${p.id}" title="${esc(kind(p))}"><b>${esc(p.name)}</b><span>${icon('sliders-horizontal',14)}${adjust}</span></button>
+        ${button('drop','x',n.remove+' · '+p.name,'round mark-remove','data-key="'+id+'"')}
+        ${button('swap','arrow-left-right',n.search+' · '+p.name,'round swap','data-key="'+id+'"')}</div>
+        <div class="bench-figure"></div></article>`
+    }).join('')
+    $('#add').hidden=selection.length>=4
+    benchmarks(selection)
     $('#keep').disabled=!selection.length
     $$('[data-city-edit]').forEach(b=>b.onclick=()=>customize(b.dataset.cityEdit))
     const pick=id=>search(p=>{

@@ -174,3 +174,38 @@
 
 .reader .partner-disclosure{display:block;color:#ffddb1;font-size:15px;line-height:1.55;border-left:2px solid currentColor;padding-left:16px;margin:12px 0 24px}
 #chapter a[data-paid]:after{content:" ↗ " attr(data-paid);font:500 13px/1.5 DM,sans-serif;color:#ffddb1;white-space:nowrap}
+
+/* New city dispatches. Native disclosure controls keep the reading and the
+   choices in one flow, including on keyboards and without animation. */
+#chapter .dispatch-lede {
+  font:italic clamp(31px,2.4vw,47px)/1.2 Instrument,Georgia,serif;
+  color:#fff9e9;letter-spacing:-.012em;text-wrap:pretty;margin:6px 0 1.15em
+}
+#chapter .dispatch-links {
+  display:flex;flex-wrap:wrap;gap:10px 24px;margin:12px 0 38px;
+  font:14px/1.5 DM,sans-serif
+}
+#chapter .dispatch-links a {padding:8px 0;border-bottom:1px solid var(--hair)}
+#chapter .dispatch-links a:hover {border-color:currentColor}
+#chapter .fork {padding-left:clamp(16px,2vw,28px);border-left:2px solid var(--mint)}
+#chapter .fork h2 {margin-top:0;font:600 clamp(21px,1.52vw,28px)/1.25 DM,sans-serif}
+#chapter .fork details {border-top:1px solid var(--hair);margin:0}
+#chapter .fork summary {font:500 17px/1.5 DM,sans-serif;padding:13px 0}
+#chapter .fork summary::marker {font-size:14px}
+#chapter .fork summary:hover,#chapter .fork details[open] summary {color:#fff}
+#chapter .fork p {font:17px/1.64 DM,sans-serif;margin:0 0 20px}
+#chapter .river {padding:16px 0;border-block:1px solid var(--hair);display:grid;gap:12px;font:16px/1.6 DM,sans-serif}
+#chapter .river input {accent-color:var(--mint);width:100%;height:44px;cursor:pointer;margin:0}
+#chapter .river output {display:grid;gap:6px;font-variant-numeric:tabular-nums}
+#chapter .river output span::before {content:'';display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;background:#ffcd63}
+#chapter .river output span+span::before {background:#f47f78}
+#chapter .river output strong {color:var(--mint)}
+
+.dispatch .book-side .text {font-size:15px;min-height:42px}
+.dispatch .book-side #reader-walk {color:var(--mint)}
+.dispatch-actions {display:flex;flex-wrap:wrap;gap:8px 22px;padding:12px 0;margin:6px 0 32px;border-block:1px solid var(--hair)}
+.dispatch-actions button {min-height:44px}
+@media(max-width:900px){
+  .dispatch .book-side {gap:0 16px;margin-bottom:12px}
+  .dispatch .origin-note {margin-bottom:18px}
+}

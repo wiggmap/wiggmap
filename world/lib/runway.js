@@ -54,8 +54,6 @@ function riskBoard(flights,n,d,missing){
   const grid=delayGrid(flights,n,d)
   const incomplete=flights.some(f=>f.omitted.length||f.r.missing.length)
   const conditional=t('Projection limitée aux postes saisis','Projection based on entered items only','Proyección solo con gastos indicados')
-  const noData=t('Indique aussi la réserve et les frais d’installation, même s’ils sont nuls.','Enter initial savings and moving costs too, even if zero.','Indica también la reserva y la mudanza, aunque sean cero.')
-  if(!flights.some(f=>f.sim.safe!==null))return `<small class="negative">${noData}</small>`
   const monthWord=x=>x===1?t('mois','month','mes'):months
   const winner=cell=>cell.winners.map(id=>esc(flights.find(f=>f.r.id===id).r.p.name)).join(' · ')
   const none=t('Aucune option sans découvert','All options overdrawn','Todas las opciones en descubierto')
@@ -102,16 +100,6 @@ function riskBoard(flights,n,d,missing){
     ${caps?`<div class="rent-switch"><small>${aim} · ${t('avant hausse','before cost increase','antes de la subida')}</small>${caps}</div>`:''}</section>`
 }
 
-function emptyTimeline(n,d,warning){
-  const positions=Array.from({length:n},(_,i)=>i)
-  const first=t('Installation','Move-in','Mudanza')
-  const last=t('Bilan','Review','Balance')
-  const paid=t('mois payés','paid months','meses pagados')
-  return `<section class="scenario-window">
-    <div class="spread"><small>${first}</small><b>${n-d} ${paid}</b><small>${last} · M${n}</small></div>
-    <div class="risk-ticks" aria-hidden="true">${positions.map(i=>`<i class="${i<d?'exposed':''}"></i>`).join('')}</div>
-    <small>${warning}</small></section>`
-}
 
 export function drawRunway(rows,warning,customize){
   const n=plan.months,d=plan.delay
@@ -119,15 +107,20 @@ export function drawRunway(rows,warning,customize){
   $('#delay').value=d
   $('#delay-label').textContent=d+' '+months
   $('#negotiation').innerHTML=offerTable(rows,n,d)
-  const flights=rows.filter(r=>r.ready).map(r=>{
-    const present=k=>int(plan.changes[r.id]?.[k])||int(plan[k])
-    const omitted=[...r.empty,...['move','cash'].filter(k=>!present(k))]
-    const sim=interruption(r,n,d,present('move'),present('cash'))
-    return {r,sim,omitted}
-  })
+  // Never invent a starting balance. A recurring margin can be shown earlier
+  // than the cash-flow plot, but it does not establish how long savings last.
+  const flights=rows.filter(r=>r.forecastReady).map(r=>({
+    r,omitted:r.empty,sim:interruption(r,n,d,true,true)
+  }))
   const forecast=$('#forecast')
   if(!flights.length){
-    forecast.innerHTML=emptyTimeline(n,d,warning)
+    const partial=rows.filter(r=>r.ready)
+    const hint=t('Pour tracer ta réserve, précise aussi les économies de départ et les frais d’installation, même à zéro.','To see savings over time, enter initial savings and moving costs, even if zero.','Para ver la evolución, indica la reserva y la mudanza, aunque sean cero.')
+    const prompt=plan.gross?t('Le taux de prélèvement est aussi requis.','Also enter the deduction rate.','Indica también la tasa de deducción.'):''
+    forecast.innerHTML=`<section class="scenario-window">
+      ${partial.length?`<small>${labels.after} · ${t('postes saisis','entered items','gastos indicados')}</small>`:''}
+      ${partial.map(r=>`<div class="spread wrap"><span>${esc(r.p.name)}</span><strong>${price(r.stress)}</strong></div>`).join('')}
+      <small>${partial.length?hint:warning+' '+prompt}</small></section>`
     return
   }
   const domain=[0,...flights.flatMap(f=>f.sim.path)]
@@ -136,7 +129,7 @@ export function drawRunway(rows,warning,customize){
   const y=v=>144-132*(v-lo)/Math.max(1,hi-lo)
   const m=i=>i?'M'+i:labels.initial
   const annotation=t('Survole ou fais glisser pour lire le solde de chaque mois.','Hover or drag to check each month’s balance.','Pasa el cursor o desliza para ver el saldo de cada mes.')
-  const missing=rows.filter(r=>!r.ready)
+  const missing=rows.filter(r=>!r.forecastReady)
   const detail=(label,value)=>`<div class="spread wrap"><small>${label}</small><b>${value}</b></div>`
   forecast.innerHTML=`
     ${riskBoard(flights,n,d,missing)}

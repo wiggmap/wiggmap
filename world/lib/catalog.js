@@ -1,4 +1,5 @@
 import {localize} from './language.js'
+import {cover} from './edition-leads.js'
 import {icons} from './icons.js'
 export const $=(selector,node=document)=>node.querySelector(selector)
 export const $$=(selector,node=document)=>[...node.querySelectorAll(selector)]
@@ -65,6 +66,8 @@ export async function load(){
   for(const [id,geo] of Object.entries(coords)){
     const row=essentials[id]
     const entry=db[id]={...row,...geo,id,review:review[id]||{},photo:row.photo||'/assets/hero-'+id+'.webp',guide:row.guide||'/countries/'+id+'-'+lang+'.html',children:[]}
+    const edition=cover(id,lang)
+    if(edition)entry.lead=edition.lead
     localize(lang,entry)
     places.push(entry)
     if(geo.parent)cities.push(entry)
