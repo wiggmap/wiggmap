@@ -1,5 +1,7 @@
 # Essayer une autre vie · édition du 20 décembre 2026
 
+**Suite de cette édition** — [Du globe à la rue, deux promenades et une enquête à pied](portes.md). L’accueil s’ouvre désormais en orbite. Le récit ci-dessous décrit le point de restauration `67e9ee1`. La vue de paysage reste accessible avec `?lang=fr&band=street`.
+
 Branche `codex/atlas-connect`, référence avant travaux `72ffb05`, original `1e5c693`. La nouvelle entrée reste dans `/world/`, avec `noindex` et ressources locales. L’accueil historique, ses URL, les données brutes, les comptes et les réglages de publication restent à leur place. Dans les trois versions du guide étudiant, seul le bouton menant à un emplacement fictif a été retiré.
 
 ## La question que doit résoudre le produit
