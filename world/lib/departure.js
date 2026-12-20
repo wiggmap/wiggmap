@@ -14,7 +14,6 @@ const pause=t('Couper le son','Mute','Silenciar')
 const surprise=t('Surprends-moi','Surprise me','Sorpréndeme')
 const other=t('Autre paysage','Change scene','Otro paisaje')
 const start=t('Trouver ma destination','Find my destination','Encontrar mi destino')
-const follow=t('Et si je partais ?','What if I moved?','¿Y si me voy?')
 const last=t('Paysage précédent','Previous landscape','Paisaje anterior')
 const next=t('Paysage suivant','Next landscape','Paisaje siguiente')
 const heading=t('Une planète.','One planet.','Un planeta.')
@@ -25,7 +24,22 @@ const info=t('Dans les coulisses','Behind the scene','Entre bastidores')
 const placeName=p=>p.zone?p.name:'Lofoten'
 const trip=t('Explorer le globe','Explore the globe','Explorar el globo')
 const guide=t('Fais pivoter la Terre, puis choisis un lieu.','Spin the Earth, then choose a place.','Gira la Tierra y elige un lugar.')
-const src=s=>'media/scene-'+s+'.webp'
+const src=s=>'media/life-'+s+'.webp'
+function stillFor(key){
+  const image=new Image()
+  image.alt=''
+  image.fetchPriority='high'
+  image.src=src(key)
+  return image
+}
+// Start the selected street before the heavier globe textures on a cold visit.
+// Direct links to a game, guide or panorama do not fetch this artwork.
+const firstRoute=new URLSearchParams(location.search)
+let firstStill
+if(!firstRoute.has('view')||firstRoute.get('view')==='home'){
+  const scene=scenes.find(([key])=>key===firstRoute.get('scene'))||scenes[0]
+  firstStill=stillFor(scene[0])
+}
 const darken=t('Ambiances composées dans le navigateur. Les paysages sont des illustrations générées pour WiggMap. L’horloge indique l’heure du lieu. Le ciel et la lumière du globe sont une mise en scène.',
   'Soundscapes are composed in the browser. The landscapes are illustrations generated for WiggMap. The clock shows local time. The sky and globe lighting are artistic choices.',
   'Ambientes sonoros creados en el navegador. Los paisajes son ilustraciones generadas para WiggMap. El reloj marca la hora local. El cielo y la luz del globo son composiciones artísticas.')
@@ -67,24 +81,31 @@ export function departure({stage,earth,go,notify,popup,search,share}){
   }
   ready.observe(planet,{attributes:true,attributeFilter:['data-engine']})
   reveal()
-  stage.innerHTML=`<section class="hero departure" aria-label="WiggMap">
+  stage.innerHTML=`<section class="hero departure" data-scale="street" aria-label="WiggMap">
     <div class="big-sky"></div>
+    <div class="streetlight" aria-hidden="true"></div>
     <div class="opening">
-      <div class="edition-label">${icon('compass',19)}Where is the grass greener?</div>
-      <h1>${heading}<em>${second}</em></h1>
-      <p>${t('Explore le monde, compare les villes et imagine ta vie ailleurs.','Explore the world, compare cities and imagine life somewhere else.','Explora el mundo, compara ciudades e imagina tu vida en otro lugar.')}</p>
-      <button class="find" data-action="find">${icon('search',21)}${n.find}<i>${icon('arrow-right',23)}</i></button>
-      <div class="quick flex"><button data-nav="match">${icon('sparkles',18)}${start}</button>
-        <button data-action="random">${icon('shuffle',18)}${surprise}</button></div>
-    </div>
-    <div class="scene-deck">
-      <div class="caption"><button data-action="sound" class="listen" aria-label="${pause}"></button>
-       <div><button id="entry-local"></button><div class="ticker"><span></span><time></time>
-         <button id="behind" aria-label="${info}" title="${info}">${icon('info',14)}</button></div></div></div>
-      <button class="keep-going" id="keep-going">${follow} ${icon('arrow-down',16)}</button>
-      <div class="revolutions"><div class="frame-controls">${button('previous-scene','chevron-left',last)}<span id="frame-count"></span>${button('following-scene','chevron-right',next)}</div>
-       <div class="locations" role="group" aria-label="${other}">${scenes.map(([asset,id],k)=>`<button data-scene="${k}" aria-label="${placeName(db[id])}" title="${placeName(db[id])}"><img width="74" height="51" src="media/post-${asset}.webp" alt=""></button>`).join('')}</div>
+      <div class="edition-label">${icon('compass',19)}${heading} ${second}</div>
+      <h1 id="life-title" aria-live="polite" aria-atomic="true"></h1>
+      <p>${t('Explore 160 pays, compare ton budget et essaie une journée dans une autre vie.','Explore 160 countries, compare your budget and try a day in a different life.','Explora 160 países, compara tu presupuesto y prueba un día en otra vida.')}</p>
+      <div class="street-actions">
+        <button id="taste"></button>
+        <button class="find" data-action="find">${icon('search',19)}${t('Chercher un lieu','Search places','Buscar un lugar')}</button>
       </div>
+      <div class="quick flex"><button data-nav="match">${icon('sparkles',17)}${start}</button>
+        <button data-action="random">${icon('shuffle',17)}${surprise}</button></div>
+    </div>
+    <div class="local-time"><button id="entry-local"></button><div class="ticker"><span></span><time></time>
+      <button id="behind" aria-label="${info}" title="${info}">${icon('info',15)}</button></div>
+      <button id="skyline-link">${icon('mountain-snow',16)}${t('Horizon 360°','360° horizon','Horizonte 360°')}</button></div>
+    <div class="scene-deck">
+      <div class="revolutions">
+        <div class="frame-controls">${button('previous-scene','chevron-left',last)}<span id="frame-count"></span>${button('following-scene','chevron-right',next)}</div>
+        <div class="locations" role="group" aria-label="${other}">${scenes.map(([asset,id],k)=>`<button data-scene="${k}" aria-label="${placeName(db[id])}" title="${placeName(db[id])}"><img width="74" height="51" src="media/life-${asset}-sm.webp" alt=""></button>`).join('')}</div>
+      </div>
+      <button class="keep-going" id="keep-going">${icon('arrow-down',16)}${t('À deux, à distance','Together, miles apart','Juntos a distancia')}</button>
+      <div class="caption"><button data-action="sound" class="listen" aria-label="${pause}"></button>
+       <button id="altitude" aria-pressed="false"></button></div>
     </div></section>
     <div id="next-life" tabindex="-1"></div>
     <div class="journey-divider quick"><button data-nav="crossings">${icon('route')} ${crossingsTitle} ${icon('arrow-up-right',19)}</button>
@@ -100,6 +121,73 @@ export function departure({stage,earth,go,notify,popup,search,share}){
     const [,,lat,lon]=scenes[active]
     earth.fly({lat,lon},1,ms)
   }
+  let orbit=false,travel
+  const lite=navigator.connection?.saveData||url.searchParams.has('lite')
+  const streets=[
+    t('à Kyoto ?','in Kyoto?','en Kioto?'),t('à Rio ?','in Rio?','en Río?'),t('aux Lofoten ?','in Lofoten?','en Lofoten?')
+  ]
+  const tryIt=t('Vivre une journée','Try a day here','Vivir un día')
+  const goUp=t('Voir depuis l’espace','View from space','Ver desde el espacio')
+  const goDown=t('Retour sur Terre','Back to Earth','Volver a tierra')
+  const lift=$('#altitude')
+  function altitude(change,animate=false){
+    const start=animate&&!reduce.matches&&!lite&&planet.getBoundingClientRect()
+    travel?.cancel()
+    orbit=change
+    here.dataset.scale=orbit?'orbit':'street'
+    lift.ariaPressed=String(orbit)
+    lift.innerHTML=`${orbit?goDown:goUp} ${icon(orbit?'arrow-down':'arrow-up',17)}`
+    if(orbit){
+      const cover='media/scene-'+scenes[active][0]+'.webp'
+      here.style.setProperty('--space-view','url("'+cover+'")')
+      upper.innerHTML=`<img alt="" class="sky-plate ${scenes[active][0]}" src="${cover}">`
+    }
+    if(start){
+      // Move the same interactive Earth. Resize its backing surface only once.
+      const end=planet.getBoundingClientRect()
+      const dx=start.x-end.x+(start.width-end.width)/2
+      const dy=start.y-end.y+(start.height-end.height)/2
+      const base='translate(-50%,-50%)'
+      if(end.width>0)travel=planet.animate([
+        {transform:`${base} translate(${dx}px,${dy}px) scale(${start.width/end.width})`},
+        {transform:base}
+      ],{duration:930,easing:'cubic-bezier(.22,.72,.24,1)'})
+    }
+    if(animate)reset(650)
+    if(earth.renderer)paint(earth)
+  }
+  lift.onclick=()=>{
+    altitude(!orbit,true)
+    const link=new URL(location.href)
+    if(orbit)link.searchParams.set('band','orbit')
+    else link.searchParams.delete('band')
+    history.replaceState(history.state,'',link)
+  }
+  const street=$('.streetlight')
+  const effects=()=>{
+    const p=db[scenes[active][1]]
+    const before=t('Et si tu vivais','What if you lived','¿Y si vivieras')
+    $('#life-title').innerHTML=`${before} <em>${streets[active]}</em>`
+    const primary=$('#taste')
+    const action=p.zone?tryIt:t('Essayer la Norvège','Try Norway','Probar Noruega')
+    primary.innerHTML=`${icon('sunrise',21)}${action} ${icon('arrow-up-right',19)}`
+    primary.onclick=()=>go('place',p.id,false,{scene:'trial'})
+    if(!reduce.matches){
+      $('#life-title em').animate([{opacity:0,translate:'0 .14em',filter:'blur(8px)'},{opacity:1,translate:'0',filter:'blur(0px)'}],{duration:560,easing:'cubic-bezier(.16,.73,.32,1)'})
+    }
+    street.innerHTML=''
+    if(!reduce.matches&&!lite){
+      for(let i=0;i<16;i++){
+        const point=document.createElement('i')
+        point.style.left=(43+(i*29%55))+'%'
+        point.style.top=(10+(i*37%66))+'%'
+        point.style.animationDelay=-(i*1.17%3)+'s'
+        point.style.animationDuration=(4+i%3*.45)+'s'
+        street.append(point)
+      }
+    }
+    if(orbit)altitude(true)
+  }
   let points=[]
   let tear=()=>{}
   function paint(model){
@@ -110,7 +198,7 @@ export function departure({stage,earth,go,notify,popup,search,share}){
       const p=points[i],el=pins.children[i]
       if(!el)return
       const [x,y,z]=model.xy(p)
-      const off=x<.12*size||x>size*.89||y<.09*size||y>.64*size||z<.42||taken.length>=5||taken.some(([a,b])=>Math.hypot(x-a,y-b)<size*.15)
+      const off=(!orbit&&i>0)||x<.12*size||x>size*.89||y<.09*size||y>.64*size||z<.42||taken.length>=5||taken.some(([a,b])=>Math.hypot(x-a,y-b)<size*.15)
       el.hidden=off
       if(off)continue
       el.style.left=(x/size*100)+'%'
@@ -122,9 +210,13 @@ export function departure({stage,earth,go,notify,popup,search,share}){
   function update(){
     clearTimeout(timer)
     const [,id,,,zone]=scenes[active],p=db[id]
+    effects()
     const entry=$('#entry-local')
     entry.innerHTML=`${esc(placeName(p))}<span>, ${esc(parent(p).name)}</span> ${icon('arrow-up-right',18)}`
     entry.onclick=()=>go('place',id)
+    const sunrise=$('#skyline-link')
+    sunrise.hidden=!p.zone
+    sunrise.onclick=()=>go('globe',id,false,{pose:'horizon',at:'rise'})
     const tick=()=>{
       if(dead)return
       const now=new Date()
@@ -149,26 +241,22 @@ export function departure({stage,earth,go,notify,popup,search,share}){
     const request=++token
     k=(k+scenes.length)%scenes.length
     const key=scenes[k][0]
-    const img=new Image()
-    img.alt='';img.fetchPriority='high'
-    img.src=src(key)
+    const img=firstStill?.getAttribute('src')===src(key)?firstStill:stillFor(key)
+    firstStill=null
     const install=()=>{
       if(dead||request!==token)return
-      const old=film.lastElementChild,oldFore=upper.lastElementChild
-      const fore=img.cloneNode()
+      const old=film.lastElementChild
       film.append(img)
-      upper.append(fore)
       active=k
       here.dataset.edition=key
       if(!start){
-        const method=reduce.matches?'none':'auto'
-        if(method==='auto')for(const el of [img,fore])el.animate([{opacity:0},{opacity:1}],{duration:760,easing:'ease-in-out'})
-        setTimeout(()=>{old?.remove();oldFore?.remove()},800)
+        if(!reduce.matches&&!orbit)img.animate([{opacity:0},{opacity:1}],{duration:760,easing:'ease-in-out'})
+        setTimeout(()=>{old?.remove()},800)
         const link=new URL(location.href)
         link.searchParams.set('scene',key)
         history.replaceState(history.state,'',link)
       }
-      img.className=fore.className='sky-plate '+key
+      img.className='life-still '+key
       reset(start?0:900)
       update()
     }
@@ -176,6 +264,7 @@ export function departure({stage,earth,go,notify,popup,search,share}){
     else img.decode().then(install,()=>{if(!dead&&request===token)notify(t('Image indisponible','Image unavailable','Imagen no disponible'))})
   }
   show(active,true)
+  altitude(url.searchParams.get('band')==='orbit')
   $$('[data-scene]',here).forEach((el,i)=>el.onclick=()=>{
     if(i===active)return reset()
     show(i)
@@ -183,7 +272,7 @@ export function departure({stage,earth,go,notify,popup,search,share}){
   $('[data-action=previous-scene]').onclick=()=>show(active-1)
   $('[data-action=following-scene]').onclick=()=>show(active+1)
   const move=e=>{
-    if(reduce.matches||e.pointerType!=='mouse'||e.buttons||queued)return
+    if(reduce.matches||lite||orbit||e.pointerType!=='mouse'||e.buttons||queued)return
     queued=true
     raf=requestAnimationFrame(()=>{
       here.style.setProperty('--shift',((e.clientX/innerWidth-.5)*12).toFixed(2)+'px')
@@ -212,11 +301,11 @@ export function departure({stage,earth,go,notify,popup,search,share}){
     if(!dead)document.body.classList.toggle('below-hero',entry.intersectionRatio<.23)
   },{threshold:.23})
   scrolled.observe(here)
-  return {paint,reset,stepDown,close(){
+  return {paint,reset,stepDown,scene:()=>scenes[active][1],inSpace:()=>orbit,close(){
     scrolled.disconnect()
     document.body.classList.remove('below-hero')
     dead=true;obs.disconnect();tear?.();stop?.()
-    clearTimeout(timer);cancelAnimationFrame(raf)
+    clearTimeout(timer);cancelAnimationFrame(raf);travel?.cancel()
     clearTimeout(removeStill);ready.disconnect();still.remove()
     ring.remove();film.remove();upper.remove()
     pins.replaceChildren()

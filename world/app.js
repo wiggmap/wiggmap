@@ -299,7 +299,7 @@ function go(mode,id='',replace=false,params={},instant=false){
   if(instant||reduce.matches||quiet()||document.hidden||url.searchParams.has('lite')||navigator.connection?.saveData){
     commit();return
   }
-  const fromSpace=landing&&['home','globe'].includes(view)&&earth.renderer&&$('#planet').getBoundingClientRect().bottom>innerHeight*.28
+  const fromSpace=landing&&(view!=='home'||front?.inSpace())&&['home','globe'].includes(view)&&earth.renderer&&$('#planet').getBoundingClientRect().bottom>innerHeight*.28
   const root=document.documentElement
   const roll=()=>{
     if(frame!==take)return
@@ -385,7 +385,8 @@ function render(){
   $('#tools').replaceChildren()
   earth.highlight=hovered=0
   if(view!=='globe'){earth.borders=false;earth.layer=false;earth.time=null;filter=''}
-  if(['home','globe','seasons'].includes(view)||view==='game'&&usesGlobe())loadPlanet()
+  const ground=view==='globe'&&current&&!target&&['atlas','region','horizon'].includes(url.searchParams.get('pose'))
+  if(!ground&&(['home','globe','seasons'].includes(view)||view==='game'&&usesGlobe()))loadPlanet()
   if(view==='day')loadDay()
   if(view==='seasons')seasons({stage,earth,search,popup,go,notify})
   if(view==='home')home()
@@ -443,7 +444,8 @@ document.addEventListener('click',e=>{
     return
   }
   if(nav){
-    const focus=['day','stories'].includes(view)?db[new URL(location.href).searchParams.get('id')]:current
+    const focus=front&&!document.body.classList.contains('below-hero')?db[front.scene()]:
+      ['day','stories'].includes(view)?db[new URL(location.href).searchParams.get('id')]:current
     go(nav,['day','community','connect','compare','parallel','work','stories','globe'].includes(nav)?focus?.id:'')
     return
   }
@@ -463,7 +465,7 @@ document.addEventListener('click',e=>{
   const actions={
     menu,find:()=>search(),close:()=>modal.close(),save:()=>save(id),lang:language,
     random:()=>go('place',places[Math.floor(Math.random()*places.length)].id),
-    expand:()=>go('globe',current?.id),layers:()=>layers(),
+    expand:()=>go('globe',front?.scene()||current?.id),layers:()=>layers(),
     plus:()=>earth.fly(earth,earth.zoom*1.35,300),minus:()=>earth.fly(earth,earth.zoom/1.35,300),
     reset:()=>view==='home'?front.reset():earth.fly(flight.length?flight[Math.floor(flight.length/2)]:current||initial,1),share:()=>share(),about:()=>about(),
   }
@@ -483,7 +485,9 @@ function loadPlanet(){
     notify(t('Globe indisponible · recherche active','Globe unavailable · search is available','Globo no disponible · búsqueda activa'))
   })
 }
-if(!['game','place','crossings','relief','day','community','reader','archive','work','stories','match','compare','connect','saved','parallel'].includes(new URL(location.href).searchParams.get('view')))loadPlanet()
+const initialRoute=new URL(location.href).searchParams
+if(!initialRoute.has('view')||['home','seasons'].includes(initialRoute.get('view'))||
+   (initialRoute.get('view')==='globe'&&!initialRoute.has('pose')))loadPlanet()
 Promise.all([prepare(),load()]).then(render).catch(error=>{
   console.error(error)
   stage.innerHTML='<a href="" id="debug">'+t('Réessayer','Retry','Reintentar')+'</a>'
