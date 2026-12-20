@@ -1,6 +1,14 @@
 import {t,esc,fetchJSON} from './catalog.js'
 
 const notes={
+ 'rio-transit':{
+  place:'rio-de-janeiro',match:/(?:mais pas|but not|pero no la) Barra da Tijuca/i,
+  title:t('Rio · Le métro dessert Barra da Tijuca',
+    'Rio · The metro serves Barra da Tijuca','Río · El metro llega a Barra da Tijuca'),
+  text:t('Le passage sur la desserte du métro est erroné. MetrôRio place Jardim Oceânico / Barra da Tijuca sur la ligne 4 et indique la correspondance avec le BRT par l’accès C. L’opérateur donne aussi Pavuna comme terminus de la ligne 2. Vérifie le trajet jusqu’à ton adresse précise.',
+    'The description of metro coverage is incorrect. MetrôRio lists Jardim Oceânico / Barra da Tijuca on Line 4 and the BRT connection at entrance C. The operator also identifies Pavuna as a terminus of Line 2. Check the last leg to your address.',
+    'La descripción de la cobertura del metro es incorrecta. MetrôRio sitúa Jardim Oceânico / Barra da Tijuca en la línea 4 y señala la conexión con el BRT por el acceso C. También identifica Pavuna como terminal de la línea 2. Comprueba el último tramo hasta tu dirección.')
+ },
  'japan-remote':{
    place:'tokyo',match:/Il n'existe pas de visa digital nomad officiel au Japon|There is no official digital nomad visa in Japan|No existe visado específico para nómadas digitales en Japón|10 millions de yens|10 million yen|10 millones de yenes/i,
    title:t('Japon · le visa existe','Japan · this visa exists','Japón · el visado existe'),
@@ -34,13 +42,15 @@ const updated=t('Note de vérification','Verification note','Nota de verificaci�
 let ledger
 export async function corrections(key){
   ledger??=await fetchJSON('./data/editorial.json')
-  const rows=ledger.articles[key]||[]
-  const html=rows.map(({key,sources})=>{
+  const article=key
+  const rows=ledger.articles[article]||[]
+  const html=rows.map(({key,sources,checked})=>{
     const row=notes[key]
-    return `<section class="press-note stack" id="check-${key}" tabindex="-1"><small class="accent">${updated} · ${ledger.checked}</small>
+    const related=row.place!==article?row.place:article==='tokyo'?'asia-expat-guide-part2-2026':null
+    return `<section class="press-note stack" id="check-${key}" tabindex="-1"><small class="accent">${updated} · ${checked||ledger.checked}</small>
       <h3>${row.title}</h3><p>${row.text}</p>
       <div class="wrap">${sources.map(k=>`<a class="text accent" href="${esc(ledger.docs[k].href)}" rel="noopener noreferrer" target="_blank">${esc(ledger.docs[k].title)} ↗</a>`).join('')}</div>
-      <div class="wrap"><button class="chip" data-open="${row.place}">${t('Explorer','Explore','Explorar')} ↗</button><button class="text" data-read="${row.place===key?'asia-expat-guide-part2-2026':row.place}">${t('À lire aussi','Related story','Lectura relacionada')} →</button></div></section>`
+      <div class="wrap"><button class="chip" data-open="${row.place}">${t('Explorer','Explore','Explorar')} ↗</button>${related?`<button class="text" data-read="${related}">${t('À lire aussi','Related story','Lectura relacionada')} →</button>`:''}</div></section>`
   }).join('')
   function annotate(chapter){
     if(!rows.length)return

@@ -25,6 +25,8 @@ with (brain/'suivi-salaires.csv').open('w',newline='') as f:
             if k in country:return country[k]['values'][source['period'].index(2024)]
         writer.writerow([item['slug'],item['table_usd'],item['resume_seo_usd'],benchmark('annual'),benchmark('wage'),'en attente de justificatif comparable'])
 sources={
+ 'metro-jardim':('https://www.metrorio.com.br/Estacoes?p_ponto=79',['Linha 4 Jardim Oceânico / Barra da Tijuca','ACESSO C - ESTAÇÃO BRT','Integração com BRT']),
+ 'metro-pavuna':('https://www.metrorio.com.br/Estacoes?p_ponto=28',['Estação final da Linha 2, Pavuna']),
  'jp-dn':('https://www.mofa.go.jp/ca/fna/pagewe_000001_00046.html',['6 months (No extension will be granted)','JPY 10 million or more','March 31, 2024']),
  'pt-min2':('https://www.pordata.pt/pt/estatisticas/salarios-e-pensoes/salarios/salario-minimo-nacional',['2026920,0','12.880,0','1.073,3','2026-01-05']),
  'es-remote2':('https://www.exteriores.gob.es/Consulados/washington/en/ServiciosConsulares/Paginas/Consular/Telework-Visa.aspx',['2.442€','200%','2026','20%']),
@@ -42,6 +44,7 @@ for name,(url,quotes) in sources.items():
     for phrase in quotes:assert phrase in text,(name,phrase)
     docs[name]={'href':url,'title':doc.xpath('//title/text()')[0].strip(),'sha256':hashlib.sha256(path.read_bytes()).hexdigest()}
 reviews={
+ 'rio-transit':(['rio-de-janeiro'],['metro-jardim','metro-pavuna']),
  'japan-remote':(['tokyo','asia-expat-guide-part2-2026'],['jp-dn']),
  'portugal-base':(['retirement-visas-2026'],['pt-min2']),
  'portugal-remote':(['digital-nomad-visas-2026','expats-nomads-crypto-2026'],['pt-min2']),
@@ -52,7 +55,9 @@ for key,(articles,refs) in reviews.items():
     for article in articles:
         for lang in ['fr','en','es']:
             assert Path('world/library',article+'-'+lang+'.json').is_file()
-        index.setdefault(article,[]).append({'key':key,'sources':refs})
+        review={'key':key,'sources':refs}
+        if key=='rio-transit':review['checked']='2026-12-20'
+        index.setdefault(article,[]).append(review)
 output=data/'editorial.json'
 # Running this script never advances the date of the human reading.
 output.write_text(json.dumps({'checked':'2026-12-19','docs':docs,'articles':index},ensure_ascii=False,indent=2)+'\n')
