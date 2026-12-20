@@ -61,20 +61,25 @@ with sync_playwright() as pw:
     p.click('[data-air=play]')
     p.wait_for_selector('#flyin[data-playing=false]')
     p.click('[data-air=play]')
-    p.wait_for_selector('#street .st-scene')
+    p.wait_for_selector('#street[data-render=cinema] .cinema[data-at=beach]')
     assert 'id=rio-de-janeiro' in p.url and 'scene=street' in p.url
+    assert p.locator('.cn-scape img').last.evaluate('img=>img.complete && img.naturalWidth>1000')
     p.go_back()
     p.wait_for_selector('#flyin[data-playing=false][data-leg="3"]')
     p.click('[data-air=skip]')
-    p.wait_for_selector('#street .st-scene')
+    p.wait_for_selector('#street[data-render=cinema] .cinema[data-at=beach]')
     for pose in ['atlas','region','horizon']:
         place='japan' if pose=='atlas' else 'kyoto'
         open_globe('lang=en&lite&pose='+pose+'&id='+place)
         p.click('.street-entry')
         assert p.locator('.street-choice').count()==1
         p.click('[data-walk=kyoto]')
-        p.wait_for_selector('#street .st-scene')
+        p.wait_for_selector('#street[data-render=cinema] .cinema[data-at=lane]')
         assert 'id=kyoto' in p.url and 'scene=street' in p.url
+        assert p.locator('[data-stand]').count()>=5
+        p.click('[data-point=tea]')
+        p.wait_for_selector('.cinema[data-at=tea]')
+        assert 'stand=1' in p.url
         assert not p.evaluate("performance.getEntriesByType('resource').some(i=>i.name.endsWith('/flyin.js'))")
     assert not errors,errors
     print('Flight, skip, back, direct and reduced-motion routes passed.')

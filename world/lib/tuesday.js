@@ -1,6 +1,6 @@
 // A walk is made of three recollections. No map trace, attachment or publication time.
 import {$,$$,cities,esc,icon,lang,parent,t} from './catalog.js'
-import {copyPhrase} from './correspondence.js'
+import {copyPhrase,illustratedMoments} from './correspondence.js'
 import {sets} from './street-places.js'
 
 const title=t('Montre-moi ton mardi','Show me your Tuesday','Muéstrame tu martes')
@@ -25,10 +25,10 @@ const already=t('Un récit existe déjà pour cette ville. Garde ce brouillon ho
   'Ya tienes un relato en esta ciudad. Guarda una copia local del borrador antes de cerrarlo.')
 const read=t('Lire les mardis','Read Tuesdays','Leer los martes')
 const own=t('Mon mardi','My Tuesday','Mi martes')
-const madeHere=t('Un détail que tu vois ici et que les guides oublient. Raconte une journée ordinaire en trois scènes.', 'Something you notice here that guidebooks overlook. Tell the story of an ordinary day in three scenes.', 'Un detalle que ves aquí y que las guías olvidan. Cuenta un día normal en tres escenas.')
+const madeHere=t('Du premier bruit du matin au chemin du retour. Une ville racontée en trois scènes du quotidien.', 'From the first sound of the morning to the way home. A city told in three everyday scenes.', 'Desde el primer ruido de la mañana hasta el regreso a casa. Una ciudad contada en tres escenas cotidianas.')
 const choose=t('Changer de ville','Change city','Cambiar ciudad')
 const back=t('Communauté','Community','Comunidad')
-const street=t('Au niveau de la rue','At street level','A pie de calle')
+const street=t('Explorer les rues','Explore the streets','Explorar las calles')
 const missing=t('Ajoute quelques mots. Entre 8 et 180 caractères.','Add a few words. Use 8 to 180 characters.','Añade unas palabras. Entre 8 y 180 caracteres.')
 const rules=t('Retire les chiffres, liens, adresses et coordonnées avant de proposer ton récit.', 'Remove digits, links, addresses and contact details before submitting.', 'Elimina cifras, enlaces, direcciones y datos de contacto antes de enviar el relato.')
 const unavailable=t('Lecture et publication indisponibles ici. Tu peux conserver ton texte hors ligne.', 'Reading and posting are unavailable here. You can keep an offline copy.', 'Lectura y publicación no disponibles aquí. Puedes guardar una copia local.')
@@ -40,6 +40,10 @@ const block=t('Bloquer','Block','Bloquear')
 const impact=t('Le blocage efface vos échanges privés et vos lettres communes. Le signalement masque aussi le récit pour réexamen.', 'Blocking erases your private conversations and shared letters. Reporting also hides the story for review.', 'El bloqueo borra vuestras conversaciones privadas y cartas compartidas. Una denuncia también oculta el relato para su revisión.')
 const undo=t('Fermer les nouvelles demandes','Close new chat requests','Cerrar nuevas solicitudes')
 const byCity={
+  bangkok:[
+    t('À quoi reconnais-tu le début de la journée à Bangkok ?', 'How can you tell the day is starting in Bangkok?', '¿Cómo sabes que empieza el día en Bangkok?'),
+    t('Qu’est-ce qui te fait t’arrêter pour déjeuner ?', 'What makes you stop for lunch?', '¿Qué te hace parar a almorzar?'),
+    t('Qu’aimes-tu retrouver sur le chemin du retour ?', 'What do you look forward to seeing on the way home?', '¿Qué te gusta volver a ver de camino a casa?')],
   kyoto:[
     t('Quel son te fait ralentir dans une rue de Kyoto ?', 'What sound slows you down on a Kyoto street?', '¿Qué sonido te hace bajar el ritmo en una calle de Kioto?'),
     t('Quel petit geste marque ta pause à Kyoto ?', 'What small ritual marks your break in Kyoto?', '¿Qué pequeño gesto marca tu pausa en Kioto?'),
@@ -84,20 +88,23 @@ function saveStory(p,steps){
   setTimeout(()=>URL.revokeObjectURL(url),5000)
 }
 
-export function tuesday(host,p,search,go,notify,run){
+export function tuesday(host,p,search,go,notify,run,prepareDraft){
   const visit=city=>go('community',city.id,false,{topic:'tuesday'})
   const select=()=>search(visit,{title:choose,pool:cities})
   if(new URLSearchParams(location.search).get('topic')!=='tuesday'||!p.parent){
     const jump=document.createElement('button')
-    jump.className='text walk-jump'
-    jump.innerHTML=icon('sunrise',17)+esc(title)+icon('arrow-up-right',15)
+    jump.className='walk-jump'
+    const hint=p.parent?t('Lire ou raconter une journée en trois scènes','Read or write a day in three scenes','Lee o cuenta un día en tres escenas'):choose
+    jump.innerHTML=`${icon('book-open',21)}<span><b>${esc(title)}</b><small>${hint}</small></span>${icon('arrow-up-right',18)}`
     jump.onclick=()=>p.parent?visit(p):select()
-    $('.frequency',host).append(jump)
+    $('#story-door',host).append(jump)
     return null
   }
   $('.letterhead',host).hidden=true
   const scene=sets[p.id]?.back||''
-  const images=scene?[`media/life-${scene}.webp`,p.photo,`media/scene-${scene}.webp`]:[p.photo,p.photo,p.photo]
+  const cinema=illustratedMoments(p)
+  const images=cinema||[p.photo,p.photo,p.photo]
+  const imageLabel=cinema?t('Illustration IA · WiggMap','AI illustration · WiggMap','Ilustración IA · WiggMap'):stamp
   const lead=document.createElement('section')
   lead.className='ordinary'
   lead.dataset.walkCity=scene
@@ -107,12 +114,12 @@ export function tuesday(host,p,search,go,notify,run){
       <div class="walk-title">
         <div class="eyebrow">${esc(p.name)} · ${esc(parent(p).name)}</div>
         <h1>${mainTitle}</h1><p>${madeHere}</p>
-        <div class="spread wrap">${btn('scene',(scene?street:p.name)+icon('arrow-up-right',16),'pill')}<small>${stamp}</small></div>
+        <div class="spread wrap">${btn('scene',(scene?street:p.name)+icon('arrow-up-right',16),'pill')}<small>${imageLabel}</small></div>
       </div>
     </section>
     <div class="walk-sheet">
-      <div class="walk-nav">${btn('write',icon('square-pen',18)+edit)}
-        ${btn('read',icon('book-open',18)+read)}
+      <div class="walk-nav">${btn('read',icon('book-open',18)+read)}
+        ${btn('write',icon('square-pen',18)+edit)}
         ${btn('sync',icon('refresh-cw',17))}</div>
       <div id="tu-body" tabindex="-1"></div>
     </div>`
@@ -121,7 +128,8 @@ export function tuesday(host,p,search,go,notify,run){
   const bind=(id,fn)=>{if(find(id))find(id).onclick=fn}
   const pane=find('body')
   const ask=prompts(p)
-  let state={},draft=fresh(),step=0,mode='write',active=0,signin=false,previous=null
+  let state={loading:true},draft=fresh(),step=0,mode='read',active=0,signin=false,previous=null
+  let instant=0,chorus=false
   const strings=data=>[own+' · '+p.name,...data.map(({pace,text},i)=>moments[i]+' · '+movements[pace]+'\n'+text)].join('\n\n')
   const goTo=element=>{
     if(!element)return
@@ -132,12 +140,12 @@ export function tuesday(host,p,search,go,notify,run){
     signin=true
     goTo($('#auth [name=alias]',host))
   }
-  const abandon=()=>!draft.some(x=>x.text.trim())||window.confirm(t('Quitter et perdre le brouillon ?','Leave and discard your draft?','¿Salir y descartar el borrador?'))
+  const abandon=()=>!(draft.some(x=>x.text.trim())||$('[data-act=publish] textarea',host)?.value.trim())||window.confirm(t('Quitter et perdre le brouillon ?','Leave and discard your draft?','¿Salir y descartar el borrador?'))
   bind('home',()=>{if(abandon())go('community',p.id)})
   bind('pick',()=>{if(abandon())select()})
   bind('scene',()=>{if(abandon())go('place',p.id,false,scene?{scene:'street'}:{})})
   bind('write',()=>{mode='write';draw()})
-  bind('read',()=>{mode='read';draw()})
+  bind('read',()=>{mode='read';chorus=false;draw()})
   find('sync').ariaLabel=t('Actualiser les récits','Refresh stories','Actualizar relatos')
   bind('sync',()=>run({op:'read',walkBefore:previous}))
   function picture(i){
@@ -238,6 +246,24 @@ export function tuesday(host,p,search,go,notify,run){
     })
     bind('revoke',()=>run({op:'walk_close',id:row.id}))
   }
+  // Only public editorial questions may be copied or used in a new
+  // draft. Member excerpts stay in the authenticated response for this city.
+  function watch(){
+    return `<div class="walk-stops" role="group" aria-label="${t('Moment de la journée','Time of day','Momento del día')}">${moments.map((label,i)=>`<button type="button" data-instant="${i}" aria-pressed="${instant===i}">
+      ${icon(light[i],18)}<span>${label}</span></button>`).join('')}</div>`
+  }
+  function voices(items){
+    if(items.length<2)return ''
+    return `<div class="same-time"><h3>${t('D’autres mardis','Other Tuesdays','Otros martes')}</h3>
+      <small>${moments[instant]} · ${t('Choisis un extrait pour lire le récit et accéder au signalement.','Select an excerpt to read or report a story.','Elige un fragmento para leer o denunciar el relato.')}</small>
+      ${items.map((story,i)=>{
+        const moment=story.moments[instant]
+        return `<button data-voice="${i}" aria-pressed="${active===i}">
+          <span><b>${esc(story.alias)}</b> · ${movements[moment.pace]} · ${esc(story.language.toUpperCase())}</span>
+          <span dir="auto" lang="${esc(story.language)}">${esc(moment.text)}</span>
+          ${icon('arrow-up-right',17)}</button>`
+      }).join('')}</div>`
+  }
   function reader(){
     const feed=state.walks
     const items=feed?.items||[]
@@ -252,11 +278,25 @@ export function tuesday(host,p,search,go,notify,run){
       const empty=t('Aucun autre récit approuvé à lire ici. Tu peux demander à quelqu’un sur place de raconter son mardi.',
         'There are no other approved stories to read here. Ask someone who knows the city to write about their Tuesday.',
         'No hay otros relatos aprobados aquí. Pide a alguien de la ciudad que cuente su martes.')
-      pane.innerHTML=`<h2>${read}</h2><p>${state.me&&feed?empty:state.enabled&&!state.me?guest:unavailable}</p>
-        <div class="wrap">${state.enabled&&!state.me?btn('signin',access,'cta'):''}${latest}</div>
-        <div class="walk-rule"><h3>${t('Passer le carnet','Pass the notebook','Pasar el cuaderno')}</h3>
-        <small>${t('Copie un lien vers ce carnet vierge. Il ne contient aucun récit ni pseudonyme.', 'Copy a link to this blank notebook. It contains no stories or aliases.', 'Copia un enlace al cuaderno en blanco. No incluye relatos ni seudónimos.')}</small>
-        ${btn('blank',icon('copy',17)+t('Copier le lien','Copy link','Copiar enlace'),'pill')}</div>`
+      const help=state.me&&feed?empty:state.enabled&&!state.me?guest:state.loading?t('Ouverture du carnet…','Opening the notebook…','Abriendo el cuaderno…'):unavailable
+      const authorHere=!!feed?.mine
+      pane.innerHTML=`${watch()}
+        <section class="walk-invite">
+          <small>${t('Une question de Wigg','A question from Wigg','Una pregunta de Wigg')}</small>
+          <h2 aria-live="polite">${esc(ask[instant])}</h2>
+          <div class="wrap">${btn('ask',t('Préparer ma question','Draft my question','Preparar mi pregunta')+icon('arrow-down',16),'cta')}
+          ${btn('tell',icon('square-pen',16)+(authorHere?own:t('Raconter mon mardi','Tell my Tuesday','Contar mi martes')))}</div>
+        </section>
+        <div class="walk-rule">
+          <h3>${t('Récits des membres','Members’ stories','Relatos de miembros')}</h3>
+          <small>${help}</small>
+          <div class="wrap">${state.enabled&&!state.me?btn('signin',access,'pill'):''}${latest}</div>
+        </div>
+        <div class="walk-rule">${btn('blank',icon('copy',17)+t('Copier le lien vers ce carnet','Copy notebook link','Copiar enlace al cuaderno'))}
+        <small>${t('Le lien ouvre la ville, sans texte privé ni pseudonyme.', 'The link opens this city without any private writing or aliases.', 'El enlace abre esta ciudad sin textos privados ni seudónimos.')}</small></div>`
+      find('ask').disabled=!!state.loading
+      bind('ask',()=>prepareDraft(ask[instant]))
+      bind('tell',()=>{mode='write';draw();goTo(pane)})
       bind('blank',()=>{
         const url=new URL(location.pathname,location.origin)
         url.search=new URLSearchParams({lang,view:'community',id:p.id,topic:'tuesday'})
@@ -268,11 +308,29 @@ export function tuesday(host,p,search,go,notify,run){
       const discuss=room?btn('room',t('Voir la conversation','View chat','Ver conversación'),'pill'):story.invites?btn('invite',inviteTitle,'pill'):''
       const disclaimer=t('Récit personnel. La modération ne vérifie ni les faits ni le lieu de résidence.',
         'A personal account. Moderation does not verify claims or residency.', 'Relato personal. La moderación no verifica los hechos ni la residencia.')
-      pane.innerHTML=`<div class="spread wrap"><h2>${esc(story.alias)}</h2><small>${esc(p.name)} · ${story.language.toUpperCase()}</small></div>
+      if(items.length<2)chorus=false
+      const compare=items.length>1?btn('chorus',icon(chorus?'book-open':'users',17)+(chorus?
+        t('Revenir au récit','Back to story','Volver al relato'):
+        t('Croiser les récits','Read side by side','Cruzar relatos'))):''
+      pane.innerHTML=chorus?`${watch()}${compare}${voices(items)}<small>${disclaimer}</small><div class="wrap">${latest}${more}</div>`:
+        `${watch()}${compare}<div class="spread wrap"><h2>${esc(story.alias)}</h2><small>${esc(p.name)} · ${story.language.toUpperCase()}</small></div>
         ${printable(story.moments,story.language)}<small>${disclaimer}</small>
         <div class="wrap">${discuss}${!feed.mine?btn('reply',icon('square-pen',15)+own):''}</div>
         <div class="wrap walk-turns">${items.length>1?btn('before',icon('arrow-left',16)+t('Précédent','Previous','Anterior'))+btn('after',t('Suivant','Next','Siguiente')+icon('arrow-right',16)):''}${latest}${more}</div>
-        <details><summary>${t('Sécurité','Safety','Seguridad')}</summary><div class="wrap">${btn('report',report)}${btn('block',block)}</div></details>`
+        <details><summary>${t('Sécurité','Safety','Seguridad')}</summary><div class="wrap">${btn('report',report)}${btn('block',block)}</div></details>
+        `
+      $$('.walk-entries li',pane)[instant]?.classList.add('noted')
+      bind('chorus',()=>{
+        chorus=!chorus
+        draw()
+        goTo(find('chorus'))
+      })
+      for(const b of $$('[data-voice]',pane))b.onclick=()=>{
+        active=+b.dataset.voice
+        chorus=false
+        draw()
+        goTo(pane)
+      }
       bind('invite',()=>{if(window.confirm(confirmInvite))run({op:'walk_invite',id:story.id,consent:true})})
       bind('room',()=>goTo($('[data-room="'+room.id+'"] summary',host)))
       bind('reply',()=>{mode='write';draw();goTo(pane)})
@@ -284,6 +342,11 @@ export function tuesday(host,p,search,go,notify,run){
       bind('after',()=>turn(1))
       bind('more',()=>run({op:'read',walkBefore:items.at(-1).id}))
     }
+    for(const b of $$('[data-instant]',pane))b.onclick=()=>{
+      instant=+b.dataset.instant
+      draw()
+      $('[data-instant="'+instant+'"]',pane).focus({preventScroll:true})
+    }
     bind('latest',()=>run({op:'read',walkBefore:null}))
   }
   function draw(){
@@ -291,7 +354,7 @@ export function tuesday(host,p,search,go,notify,run){
     find('write').innerHTML=icon('square-pen',18)+(mine?own:edit)
     find('sync').hidden=!state.walks
     for(const name of ['write','read'])find(name).setAttribute('aria-pressed',String(name===mode))
-    picture(mode==='read'||mine||step===3?2:step)
+    picture(mode==='read'?instant:mine||step===3?2:step)
     if(mode==='read')reader()
     else if(mine)author(mine)
     else if(step===3)preview()
@@ -301,7 +364,9 @@ export function tuesday(host,p,search,go,notify,run){
     draft=fresh()
     step=0
     active=0
-    mode='write'
+    mode='read'
+    instant=0
+    chorus=false
     previous=null
     signin=false
   }
@@ -309,8 +374,13 @@ export function tuesday(host,p,search,go,notify,run){
   return {reset,display(next,action,after){
     const was=state.me
     if(was&&was.id!==next.me?.id)reset()
-    if(action==='walk_submit'||action==='walk_remove')reset()
-    if(action==='read'&&after!==previous){active=0;previous=after??null}
+    if(action==='walk_submit'||action==='walk_remove'){reset();mode='write'}
+    // Keep the open story through a refresh, never across accounts or
+    // pages. When a report hides a story, the next response is authoritative.
+    const cursor=after??null
+    const saved=was&&was.id===next.me?.id&&cursor===previous?state.walks?.items?.[active]?.id:null
+    active=saved?Math.max(0,next.walks?.items?.findIndex(row=>row.id===saved)??-1):0
+    previous=cursor
     state=next
     draw()
     if(action==='walk_close')notify(t('Nouvelles demandes fermées.','New requests closed.','Nuevas solicitudes cerradas.'))

@@ -1,0 +1,211 @@
+// The planet and its place caption share a selection. The distribution
+// displays a country-level observation, never a proxy value for a city.
+import {$,t,icon,esc,names as n,db,cities,countries,parent,saved,mark,byValue,lang} from './catalog.js'
+import {citation,latest,label,signal,ref,missing} from './facts.js'
+import {walkable,hasStreet} from './street-places.js'
+
+const previous=t('Lieu précédent','Previous place','Lugar anterior')
+const next=t('Lieu suivant','Next place','Lugar siguiente')
+const overview=t('Explorer le monde','Explore the world','Explorar el mundo')
+const stop=t('Visite immersive','Immersive visit','Visita inmersiva')
+const choose=t('Choisir un pays','Choose a country','Elegir un país')
+const access=t('Entrer dans la ville','Enter the city','Entrar en la ciudad')
+const allCities=t('Voir les villes','View cities','Ver ciudades')
+const territory=t('Carte du pays','Country map','Mapa del país')
+const tips={
+  bangkok:t('Compose ta journée entre marché, trajet sur le fleuve et soirée en ville.','Shape a day around the market, a river crossing and an evening in town.','Planea tu día entre el mercado, el cruce del río y una noche en la ciudad.'),
+  kyoto:t('Des façades en bois de Higashiyama aux rives de la Kamo.','From the timber façades of Higashiyama to the banks of the Kamo.','De las fachadas de madera de Higashiyama a las orillas del Kamo.'),
+  'rio-de-janeiro':t('Quitte le sable d’Ipanema pour les rues du quartier.','Step off the sand at Ipanema and into the neighbourhood.','Deja atrás la arena de Ipanema y entra en las calles del barrio.')
+}
+const marker=(key,symbol,title)=>`<button class="round" data-atlas="${key}" title="${title}" aria-label="${title}">${icon(symbol,18)}</button>`
+const frames={kyoto:'kyoto-lane','rio-de-janeiro':'rio-beach',bangkok:'bangkok-street'}
+const collage=p=>frames[p.id]?`<img alt="" class="xp-backdrop" src="media/cinema/${frames[p.id]}.webp">`:''
+const nameSize=p=>Math.max(6, ...p.name.split(/[\s-]/).map(s=>s.length))
+const priceKey=['food','travel','fun','prices']
+const note=k=>priceKey.includes(k)?t('UE = 100','EU = 100','UE = 100'):k==='wage'?t('Base 2025','2025 base','Base 2025'):t('Pays','Country','País')
+const amountLabel=(k,x)=>k==='wage'?label(k,x).replace('USD PPP 2025',t('USD PPA','USD PPP','USD PPA')):label(k,x)
+const roster=places=>[...new Set(places)].filter(Boolean)
+const rankOrder=(k,a,b)=>latest(a,k)-latest(b,k)||a.name.localeCompare(b.name,lang)
+const railHint=t('Parcourir par valeur croissante','Browse in ascending value order','Explorar por valor ascendente')
+const notRanked=t('Pas de valeur pour cette période','No value for this period','Sin valor para este periodo')
+
+export function atlas({stage,earth,current,go,search,popup,repin,setLayer,metric,initialMode}){
+  const root=document.createElement('section')
+  root.id='expedition'
+  root.className='atlas'
+  root.setAttribute('aria-label',overview)
+  stage.append(root)
+  const base=roster([...walkable.map(id=>db[id]),db.bangkok,...cities])
+  const pins=$('#pins'),select=earth.actions.select
+  let place=current||base[0],mode=initialMode||'natural',pool=[],k=metric
+  const getPins=()=>{
+    if(k||mode!=='natural')return roster([place,...pool])
+    return roster([place,...base,...countries])
+  }
+  function remember(){
+    const url=new URL(location.href)
+    url.searchParams.set('id',place.id)
+    if(k)url.searchParams.set('pose','stat-'+k)
+    else url.searchParams.delete('pose')
+    history.replaceState(history.state,'',url)
+  }
+  const jump=(p,focus)=>{
+    if(!p)return
+    place=p
+    render(focus)
+    remember()
+    earth.fly(place,1,700)
+  }
+  const selectPlace=p=>{
+    mode='natural'
+    pool=base
+    jump(p)
+  }
+  const navigate=(type,p=place)=>{
+    if(type==='day')go('place',p.id,false,{scene:'trial'})
+    if(type==='street')go('globe',p.id,false,{pose:'flyin'})
+    if(type==='read')go('place',p.id)
+    if(type==='map')go('globe',p.id,false,{pose:p.parent?'region':'atlas'})
+    if(type==='people')go('community',p.id)
+    if(type==='cities')search(selectPlace,{title:p.name,pool:[...p.children].sort((a,b)=>+hasStreet(b.id)-+hasStreet(a.id))})
+    if(type==='picker')search(p=>jump(p),{title:choose,pool:countries})
+    if(type==='source')popup(signal[k],`<div class="stack">
+      <h3>${esc(place.name)} · ${latest(place,k)==null?notRanked:label(k,latest(place,k))}</h3>
+      <p>${ref(k)} · ${pool.length} / ${countries.length} ${t('pays renseignés','countries covered','países con datos')}</p>
+      ${citation(k)}
+      <p>${t('Le bleu correspond aux valeurs les plus basses et le jaune aux plus hautes. Le curseur parcourt les pays du plus petit au plus grand chiffre. Les valeurs égales ont la même couleur. Les pays sans mesure gardent leurs couleurs naturelles.',
+      'Blue marks the lowest values and yellow the highest. The slider follows countries in ascending order. Equal values share a colour. Countries without data retain their natural colours.',
+      'El azul indica los valores más bajos y el amarillo los más altos. El control recorre los países en orden ascendente. Los valores iguales tienen el mismo color. Los países sin datos conservan los colores naturales.')}</p>
+    </div>`)
+  }
+  const browse=delta=>{
+    let i=pool.indexOf(place)
+    if(i===-1)i=delta>0?-1:0
+    jump(pool[(i+delta+pool.length)%pool.length],delta>0?'next':'prev')
+  }
+  const attribution=t('Illustration IA','AI illustration','Ilustración IA')
+  function visit(){
+    const p=place,home=parent(p),possible=hasStreet(p.id)
+    const walk=p.children.find(c=>hasStreet(c.id))
+    const local=possible?p:walk
+    const caption=possible?stop:p.parent?t('Carnet de ville','City guide','Guía de la ciudad'):n.country
+    const primary=p.id==='bangkok'?['day',n.live,'sunrise',p]:local?['street',possible?access:t('Entrer à','Enter','Entrar en')+' '+esc(local.name),'navigation',local]:
+      p.children.length?['cities',allCities+' · '+p.children.length,'map-pin',p]:
+      ['read',n.open,'arrow-up-right',p]
+    const secondary=primary[0]==='read'?['map',p.parent?t('Relief','Terrain','Relieve'):territory,'mountain-snow']:
+      ['read',t('Le guide','Guide','La guía'),'book-open']
+    const detail=p.parent?`<button data-atlas="country">${esc(home.name)} ${icon('chevron-up',14)}</button>`:''
+    return `<div class="atlas-copy" aria-live="polite">
+      <div class="atlas-kicker">${caption}${detail}</div>
+      <h1><button data-open="${p.id}" style="--letters:${nameSize(p)}">${esc(p.name)}${icon('arrow-up-right',25)}</button></h1>
+      ${tips[p.id]?`<p>${tips[p.id]}</p>`:''}
+      </div>
+      <div class="atlas-cta">
+        <button class="cta" data-atlas="${primary[0]}" data-dest="${primary[3].id}">${icon(primary[2],17)}${primary[1]}</button>
+        <button class="pill" data-atlas="${secondary[0]}">${icon(secondary[2],17)}${secondary[1]}</button>
+      </div>
+      <div class="atlas-browse">
+        ${marker('prev','chevron-left',previous)}
+        ${marker('next','chevron-right',next)}
+        ${mark(p)}
+        ${p.children.length&&local?`<button data-atlas="cities" class="text">${allCities} · ${p.children.length}</button>`:`<button data-atlas="people" class="text">${icon('users-round',16)} Connect</button>`}
+        ${frames[p.id]?`<small>${attribution}</small>`:''}
+      </div>`
+  }
+  function discover(){
+    const lo=latest(pool[0],k),hi=latest(pool.at(-1),k)
+    return `<div class="atlas-field">
+      <div class="spread">
+        <button class="atlas-field-title" data-action="layers">${icon('layers',17)}${signal[k]}${icon('chevron-down',16)}</button>
+        ${marker('clear','x',overview)}
+      </div>
+      <div class="atlas-reading" aria-live="polite" aria-atomic="true"></div>
+      <div class="atlas-scale">
+        <div class="spread"><small>${amountLabel(k,lo)}</small><small>${amountLabel(k,hi)}</small></div>
+        <input class="spectrum" type="range" min="0" max="${pool.length-1}" step="1" aria-label="${railHint}">
+      </div>
+      <div class="spread atlas-attribution">
+        <button class="text" data-atlas="source">${ref(k)} ${icon('info',15)}</button>
+        <button class="text" data-action="share" aria-label="${n.link}" title="${n.link}">${icon('share-2',16)}</button>
+        <button class="text" data-atlas="read">${n.open} ${icon('arrow-up-right',16)}</button>
+      </div>
+    </div>`
+  }
+  function read(){
+    const i=pool.indexOf(place),amount=latest(place,k),range=$('.spectrum',root)
+    const value=amount===null?missing:amountLabel(k,amount)
+    $('.atlas-reading',root).innerHTML=`
+      <h1><button data-atlas="picker">${esc(place.name)}${icon('search',17)}</button></h1>
+      <div><b>${value}</b><small>${note(k)} · ${pool.length} / ${countries.length}</small></div>`
+    range.min=i<0?-1:0
+    range.value=i
+    range.classList.toggle('atlas-missing',i<0)
+    range.setAttribute('aria-valuetext',place.name+' · '+value)
+  }
+  function render(focus){
+    $('.mapbar [data-action=layers]',stage).classList.toggle('on',!!k||mode!=='natural'||earth.time!==null)
+    root.classList.toggle('atlas-data',!!k)
+    root.innerHTML=k?discover():collage(place)+visit()
+    if(k){
+      read()
+      const range=$('.spectrum',root)
+      range.oninput=()=>{
+        if(Number(range.value)<0)return
+        place=pool[Number(range.value)]
+        read()
+        repin(getPins(),place)
+        earth.fly(place,1,0)
+      }
+      range.onchange=remember
+    }
+    repin(getPins(),place)
+    if(focus)$('[data-atlas="'+focus+'"]',root)?.focus({preventScroll:true})
+  }
+  function change(key,requestedMode,move=true){
+    k=key
+    mode=requestedMode||'natural'
+    if(k){
+      place=parent(place)
+      pool=countries.filter(c=>Number.isFinite(latest(c,k))).sort((a,b)=>rankOrder(k,a,b))
+    }else{
+      pool=mode==='saved'?[...saved].map(id=>db[id]):mode==='walk'?walkable.map(id=>db[id]):base
+      if(!pool.length){mode='natural';pool=base}
+      if(mode!=='natural'&&!pool.includes(place))place=pool.find(c=>c.parent===place.id)||pool[0]
+    }
+    if(move)jump(place)
+    else render()
+  }
+  const pick=e=>{
+    const button=e.target.closest('button[data-open]')
+    if(!button)return
+    e.stopPropagation()
+    const p=db[button.dataset.open]
+    if(p===place)navigate('read')
+    else jump(p)
+  }
+  pins.addEventListener('click',pick)
+  earth.actions.select=point=>{
+    const hit=byValue[point.value]
+    if(k&&hit&&hit!==place)jump(hit)
+    else select(point)
+  }
+  root.onclick=e=>{
+    const {atlas:key,dest,action}=e.target.closest('button')?.dataset||{}
+    if(action==='save'&&mode==='saved'){
+      // The app handles the bookmark on the document during this click.
+      setTimeout(()=>{if(root.isConnected)change('',mode)},0)
+    }
+    if(!key)return
+    if(key==='next'||key==='prev')browse(key==='next'?1:-1)
+    else if(key==='clear')setLayer('')
+    else if(key==='country')selectPlace(parent(place))
+    else navigate(key,db[dest])
+  }
+  change(k,mode,false)
+  const close=()=>{
+    earth.actions.select=select
+    pins.removeEventListener('click',pick)
+    root.remove()
+  }
+  return {close,change,mode:()=>mode,here:()=>place}
+}

@@ -137,27 +137,26 @@ function loadDay(){
 function menu(){
   const pages=[
     [t('Voyager','Explore','Explorar'),[
-      ['globe','earth',n.globe,t('Vols et saisons miroirs','Flights and opposite seasons','Vuelos y estaciones opuestas')],
-      ['crossings','route',crossingsTitle,t('Reliefs et récits en 3D','Terrain and stories in 3D','Relieves y relatos en 3D')],
-      ['seasons','sunrise',seasonsTitle,t('Suivre une température','Follow a temperature','Seguir una temperatura')],
+      ['globe','earth',n.globe,t('Explorer un pays, entrer en ville','Explore a country, step into a city','Explorar un país, entrar en la ciudad')],
+      ['cinema','images',t('Dans les rues','In the streets','En las calles'),t('Kyoto et Rio en images','Kyoto and Rio in pictures','Kioto y Río en imágenes')],
       ['stories','book-open',storiesTitle,t('Les lieux par le récit','Places through stories','Lugares y relatos')]
     ]],
     [t('Se projeter','Plan a move','Imaginar mi vida'),[
       ['match','sparkles','WiggMatch',t('Trouver une ville pour moi','Find a city for me','Encontrar mi ciudad')],
-      ['day','sun',imagine,t('Essayer un nouveau rythme','Try a different routine','Probar otro ritmo')],
+      ['live-day','sunrise',n.live,t('Kyoto, Rio ou Bangkok','Kyoto, Rio or Bangkok','Kioto, Río o Bangkok')],
       ['compare','scale','WiggLife',t('Comparer mes budgets','Compare my budgets','Comparar mis presupuestos')],
-      ['work','briefcase-business',workTitle,t('Repérer mon secteur','Research my industry','Investigar mi sector')]
     ]],
     [t('Partager','Share','Compartir'),[
-      ['connect','users-round','Connect',t('Rencontrer mon trajet miroir','Meet my mirror route','Conocer mi ruta espejo')],
-      ['community','messages-square',t('Entraide locale','Local help','Ayuda local'),t('Préparer une question','Prepare a question','Preparar una pregunta')],
-      ['walk','sunset',t('Balade à deux','A walk together','Paseo juntos'),t('Deux villes au même instant','Two cities at the same time','Dos ciudades al mismo tiempo')],
-      ['parallel','panels-top-left',shared,t('Trouver un moment à deux','Find time together','Buscar un rato en común')]
+      ['community','messages-square',t('Entraide locale','Local help','Ayuda local'),t('Une question pour la ville','Ask the city a question','Una pregunta para la ciudad')],
+      ['connect','users-round',t('Trajets miroirs','Mirror routes','Rutas espejo'),t('Échanger les rôles','Trade places','Intercambiar papeles')],
+      ['tuesdays','book-heart',t('Montre-moi ton mardi','Show me your Tuesday','Muéstrame tu martes'),t('Raconter mon quartier','Tell a neighbourhood story','Contar mi barrio')]
     ]]
   ]
   popup('WiggMap',`<div class="page-menu departure-menu">${pages.map(([section,items])=>`
       <section><h3>${section}</h3>
       ${items.map(([key,glyph,label,sub])=>`<button data-nav="${key}">${icon(glyph,21)}<span>${label}<small>${sub}</small></span></button>`).join('')}</section>`).join('')}</div>
+    <details class="other-tools"><summary>${t('Travail, relief, horaires et saisons','Work, terrain, times and seasons','Trabajo, relieve, horarios y estaciones')}</summary>
+    <div class="wrap">${[['work',workTitle],['crossings',crossingsTitle],['day',imagine],['seasons',seasonsTitle],['walk',t('Balade à deux','A walk together','Paseo juntos')],['parallel',shared]].map(([key,title])=>`<button class="pill" data-nav="${key}">${title}</button>`).join('')}</div></details>
     <div class="menu-footer"><button class="text" data-nav="saved">${icon('bookmark',16)}${n.saved}</button><button class="text" data-action="about">${icon('info',16)}${n.source}</button>
     <a class="text" href="/${lang}/privacy.html">${t('Confidentialité','Privacy','Privacidad')} ↗</a></div>`)
 }
@@ -260,7 +259,7 @@ const coord=(lat,lon)=>Math.abs(lat).toFixed(1)+'° '+(lat>=0?'N':'S')+'   '+Mat
 function tools(){
   const full=view==='globe'||view==='game'
   $('#tools').innerHTML=(full?button('plus','plus','Zoom +')+button('minus','minus','Zoom −'):button('expand','maximize',n.globe))+
-    (view!=='game'?button('layers','layers',n.layers,'round'+(filter||earth.time!==null?' on':'')):'')+
+    (!full?button('layers','layers',n.layers,'round'+(filter||earth.time!==null?' on':'')):'')+
     button('reset','rotate-ccw',t('Recentrer','Recenter','Centrar'))
 }
 function language(){
@@ -287,7 +286,7 @@ function go(mode,id='',replace=false,params={},instant=false){
   const frame=take
   const url=new URL(location.href)
   url.hash=''
-  for(const key of ['to','challenge','resume','topic','story','temp','m','band','pace','start','limit','month','date','at','trip','edition','pose','scene','stand','light'])url.searchParams.delete(key)
+  for(const key of ['to','challenge','resume','topic','story','temp','m','band','pace','start','limit','month','date','at','trip','edition','pose','scene','stand','light','doc'])url.searchParams.delete(key)
   for(const [key,value] of Object.entries(params))url.searchParams.set(key,value)
   if(mode==='home')url.searchParams.delete('view')
   else url.searchParams.set('view',mode)
@@ -450,6 +449,16 @@ document.addEventListener('click',e=>{
     return
   }
   if(el.dataset.read){go('reader','',false,{story:el.dataset.read});return}
+  if(['cinema','live-day','tuesdays'].includes(nav)){
+    const film=nav==='cinema',voices=nav==='tuesdays'
+    const cities=film?walkable:[...walkable,'bangkok']
+    if(voices&&current?.zone){go('community',current.id,false,{topic:'tuesday'});return}
+    popup($('span',el).firstChild.textContent,`<div class="menu-places">${cities.map(k=>
+      `<button data-visit-city="${k}"><img width="112" height="66" src="media/cinema/${k==='kyoto'?'kyoto-lane-sm':k==='bangkok'?'bangkok-river':'rio-beach-sm'}.webp" alt="">${esc(db[k].name)} ${icon('arrow-right')}</button>`).join('')}</div>`)
+    $$('[data-visit-city]',modal).forEach(b=>b.onclick=()=>go(voices?'community':'place',b.dataset.visitCity,false,
+      voices?{topic:'tuesday'}:{scene:film?'street':'trial'}))
+    return
+  }
   if(nav==='walk'){
     modal.close()
     if(front){front.stepDown();return}
@@ -467,7 +476,7 @@ document.addEventListener('click',e=>{
     return
   }
   if(nav==='game'&&el.closest('#head,.journey-divider')){
-    go('game','',false,{challenge:'mystery'})
+    go('game','',false,{challenge:'frames'})
     return
   }
   if(nav){
@@ -524,33 +533,91 @@ const layerLabels={natural:t('Terre','Earth','Tierra'),...Object.fromEntries(map
 const sunLabel=t('Jour et nuit','Day & night','Día y noche')
 function layers(){
   if(view!=='globe')go('globe',current?.id,false,{},true)
-  popup(n.layers,`<div class="stack">
-    <div class="wrap">${Object.entries(layerLabels).map(([k,label])=>`<button data-layer="${k}" aria-pressed="${k===(filter||'natural')}" class="chip">${label}</button>`).join('')}</div>
-    <button class="pill" data-nav="seasons">${icon('sunrise',17)}${seasonsTitle} ↗</button>
+  const atlas=endExpedition?.atlas
+  const mode=filter||atlas?.mode()||'natural'
+  const groups=[
+    ['wallet',t('Vivre et travailler','Living and working','Vivir y trabajar'),['prices','wage','annual','minimum','jobless','inflation']],
+    ['train-front',t('Le quotidien','Daily life','La vida diaria'),['travel','food','fun','net','health','school']],
+    ['heart-pulse',t('Santé et environnement','Health and environment','Salud y entorno'),['life','air','homicide','renewables','pop','urban']]
+  ]
+  const indicator=k=>`<button data-layer="${k}" aria-pressed="${k===mode}">
+    <span>${signal[k]}<small>${ref(k)}</small></span><small>${countries.filter(p=>latest(p,k)!==null).length} / ${countries.length}</small>
+  </button>`
+  popup(n.layers,`<div class="atlas-layers stack">
+    <div class="wrap"><button data-layer="natural" aria-pressed="${mode==='natural'}" class="chip">${icon('earth',17)}${layerLabels.natural}</button>
+      ${atlas?`<button data-layer="walk" aria-pressed="${mode==='walk'}" class="chip">${icon('navigation',17)}${t('Visites immersives','Immersive visits','Visitas inmersivas')} · ${walkable.length}</button>
+      ${saved.size?`<button data-layer="saved" aria-pressed="${mode==='saved'}" class="chip">${icon('bookmark',16)}${n.saved} · ${saved.size}</button>`:''}`:''}</div>
     <label class="spread">${t('Frontières','Borders','Fronteras')}<input type="checkbox" id="borders" ${earth.borders?'checked':''}></label>
-    <label class="spread">${sunLabel}<input type="checkbox" id="sunlight" ${earth.time===null?'':'checked'}></label>
-    <p>${t('Le mode solaire calcule la lumière selon l’heure UTC. Les nuages et les lumières urbaines sont des textures fixes.','Solar mode calculates sunlight using UTC. Clouds and city lights are static textures.','El modo solar calcula la luz según la hora UTC. Las nubes y las luces urbanas son texturas fijas.')}</p>
+    <div class="atlas-indicators">
+      <small>${t('Indicateurs nationaux · pays couverts','National indicators · countries covered','Indicadores nacionales · países con datos')}</small>
+      ${groups.map(([glyph,title,keys],i)=>`<details ${keys.includes(mode)||!i&&!filter?'open':''}>
+        <summary>${icon(glyph,18)}${title}${icon('chevron-down',18)}</summary>
+        ${keys.map(indicator).join('')}</details>`).join('')}
+    </div>
+    <div class="atlas-season">
+      <div class="wrap">
+        <button class="chip" data-atlas-season>${icon('cloud-sun',16)}${t('Saisons miroirs','Mirror seasons','Estaciones espejo')} ↗</button>
+        <button class="chip" data-nav="seasons">${icon('sunrise',17)}${seasonsTitle} ↗</button>
+      </div>
+      <label class="spread">${sunLabel}<input type="checkbox" id="sunlight" ${earth.time===null?'':'checked'}></label>
+      <small>${t('Lumière calculée en UTC. Nuages et lumières urbaines fixes.','Light calculated in UTC. Clouds and city lights are static.','Luz calculada en UTC. Nubes y luces urbanas fijas.')}</small>
+    </div>
     <button class="cta" data-action="close">${n.globe} ${icon('arrow-right')}</button></div>`)
   $$('[data-layer]').forEach(b=>b.onclick=()=>{
-    filter=b.dataset.layer==='natural'?'':b.dataset.layer
-    modal.close();updateMap()
+    const k=b.dataset.layer
+    filter=['natural','walk','saved'].includes(k)?'':k
+    modal.close()
+    atlas?.change(filter,filter?'natural':k)
+    updateMap()
   })
+  $('[data-atlas-season]').onclick=()=>go('globe',atlas?.here()?.id||current?.id,false,{pose:'mirrors'})
   $('#borders').onchange=e=>{earth.borders=e.target.checked;earth.paint()}
   $('#sunlight').onchange=e=>{earth.time=e.target.checked?Date.now():null;solar=0;updateMap()}
 }
 function globe(){
-  stage.innerHTML=`<div class="mapbar flex">${button('exit','arrow-left',n.back)}<button class="pill" data-action="find">${icon('search')}${n.search}</button><button class="pill" data-action="layers">${icon('layers')}${n.layers}</button></div>
+  const pose=new URLSearchParams(location.search).get('pose')
+  const mirrors=pose==='mirrors'
+  filter=''
+  if(!flight.length&&pose?.startsWith('stat-')){
+    const key=pose.slice(5)
+    filter=[...mapped,'minimum','travel','food','fun','health','school'].includes(key)?key:''
+  }
+  stage.innerHTML=`<div class="mapbar flex">${button('exit','arrow-left',n.back)}<button class="pill" data-action="find" aria-label="${n.search}">${icon('search')}${n.search}</button><button class="pill" data-action="layers">${icon('layers')}<span>${n.layers}</span></button></div>
     <div id="legend"></div><button hidden id="approach" class="cta flight"></button>
     ${flight.length?`<button class="flight pill" id="pairing">${esc(current.name)}${icon('move-right')}${esc(target.name)} · ${fmt(distance(current,target))} km</button>`:''}
     <div class="mapfoot"><div class="flex"><button data-action="about" class="text">${icon('info',16)}${n.source}</button><small id="coords"></small></div>
     <small class="flex">${icon('hand',16)}${t('Fais pivoter la Terre et choisis un lieu','Drag Earth and choose a place','Gira la Tierra y elige un lugar')}</small></div>`
   setPins()
-  updateMap()
   if(flight.length){
     $('#pairing').onclick=()=>go('parallel',current.id,false,{to:target.id})
     earth.fly(flight[Math.floor(flight.length/2)],1,900)
-  }else earth.fly(current||earth,1,490)
-  endExpedition=expedition({stage,earth,current,target,search,popup,notify,go,share})
+  }else earth.fly(current||(mirrors?earth:db.kyoto),1,490)
+  // Moving the range changes only the leading marker within a lens.
+  // Keep the remaining buttons intact while the user scrubs.
+  let previousSet
+  const repin=(list,focus)=>{
+    current=focus
+    const box=$('#pins'),key=list.map(p=>p.id).sort().join(',')
+    if(key===previousSet){
+      box.querySelector('.selected')?.classList.remove('selected')
+      const first=box.querySelector('[data-open="'+focus.id+'"]')
+      first.classList.add('selected')
+      box.prepend(first)
+      pins=[focus,...pins.filter(p=>p!==focus)]
+    }else{
+      pins=list
+      box.innerHTML=pins.map(p=>`<button data-open="${p.id}" class="${p===focus?'selected':''}">${esc(p.name)}</button>`).join('')
+      previousSet=key
+    }
+    drawLabels(earth)
+  }
+  const setLayer=k=>{
+    filter=k
+    endExpedition.atlas.change(k)
+    updateMap()
+  }
+  endExpedition=expedition({stage,earth,current,target,search,popup,notify,go,share,repin,setLayer,metric:filter})
+  if($('#legend'))updateMap()
 }
 function updateMap(){
   const metrics=countries.map(p=>latest(p,filter)).filter(Number.isFinite).sort((a,b)=>a-b)
@@ -565,11 +632,14 @@ function updateMap(){
   earth.layer=!!filter
   const label=v=>measure(filter,v)
   const last=metrics.at(-1)
+  const atlas=endExpedition?.atlas
+  const active=filter||(atlas&&atlas.mode()!=='natural')||earth.time!==null
+  $('.mapbar [data-action=layers]').classList.toggle('on',!!active)
   $('#legend').innerHTML=`<div class="layers-box stack">
-    ${filter?`<div><div class="spread"><b>${layerLabels[filter]}</b><button data-action="layers" aria-label="${n.layers}">${icon('sliders-horizontal',16)}</button></div>
+    ${filter&&!atlas?`<div><div class="spread"><b>${signal[filter]}</b><button data-action="layers" aria-label="${n.layers}">${icon('sliders-horizontal',16)}</button></div>
     <div class="spectrum"></div><div class="spread"><small>${label(metrics[0])}</small><small>${label(last)}</small></div><small>${ref(filter)} · ${metrics.length}/${countries.length}</small></div>`:''}
     ${earth.time!==null?`<div><label>${sunLabel} · <output id="utc">${clock('UTC',earth.time)}</output> UTC<input id="time" type="range" min="0" max="1440" step="10" value="${solar}"></label></div>`:''}
-    ${!filter&&earth.time===null?`<button class="chip" data-action="solar">${icon('sun',17)}${sunLabel}</button>`:''}
+
   </div>`
   if($('#time'))$('#time').oninput=e=>{
     solar=Number(e.target.value)

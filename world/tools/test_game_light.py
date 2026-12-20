@@ -67,7 +67,8 @@ def answer(p,key):
 
 def play(p,lang,w):
     p.goto(base+'?view=game&lang='+lang+'&lite&private=avoid')
-    p.click('[data-mode=light]')
+    p.click('[data-mode=more]')
+    p.click('[data-alt-game=light]')
     p.wait_for_selector('.sky-pair [data-ready=true]:nth-child(2)')
     assert not p.locator('#planet[data-engine]').count()
     key=p.evaluate("new Date().toISOString().slice(0,10)")

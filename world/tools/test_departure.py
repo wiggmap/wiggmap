@@ -67,11 +67,12 @@ def journey(p, lang, width):
     p.keyboard.press('Escape')
     p.click('[data-action=menu]')
     await_menu=p.locator('.departure-menu [data-nav]')
-    assert await_menu.count()==12
+    assert await_menu.count()==9
     await_menu.last.scroll_into_view_if_needed()
     await_menu.first.scroll_into_view_if_needed()
     await_menu.first.focus()
     audit(p,'menu '+lang)
+    p.click('.other-tools summary')
     p.click('[data-nav=walk]')
     p.wait_for_selector('#next-life[data-status=ready]')
     p.click('[data-window="1"]')

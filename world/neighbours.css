@@ -356,3 +356,48 @@ body[data-view=community] #stage{padding:0}
  .walk-title h1,.walk-prompt,.walk-entries{animation:walk-reveal .24s ease-out}
  @keyframes walk-reveal{from{opacity:.55;transform:translateY(4px)}to{opacity:1;transform:none}}
 }
+
+/* Tuesday opens on the public writing prompt. Private excerpts share a
+   moment, never a route, an exact time or a map marker. */
+#story-door {margin-bottom:20px}
+.correspondence #story-door .walk-jump {display:flex;align-items:center;gap:14px;max-width:100%;padding:12px 0;border-block:1px solid #fff5;color:#fff;text-align:left;text-shadow:0 1px 5px #06141b}
+.walk-jump svg {flex:none;color:var(--mint)}
+.walk-jump span {display:grid;gap:3px}
+.walk-jump b {font-weight:550;font-size:clamp(17px,1.42vw,24px);letter-spacing:-.03em}
+.walk-jump small {font-size:14px;color:#e3eaf0;line-height:1.4}
+.correspondence #story-door .walk-jump:hover {border-color:var(--mint);color:var(--mint)}
+#to-notebook {justify-self:start}
+#tu-body :is(.walk-invite,.same-time) {display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.walk-sheet .walk-invite {padding:8px 0 7px}
+.walk-sheet .walk-invite>small {color:var(--accent);font-size:12px;font-weight:650;letter-spacing:.13em;text-transform:uppercase}
+.walk-sheet .walk-invite h2 {margin:0 0 10px;font:italic 400 clamp(36px,3.8vw,66px)/1.07 Instrument,Georgia,serif;letter-spacing:-.035em;text-wrap:pretty}
+.walk-sheet .walk-invite .wrap {gap:4px 18px}
+.walk-sheet .walk-invite .cta {font-size:15px;padding-inline:16px}
+#tu-blank {justify-self:start;color:var(--accent);min-height:32px}
+#tu-blank:hover {text-decoration:underline}
+#tu-body .walk-rule {gap:9px}
+.walk-sheet .walk-entries .noted {border-top:2px solid var(--accent)}
+.walk-sheet .walk-entries .noted p {font-weight:540}
+.walk-sheet .same-time {padding-top:18px;border-top:1px solid var(--rule)}
+.same-time button {display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px 16px;text-align:left;padding-block:12px;border-top:1px solid var(--rule);color:var(--ink)}
+.same-time button[aria-pressed=true] {border-top:2px solid var(--accent)}
+.same-time button span:first-child {font-size:14px;color:var(--accent)}
+.same-time button span:nth-child(2) {line-height:1.48;font-size:17px}
+.same-time button svg {grid-column:2;grid-row:1/3}
+@media(max-width:850px){
+ #story-door {margin-bottom:12px}
+ .walk-jump small {font-size:12px}
+ .walk-sheet .walk-invite h2 {font-size:clamp(33px,7vw,46px)}
+ .walk-sheet .walk-invite .cta {font-size:14px}
+ .walk-sheet .walk-invite .wrap {gap:4px 12px}
+}
+@media(max-width:480px){
+ .walk-sheet .walk-invite h2 {margin-bottom:4px}
+ .walk-sheet .walk-invite {padding:0}
+ .walk-art .spread:first-of-type {gap:5px}
+ .correspondence #story-door .walk-jump {padding:9px 0;gap:12px}
+ .local-cap>span {max-width:48%;line-height:1.55}
+}
+#tu-chorus {justify-self:start;min-height:38px;gap:8px;color:var(--accent)}
+#tu-chorus:hover {text-decoration:underline}
+#tu-body .walk-entries li.noted {padding-left:12px;border-left:2px solid var(--accent)}

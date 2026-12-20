@@ -134,7 +134,7 @@ with sync_playwright() as pw:
         p.on('pageerror',lambda e:errors.append(str(e)))
         p.on('response',lambda r:errors.append((r.url,r.status)) if r.status>=400 else None)
         home=BASE+'?view=game&lang='+lang
-        p.goto(home)
+        p.goto(home+'&challenge=five')
         duel(p,w in (390,1440))
         p.goto(home+'&id=kyoto&challenge=five.2028-04-04&extra=private')
         p.wait_for_selector('.play-pick')

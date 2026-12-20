@@ -5,6 +5,7 @@ import {safeDate} from './rhythm.js'
 export {itinerary}
 
 const games={
+  frames:t('Hors champ','Out of frame','Fuera de campo'),
   mystery:t('Vie mystère','Mystery life','Vida misteriosa'),
   five:t('Face à face','Head to head','Cara a cara'),
   light:t('Soleil','Sunlight','Sol'),
@@ -33,13 +34,13 @@ function award(p){
 }
 function edition(){
   const q=new URLSearchParams(location.search)
-  const raw=q.get('challenge')||'five'
+  const raw=q.get('challenge')||'frames'
   const [mode,id]=raw.split('.')
   const [flight,extra]=(id||'').split('_')
   const today=dayKey(),type=Object.hasOwn(games,mode)?mode:'signal'
   // Preserve previous Signal links with a plain date or free-play seed.
   const key=type!==mode&&/^[0-9a-z-]{1,14}$/.test(raw)?raw:
-    ['light','mystery'].includes(type)?(safeDate(flight)?flight+(/^r[0-9a-z]{1,7}$/.test(extra)?'_'+extra:''):today):
+    ['light','mystery','frames'].includes(type)?(safeDate(flight)?flight+(/^r[0-9a-z]{1,7}$/.test(extra)?'_'+extra:''):today):
     safeDate(id)||/^r[0-9a-z]{1,7}$/.test(id)?id:today
   const origin=type==='five'?db[q.get('id')]:null
   return {type,key,today,origin,official:key===today&&!origin}
@@ -72,13 +73,17 @@ const dayText=d=>safeDate(d)?new Intl.DateTimeFormat(lang,{timeZone:'UTC',month:
 const book=()=>icon('ticket-check',19)+`<span>${n.passport}</span><b>${stamps().length}</b>`
 function nav(game){
   return `<div class="game-nav"><div class="play-name">${icon('gamepad-2',24)}WiggGame</div>
-    <div class="game-links">${Object.entries(games).map(([k,name])=>`<button data-mode="${k}" ${k===game.type?'aria-current="page"':''}>
-      ${icon(({mystery:'telescope',five:'arrow-left-right',light:'sun',post:'mail',signal:'radar'})[k],17)}${k==='post'?`<span class="game-full">${name}</span><span class="game-short">${t('Carte','Postcard','Postal')}</span>`:name}</button>`).join('')}</div>
+    <div class="game-links">${(game.type==='frames'?['frames','mystery','more']:Object.keys(games).filter(k=>k!=='frames')).map(k=>[k,games[k]||t('Autres jeux','Other games','Otros juegos')]).map(([k,name])=>`<button data-mode="${k}" ${k===game.type?'aria-current="page"':''}>
+      ${icon(({frames:'scan',more:'layout-grid',mystery:'telescope',five:'arrow-left-right',light:'sun',post:'mail',signal:'radar'})[k],17)}${k==='post'?`<span class="game-full">${name}</span><span class="game-short">${t('Carte','Postcard','Postal')}</span>`:name}</button>`).join('')}</div>
     <div class="game-tools"><button data-nav="saved" aria-label="${n.passport}" id="game-book">${book()}</button>
       <button id="challenge" aria-label="${friend}" title="${friend}">${icon('share-2',19)}</button></div></div>`
 }
 function controls(game){
-  $$('[data-mode]').forEach(b=>b.onclick=()=>play(b.dataset.mode))
+  $$('[data-mode]').forEach(b=>b.onclick=()=>{
+    if(b.dataset.mode!=='more')return play(b.dataset.mode)
+    route.popup('WiggGame','<div class="stack">'+Object.entries(games).map(([key,title])=>`<button class="pill" data-alt-game="${key}">${title} ${icon('arrow-right',16)}</button>`).join('')+'</div>')
+    $$('[data-alt-game]').forEach(el=>el.onclick=()=>play(el.dataset.altGame))
+  })
   $('#challenge').onclick=()=>sharePage(game)
 }
 export function game(api){
@@ -89,15 +94,15 @@ export function game(api){
   if(game.type==='signal')return signal(game)
   stage.innerHTML=`<section id="play">${nav(game)}<div id="play-body"></div></section>`
   controls(game)
-  if(['mystery','light'].includes(game.type)){
+  if(['frames','mystery','light'].includes(game.type)){
     const el=$('#play-body')
     el.setAttribute('aria-busy','true')
-    const module=game.type==='mystery'?import('./game-mystery.js'):import('./game-light.js')
-    module.then(({sunGame,mysteryGame})=>{
+    const module=game.type==='frames'?import('./game-frames.js'):game.type==='mystery'?import('./game-mystery.js'):import('./game-light.js')
+    module.then(({sunGame,mysteryGame,framesGame})=>{
       if(!el.isConnected)return
       el.removeAttribute('aria-busy')
       const next=()=>play(game.type,game.key.slice(0,10)+'_'+randomKey())
-      const run=mysteryGame||sunGame
+      const run=framesGame||mysteryGame||sunGame
       run({el,game,api,award,book,restore:memory(game),save:save=>memory(game,save),next,playAction:playAction(game)})
     }).catch(()=>{
       if(!el.isConnected)return

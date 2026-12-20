@@ -56,7 +56,7 @@ class Expedition(unittest.TestCase):
         p=self.page
         for lang,w,h in [('fr',1366,800),('en',768,1024),('es',360,742)]:
             p.set_viewport_size(dict(width=w,height=h))
-            p.goto(BASE+lang)
+            p.goto(BASE+lang+"&pose=mirrors")
             p.wait_for_selector('#planet[data-engine]')
             p.wait_for_selector('#expedition [data-open=vancouver]')
             p.click('[data-xp=next]')

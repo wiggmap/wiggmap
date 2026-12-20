@@ -1,5 +1,6 @@
 import {$,t,icon,esc,photo,names as n,lang,db,parent,cities,fmt,byValue} from './catalog.js'
 import {approach,streetEntry,supported} from './street-entry.js'
+import {atlas} from './atlas.js'
 import {climate,citation,numeric} from './facts.js'
 import {arc,along,distance,reduce} from './planet.js'
 
@@ -189,28 +190,30 @@ function preview(earth,a,b){
 
 // A third zoom step crosses into a survey map. Waiting for the camera
 // to settle avoids starting a new view on every wheel or pinch event.
-function surfaceGate({stage,earth,current,target,search,popup,go,share}){
+function surfaceGate({stage,earth,current,target,search,popup,go,share,here}){
   const pair=$('#pairing',stage),params=new URLSearchParams(location.search)
   const pose=params.get('pose')
   const active=!pair&&current&&['atlas','region','horizon'].includes(pose)
   const near=document.createElement('button')
   near.className='pill ground-link'
-  near.innerHTML=icon('mountain-snow',18)+`<span>${t('Au sol','Ground','Suelo')}</span>`
+  near.innerHTML=icon('mountain-snow',18)+`<span>${t('Relief','Terrain','Relieve')}</span>`
   near.title=t('Du pays au panorama à 360°','From country to 360° panorama','Del país al panorama de 360°')
+  near.setAttribute('aria-label',near.title)
   $('.mapbar',stage).append(near)
   if(!active)streetEntry($('.mapbar',stage),current,popup,go,true)
   const previous=earth.actions.draw
   let timer,close,stopped=false
   const destination=()=>{
     if(pair)return target
-    if(current&&distance(earth,current)<90)return current
+    const focus=here()||current
+    if(focus&&distance(earth,focus)<90)return focus
     return byValue[earth.center()]
   }
   function enter(p){
     go('globe',p.id,false,{pose:p.parent?'region':'atlas'})
   }
   near.onclick=()=>{
-    const p=destination()||current
+    const p=destination()||here()||current
     if(p)enter(p)
     else search(enter)
   }
@@ -250,7 +253,7 @@ function surfaceGate({stage,earth,current,target,search,popup,go,share}){
   }
 }
 
-export function expedition({stage,earth,current,target,search,popup,go,share}){
+export function expedition({stage,earth,current,target,search,popup,go,share,repin,setLayer,metric,initialMode}){
   if(supported(current)&&!target&&new URLSearchParams(location.search).get('pose')==='flyin'){
     return approach({stage,current,earth,go})
   }
@@ -259,9 +262,20 @@ export function expedition({stage,earth,current,target,search,popup,go,share}){
     draw(model)
     earth.host.classList.toggle('xp-near',model.zoom>1.2)
   }
-  const exitSurface=surfaceGate({stage,earth,current,target,search,popup,go,share})
+  let guide
+  const exitSurface=surfaceGate({stage,earth,current,target,search,popup,go,share,here:()=>guide?.here()})
   const pair=$('#pairing',stage)
   const params=new URLSearchParams(location.search)
+  const restore=()=>{
+    exitSurface()
+    earth.actions.draw=draw
+    earth.host.classList.remove('xp-near')
+  }
+  if(!pair&&$('.descent',stage))return restore
+  if(!pair&&params.get('pose')!=='mirrors'){
+    guide=atlas({stage,earth,current,go,search,popup,repin,setLayer,metric,initialMode})
+    return Object.assign(()=>{guide.close();restore()},{atlas:guide})
+  }
   const pool=cities.filter(isMeasured)
   const origin=current?.parent?current:current?.children.find(p=>['paris','lisbon','tokyo'].includes(p.id))||current?.children.find(isMeasured)
   let a=pair?current:origin||db.paris
@@ -395,7 +409,7 @@ export function expedition({stage,earth,current,target,search,popup,go,share}){
         url.search=new URLSearchParams({lang,view:'globe',id:a.id,...routeParams(b.id)})
         share(url.href)
       }
-      if(key==='reset')go('globe',a.id)
+      if(key==='reset')go('globe',a.id,false,{pose:'mirrors'})
       if(key==='start')dest(b)
       if(key==='invert'){invert=!invert;turn=0;render(key)}
       if((key==='prev'||key==='next')&&candidates.length){
@@ -408,11 +422,9 @@ export function expedition({stage,earth,current,target,search,popup,go,share}){
   render()
   return ()=>{
     unmount?.()
-    exitSurface()
+    restore()
     changes.disconnect()
     toggle.remove()
-    earth.actions.draw=draw
-    earth.host.classList.remove('xp-near')
     root.remove()
   }
 }

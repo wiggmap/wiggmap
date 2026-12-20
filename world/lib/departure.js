@@ -19,7 +19,7 @@ const next=t('Paysage suivant','Next landscape','Paisaje siguiente')
 const heading=t('Une planète.','One planet.','Un planeta.')
 const second=t('Mille vies.','A thousand lives.','Mil vidas.')
 const local=t('heure locale','local time','hora local')
-const cover=t('Illustration originale, inspirée de','Original illustration inspired by','Ilustración original inspirada en')
+const cover=t('Illustration générée par IA, inspirée de','AI-generated illustration inspired by','Ilustración generada por IA inspirada en')
 const info=t('Dans les coulisses','Behind the scene','Entre bastidores')
 const placeName=p=>p.zone?p.name:'Lofoten'
 const trip=t('Explorer le globe','Explore the globe','Explorar el globo')
@@ -108,11 +108,11 @@ export function departure({stage,earth,go,notify,popup,search,share}){
        <button id="altitude" aria-pressed="false"></button></div>
     </div></section>
     <section class="atlas-streets" tabindex="-1">
-      <header><div><div class="eyebrow">${t('À pied · Deux promenades illustrées','On foot · Two illustrated walks','A pie · Dos paseos ilustrados')}</div>
+      <header><div><div class="eyebrow">${t('Scènes générées par IA · Archives photo et vidéo','AI-generated scenes · Photo and film archives','Escenas generadas por IA · Archivo de fotos y vídeos')}</div>
         <h2>${t('De quel côté <em>de la rue ?</em>','Which side <em>of the street?</em>','¿A qué lado <em>de la calle?</em>')}</h2></div>
         <button class="text" data-action="random">${icon('shuffle',17)}${surprise}</button></header>
       <div class="atlas-stops">${['kyoto','rio-de-janeiro'].map((id,i)=>`<button data-street="${id}">
-        <img loading="lazy" decoding="async" alt="" src="media/doors/${id}-0-${i?2:0}.webp">
+        <img loading="lazy" decoding="async" alt="" src="media/cinema/${i?'rio-beach':'kyoto-lane'}.webp">
         <span>${esc(db[id].name)} · ${esc(parent(db[id]).name)}</span>
         <strong>${i?'Ipanema':'Higashiyama'}</strong>
         <small>${i?t('Des balcons à la plage','From the balconies to the beach','De los balcones a la playa'):t('Derrière les portes en bois','Behind the wooden doors','Tras las puertas de madera')} ${icon('arrow-up-right',19)}</small>

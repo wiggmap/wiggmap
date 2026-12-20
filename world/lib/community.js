@@ -89,7 +89,7 @@ export function community({stage,current,search,go,notify}){
   </section>`)
   const feed=$('#feed',host),side=$('#member',host),desk=$('.trade-desk',host)
   const mail=mailDesk(host,p,heading,notify,run)
-  const walks=tuesday(host,p,search,go,notify,run)
+  const walks=tuesday(host,p,search,go,notify,run,prepareDraft)
   const guide=p.parent?p:area.children[0]
   if(guide)fetchJSON('./library/'+lang+'.json').then(index=>{
     if(host.isConnected&&index[guide.id])$('#local-read',host).innerHTML=`<button class="text" data-read="${guide.id}">${icon('book-open',17)}${esc(guide.name)} · ${n.read}</button>`
@@ -133,6 +133,7 @@ export function community({stage,current,search,go,notify}){
   }
   function composer(){
     return `<form id="${state.me?'compose':'guest-compose'}" class="stack" data-act="publish" ${state.me||pending?'':'hidden'}>
+       ${walks?`<button class="text accent" id="to-notebook" type="button">${icon('arrow-up',16)}${t('Retour aux récits','Back to stories','Volver a los relatos')}</button>`:''}
        <div class="eyebrow">${state.me?newPost:t('Brouillon','Draft','Borrador')}</div>
        <label>${esc(p.name)}<select name="kind">${Object.entries(categories).map(([v,k])=>`<option value="${v}">${k}</option>`).join('')}</select></label>
        <label>${message}<textarea name="text" autocomplete="off" rows="5" maxlength="600" required></textarea></label>
@@ -142,6 +143,7 @@ export function community({stage,current,search,go,notify}){
     </form>`
   }
   function bindDraft(){
+    if(walks)$('#to-notebook',host).onclick=()=>focusOn($('#tu-read',host))
     $('[data-act=publish] select',host).onchange=()=>{proposal=null;showProposal()}
     const copy=$('#copy-private',host)
     if(copy)copy.onclick=()=>{

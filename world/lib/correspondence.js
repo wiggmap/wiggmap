@@ -65,9 +65,19 @@ const privateText=t('Ta question · brouillon privé','Your question · private 
 const numbers=x=>String(x).padStart(2,'0')
 const code=t('Le lieu','Place','Lugar')
 const label=t('Cartes de conversation','Conversation starters','Tarjetas de conversación')
+// Keep the editorial art separate from member stories. Only these
+// three cities have a purpose-made sequence of illustrated moments.
+const editions={
+  kyoto:['kyoto-lane','kyoto-tea','kyoto-night'],
+  'rio-de-janeiro':['rio-street','rio-beach','rio-night'],
+  bangkok:['bangkok-river','bangkok-market','bangkok-night']
+}
+export const illustratedMoments=p=>editions[p.id]?.map(file=>'media/cinema/'+file+'.webp')
+
 export function letterhead(host,p,search,go,notify,write){
   const area=parent(p)
   const date=dayKey()
+  const sequence=illustratedMoments(p)
   const topic=new URLSearchParams(location.search).get('topic')
   const deck=Object.keys(letters)
   let requested=Object.hasOwn(letters,topic)
@@ -78,12 +88,13 @@ export function letterhead(host,p,search,go,notify,write){
   head.className='letterhead'
   host.append(head)
   head.innerHTML=`<section class="local-cover" data-anchor="${area.id}">
-   ${topic==='tuesday'&&p.parent?'':photo(p,'',true)}
-   <div class="spread local-cap"><span>WiggMap Connect</span>
+   ${topic==='tuesday'&&p.parent?'':photo(sequence?{photo:sequence[0]}:p,'',true)}
+   <div class="spread local-cap"><span>WiggMap Connect${sequence?' · '+t('Illustration IA','AI illustration','Ilustración IA'):''}</span>
       <button class="pill" id="pick-hub">${icon('search',17)} ${t('Changer de lieu','Change place','Cambiar de lugar')}</button></div>
    <div class="dispatch-titles">
      <div><span>${p.zone?esc(area.name)+' &nbsp; / &nbsp; '+clock(p.zone):area.iso+' &nbsp; / &nbsp; '+n.country}</span>
       <h1><button data-open="${p.id}">${esc(p.name)}${icon('arrow-up-right',21)}</button></h1>
+      <div id="story-door"></div>
       <div class="flex">
        ${mark(p)}<button class="pill" data-nav="connect">${icon('arrow-left-right',17)}${route}</button>
        <button class="text" id="go-hub">${toHubs} ${icon('arrow-down',15)}</button>

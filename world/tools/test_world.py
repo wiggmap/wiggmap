@@ -110,9 +110,10 @@ class World(unittest.TestCase):
         p.click('[data-action=reset]')
         p.focus('#planet')
         p.keyboard.press('ArrowDown')
+        p.keyboard.press('ArrowUp')
         p.keyboard.press('Enter')
         p.wait_for_selector('#dossier')
-        self.assertIn('id=sudan',p.url)
+        self.assertIn('id=japan',p.url)
         p.goto(BASE+'lang=fr&view=place&id=france&lite')
         p.click('[data-tab=cost]')
         p.locator('.stat summary').first.click()
@@ -148,7 +149,7 @@ class World(unittest.TestCase):
         self.assertTrue(check)
     def test_daily_and_passport(self):
         p=self.page
-        p.goto(BASE+'lang=fr&view=game&lite')
+        p.goto(BASE+'lang=fr&view=game&challenge=five&lite')
         p.wait_for_selector('[data-choice]')
         p.click('[data-mode=signal]')
         p.wait_for_selector('#attempt')

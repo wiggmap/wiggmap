@@ -3,6 +3,7 @@ from contextlib import redirect_stdout, closing
 from io import StringIO
 from pathlib import Path
 from shutil import which
+import os
 import tempfile
 import threading
 import unittest
@@ -118,7 +119,7 @@ class Browser(unittest.TestCase):
             errors, calls = [], []
             base = 'http://localhost:'+str(server.server_port)+'/world/?view=community&id=kyoto&topic=tuesday&lang='
             for p in (sender, reader):
-                p.set_default_timeout(12000)
+                p.set_default_timeout(30000)
                 p.on('pageerror', lambda e: errors.append(str(e)))
             sender.on('request', lambda r: calls.append(r.post_data_json) if r.url.endswith('/api/community') else None)
             def register(p, name):
@@ -130,6 +131,17 @@ class Browser(unittest.TestCase):
                 p.wait_for_selector('#compose')
             sender.goto(base+'en')
             sender.wait_for_selector('#auth')
+            self.assertEqual(sender.get_attribute('#tu-read','aria-pressed'),'true')
+            self.assertIsNone(sender.query_selector('.walk-entries'))
+            sender.click('[data-instant="1"]')
+            self.assertIn('kyoto-tea',sender.get_attribute('.walk-art img','src'))
+            question=sender.inner_text('.walk-invite h2')
+            sender.click('#tu-ask')
+            self.assertEqual(sender.input_value('#guest-compose textarea'),question)
+            self.assertEqual([r['op'] for r in calls],['read'])
+            sender.fill('#guest-compose textarea','')
+            sender.click('#to-notebook')
+            sender.click('#tu-write')
             sender.click('#tu-next')
             self.assertTrue(sender.inner_text('#tu-error'))
             for line in ['<b>First test only</b>']+words[1:]:
@@ -157,6 +169,16 @@ class Browser(unittest.TestCase):
             sender.wait_for_selector('#tu-status')
             self.assertIn('Awaiting', sender.inner_text('#tu-status'))
             reader.goto(base+'es')
+            axe=os.getenv('AXE_JS')
+            if axe:
+                script='http://localhost:'+str(server.server_port)+'/world/axe-test.js'
+                reader.route(script,lambda r:r.fulfill(content_type='application/javascript',body=Path(axe).read_text()))
+                reader.add_script_tag(url=script)
+            def check_reader():
+                self.assertEqual(reader.evaluate('document.documentElement.scrollWidth'),360)
+                if axe:
+                    issues=reader.evaluate('''async()=> (await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.map(i=>[i.id,i.nodes.map(n=>n.target[0]).slice(0,4)])''')
+                    self.assertFalse(issues)
             reader.click('#tu-read')
             reader.click('#tu-signin')
             register(reader, 'WalkReader')
@@ -167,6 +189,33 @@ class Browser(unittest.TestCase):
             self.assertEqual(reader.locator('.walk-entries li').count(), 3)
             self.assertIsNone(reader.query_selector('.walk-entries p b'))
             self.assertEqual(reader.evaluate('document.documentElement.scrollWidth'), 360)
+            # Two moderated authors on a disposable database. Read a single
+            # time of day across both, without a new request or public URL.
+            author=server.community.run(dict(op='register',place='kyoto',alias='TestOtherStory',password='never-a-real-password',consent=True),None,'test')[1]
+            text=story()
+            text['moments'][1]['text']='<i>Other test break</i>'
+            server.community.run(dict(op='walk_submit',story=text,place='kyoto',consent=True),author,'test')
+            reader.click('#tu-sync')
+            reader.wait_for_selector('.correspondence[aria-busy=false]')
+            self.assertIsNone(reader.query_selector('[data-voice]'))
+            moderate(path,'approve-walk',2)
+            reader.click('#tu-sync')
+            reader.wait_for_selector('#tu-chorus')
+            self.assertEqual(reader.inner_text('#tu-body h2'),'WalkAuthor')
+            reader.click('#tu-chorus')
+            reader.wait_for_selector('[data-voice="1"]')
+            reader.click('[data-instant="1"]')
+            self.assertIn('Other test break',reader.inner_text('[data-voice="0"]'))
+            self.assertIsNone(reader.query_selector('[data-voice] i'))
+            check_reader()
+            reader.click('[data-voice="1"]')
+            self.assertEqual(reader.locator('.walk-entries .noted').count(),1)
+            self.assertEqual(reader.inner_text('#tu-body h2'),'WalkAuthor')
+            self.assertEqual(reader.inner_text('.noted p'),words[1])
+            check_reader()
+            self.assertNotIn('WalkAuthor',reader.url)
+            self.assertNotIn('WalkAuthor',reader.evaluate('JSON.stringify([localStorage,sessionStorage])'))
+            server.community.run(dict(op='walk_remove',id=2,place='kyoto'),author,'test')
             reader.on('dialog', lambda d: d.accept())
             reader.click('#tu-invite')
             reader.wait_for_selector('[data-room]')

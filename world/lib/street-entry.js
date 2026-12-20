@@ -1,11 +1,11 @@
-import {$,db,parent,esc,t,icon,photo} from './catalog.js'
+import {$,db,parent,esc,t,icon} from './catalog.js'
 
 import {walkable as ids,hasStreet} from './street-places.js'
 export const supported=p=>hasStreet(p?.id)
 export const walk=(go,p)=>go('place',p.id,false,{scene:'street'},true)
 export const skipLabel=t('Aller dans la rue','Go to street','Ir a la calle')
 const flightLabel=t('Du ciel à la rue','From sky to street','Del cielo a la calle')
-const walkLabel=t('Marcher','Walk','Caminar')
+const walkLabel=t('Visiter','Explore','Visitar')
 
 // A separate route lets the visitor skip the descent entirely. The country
 // and 80 km views offer only their own city. The globe offers both.
@@ -15,17 +15,17 @@ export function streetEntry(container,p,popup,go,global=false){
   const button=document.createElement('button')
   button.className='pill street-entry'
   button.title=flightLabel
-  button.setAttribute('aria-label',flightLabel+' · 3D')
-  button.innerHTML=icon('navigation',17)+`<b>${t('Rue','Street','Calle')} 3D</b>`
+  button.setAttribute('aria-label',walkLabel+' · '+flightLabel)
+  button.innerHTML=icon('navigation',17)+`<b>${walkLabel}</b>`
   container.append(button)
   button.onclick=()=>{
     const choices=global?ids.map(id=>db[id]).sort((a,b)=>a===local?-1:b===local?1:0):[local]
     popup(flightLabel,`<div class="stack landing-choice">
-      <p>${t('Suis la descente depuis l’espace ou entre directement dans une rue en 3D. Le quartier est une création inspirée de la ville.',
-      'Descend from orbit or step straight into a 3D street. The district is an original scene inspired by the city.',
-      'Desciende desde el espacio o entra directamente en una calle 3D. El barrio es una creación inspirada en la ciudad.')}</p>
+      <p>${t('Descends depuis l’espace ou commence dans la rue. Les scènes illustrées par IA et les archives sont signalées séparément.',
+      'Descend from space or start in the street. AI illustrations and archival material are labelled separately.',
+      'Desciende desde el espacio o empieza en la calle. Las ilustraciones de IA y los archivos se identifican por separado.')}</p>
       ${choices.map(city=>`<section class="street-choice">
-        ${photo(city)}
+        <img alt="" src="media/cinema/${city.id==='kyoto'?'kyoto-lane':'rio-beach'}.webp">
         <div><small>${esc(parent(city).name)}</small><h3>${esc(city.name)}</h3></div>
         <div class="flex">
           <button class="pill" data-flyin="${city.id}">${icon('play',16)}${t('Descente','Fly in','Descenso')}</button>

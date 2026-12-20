@@ -114,7 +114,7 @@ def solve(p,lang,w):
         p.go_back()
         p.wait_for_selector('#case-enter')
     p.click('#case-trial' if city in ('kyoto','rio-de-janeiro') else '#case-enter')
-    p.wait_for_selector('#trial')
+    p.wait_for_selector('#lived' if city in ('kyoto','bangkok','rio-de-janeiro') else '#trial')
     assert parse_qs(urlparse(p.url).query)['id']==[city]
     p.go_back()
     p.click('#case-next')
@@ -142,12 +142,12 @@ def streets(p,lang='fr'):
         p.goto(url)
         p.click('[data-lens="1"]')
         p.click('#case-walk')
-        p.wait_for_selector('dialog#street[data-render=still]')
-        before=p.inner_text('.st-place')
+        p.wait_for_selector('dialog#street[data-render=cinema] .cinema[data-at]')
+        before=p.inner_text('.cn-title p')
         p.click('[data-st=guide]')
-        assert before!=p.inner_text('.st-place')
+        assert before!=p.inner_text('.cn-title p')
         p.click('[data-stand="3"]')
-        p.click('[data-light="1"]')
+        p.click('[data-st=zoom]')
         assert p.url==url
         assert not p.locator('#street [data-st=post], #street [data-st=window]').count()
         assert not any(name in p.inner_text('#street') for name in ['Kyoto','Higashiyama','Ipanema','Rio de Janeiro'])
@@ -158,13 +158,13 @@ def streets(p,lang='fr'):
         assert p.url==url
         p.click(f'[data-mystery="{target}"]')
         p.click('#case-more-foot')
-        p.wait_for_selector('dialog#street[data-render=still]')
+        p.wait_for_selector('dialog#street[data-render=cinema] .cinema[data-at]')
         assert '_rwalk' in p.url and target not in p.url
         p.click('[data-st=back]')
         p.wait_for_selector('dialog#street',state='detached')
         p.go_back()
         p.click('#case-enter')
-        p.wait_for_selector('#street .st-scene')
+        p.wait_for_selector('#street .cinema[data-at]')
         q=parse_qs(urlparse(p.url).query)
         assert q['id']==[target] and q['scene']==['street']
 
