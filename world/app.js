@@ -1,28 +1,27 @@
+import {departure} from './lib/departure.js'
 import {crossings,crossingsTitle,reliefTitle,withDay} from './lib/crossings.js'
 import {quiet} from './lib/wind.js'
 import {horizons} from './lib/horizons.js'
-import {vista} from './lib/vista.js'
+import {dossier} from './lib/dossier.js'
+import {expedition} from './lib/expedition.js'
 import {seasons,seasonsTitle,drawSeason,routeLink} from './lib/seasons.js'
 import {checklist} from './lib/casebook.js'
-import {community} from './lib/community.js'
 import {readView,closeReader} from './lib/reader.js'
-import {landing,leave} from './lib/landing.js'
-import {prepare,latest,climate,signal,mapped,label as measure,observations,thermal,bindThermal,ref} from './lib/facts.js'
+import {leave} from './lib/landing.js'
+import {prepare,latest,climate,signal,mapped,label as measure,ref} from './lib/facts.js'
 import {work,workTitle} from './lib/work.js'
 import {stories,storiesTitle} from './lib/stories.js'
 import {compass} from './lib/compass.js'
-import {connect} from './lib/connect.js'
-import {game, guess, drawGuesses, stamps, passport} from './lib/game.js'
-import {parallel} from './lib/parallel.js'
+import {game, usesGlobe, guess, drawGuesses, stamps, passport} from './lib/game.js'
 import {life, shortlist} from './lib/life.js'
-import { $, $$, names as n, t, lang, icon, esc, button, row, tile, mark, parent, kind, field, number, byValue, db, places, countries, cities, saved, store, normalize, seed, dayKey, load, fmt, usd, clock } from './lib/catalog.js'
+import { $, $$, names as n, t, lang, icon, esc, button, row, tile, mark, parent, number, byValue, db, places, countries, cities, saved, store, normalize, seed, dayKey, load, fmt, usd, clock } from './lib/catalog.js'
 import { Planet, arc, distance, reduce } from './lib/planet.js'
-import { fetchJSON, source, photo, loadLegacy } from './lib/catalog.js'
+import { fetchJSON, source, photo } from './lib/catalog.js'
 
 const stage=$('#stage'), modal=$('#modal'), head=$('#head'), hint=$('#hint')
 let flight=[],target,loading
 const initial={lat:22,lon:28}
-let view='',current,offset=0,onPick,noticeTimer,tab='overview',filter='',solar=0
+let view='',current,onPick,noticeTimer,filter='',solar=0
 let pins=[],hovered=0
 const earth=new Planet($('#planet'),{
   draw:drawLabels,full:()=>view==='globe',
@@ -69,8 +68,29 @@ function search(callback,options={}){
     const str=normalize(input.value)
     const result=pool.filter(p=>(!type||Boolean(p.parent)===(type==='city'))&&p.search.includes(str))
     if(str)result.sort((a,b)=>a.search.indexOf(str)-b.search.indexOf(str))
-    $('#results').innerHTML=result.map(row).join('')||`<p class="empty">${t('Aucun lieu trouvé.','No matches.','Sin resultados.')}</p>`
-    $('#results').scrollTop=0
+    else if(!options.pool)result.sort((a,b)=>Number(saved.has(b.id))-Number(saved.has(a.id)))
+    const list=$('#results')
+    list.replaceChildren()
+    list.scrollTop=0
+    if(!result.length){
+      list.innerHTML=`<p class="empty" role="status">${t('Aucun lieu trouvé.','No matches.','Sin resultados.')}</p>`
+      return
+    }
+    let start=0
+    function page(){
+      const end=Math.min(start+18,result.length)
+      list.insertAdjacentHTML('beforeend',result.slice(start,end).map(row).join(''))
+      if(end<result.length){
+        list.insertAdjacentHTML('beforeend',`<button class="result more-results">${icon('plus',18)}${t('Voir la suite','Show more','Ver más')} · ${end} / ${result.length}</button>`)
+        list.lastElementChild.onclick=e=>{
+          e.currentTarget.remove()
+          page()
+          list.children[end].focus()
+        }
+      }
+      start=end
+    }
+    page()
   }
   $$('[data-type]',modal).forEach(b=>b.onclick=()=>{
     type=b.dataset.type
@@ -115,12 +135,29 @@ function loadDay(){
 }
 function menu(){
   const pages=[
-    ['crossings','route',crossingsTitle],['day','sun',imagine],['seasons','sunrise',seasonsTitle],['globe','earth',n.globe],['stories','book-open',storiesTitle],['match','sparkles','WiggMatch'],
-    ['parallel','panels-top-left',shared],['work','briefcase-business',workTitle],['saved','bookmark',n.saved]
+    [t('Voyager','Explore','Explorar'),[
+      ['globe','earth',n.globe,t('Vols et saisons miroirs','Flights and opposite seasons','Vuelos y estaciones opuestas')],
+      ['crossings','route',crossingsTitle,t('Reliefs et récits en 3D','Terrain and stories in 3D','Relieves y relatos en 3D')],
+      ['seasons','sunrise',seasonsTitle,t('Suivre une température','Follow a temperature','Seguir una temperatura')],
+      ['stories','book-open',storiesTitle,t('Les lieux par le récit','Places through stories','Lugares y relatos')]
+    ]],
+    [t('Se projeter','Plan a move','Imaginar mi vida'),[
+      ['match','sparkles','WiggMatch',t('Trouver une ville pour moi','Find a city for me','Encontrar mi ciudad')],
+      ['day','sun',imagine,t('Essayer un nouveau rythme','Try a different routine','Probar otro ritmo')],
+      ['compare','scale','WiggLife',t('Comparer mes budgets','Compare my budgets','Comparar mis presupuestos')],
+      ['work','briefcase-business',workTitle,t('Repérer mon secteur','Research my industry','Investigar mi sector')]
+    ]],
+    [t('Partager','Share','Compartir'),[
+      ['connect','users-round','Connect',t('Rencontrer mon trajet miroir','Meet my mirror route','Conocer mi ruta espejo')],
+      ['community','messages-square',t('Entraide locale','Local help','Ayuda local'),t('Préparer une question','Prepare a question','Preparar una pregunta')],
+      ['walk','sunset',t('Balade à deux','A walk together','Paseo juntos'),t('Deux villes au même instant','Two cities at the same time','Dos ciudades al mismo tiempo')],
+      ['parallel','panels-top-left',shared,t('Trouver un moment à deux','Find time together','Buscar un rato en común')]
+    ]]
   ]
-  popup('WiggMap',`<div class="page-menu">${pages.map(([key,glyph,label])=>
-    `<button data-nav="${key}">${icon(glyph,24)}${label}${key==='seasons'?'<small>'+t('Imaginer un itinéraire selon le climat','Plan a trip around the climate','Planificar una ruta según el clima')+'</small>':''}</button>`).join('')}</div>
-    <div class="spread wrap"><button class="text" data-action="about">${icon('info',16)}${n.source}</button>
+  popup('WiggMap',`<div class="page-menu departure-menu">${pages.map(([section,items])=>`
+      <section><h3>${section}</h3>
+      ${items.map(([key,glyph,label,sub])=>`<button data-nav="${key}">${icon(glyph,21)}<span>${label}<small>${sub}</small></span></button>`).join('')}</section>`).join('')}</div>
+    <div class="menu-footer"><button class="text" data-nav="saved">${icon('bookmark',16)}${n.saved}</button><button class="text" data-action="about">${icon('info',16)}${n.source}</button>
     <a class="text" href="/${lang}/privacy.html">${t('Confidentialité','Privacy','Privacidad')} ↗</a></div>`)
 }
 function heading(){
@@ -132,41 +169,11 @@ function heading(){
     <div class="flex"><button data-action="lang" class="lang" aria-label="Language">${icon('globe',18)}${lang.toUpperCase()}${icon('chevron-down',14)}</button>
     <button class="pill" id="journal" data-nav="saved" aria-label="${n.saved}">${icon('bookmark',18)}<span>${n.saved}</span>${saved.size?'<i></i>':''}</button></div>`
 }
+let front
 function home(){
-  stage.innerHTML=`<section class="hero">
-    <div class="eyebrow">Where is the grass greener?</div>
-    <h1>${t('Une planète.','One planet.','Un planeta.')}<em>${t('Mille vies.','A thousand lives.','Mil vidas.')}</em></h1>
-    <p>${t('Explore le monde, compare le quotidien et imagine ta vie ailleurs.','Explore the world, compare everyday life and imagine a new home.','Explora el mundo, compara el día a día e imagina tu vida en otro lugar.')}</p>
-    <button class="find" data-action="find">${icon('search',22)} ${n.find} <i>${icon('arrow-right',23)}</i></button>
-    <div class="flex quick"><button data-nav="crossings">${icon('route')}${crossingsTitle}</button><button data-nav="day">${icon('sunrise')}${imagine}</button>${button('random','shuffle',n.surprise,'shuffle')}</div></section>
-    <section id="rail"><div class="spread">
-    <h2>${icon('sunrise',24)}${t('Escales du jour','Today’s stops','Escalas del día')}</h2>
-    <div class="flex rail-actions"><button class="text" data-nav="match">${icon('sparkles',16)}WiggMatch</button><button class="text" data-action="find">${t('Tout voir','View all','Ver todo')}${icon('arrow-up-right',16)}</button>
-    ${button('prev','chevron-left',t('Précédent','Previous','Anterior'))}${button('next','chevron-right',t('Suivant','Next','Siguiente'))}</div></div><div class="tiles"></div></section>`
-  rail()
-  endVista=horizons({stage,go,share,popup})
-  tools()
-  setPins()
-  earth.fly(initial,1,400)
-}
-function rail(){
-  const sets=[['kyoto','lisbon','bali','rio-de-janeiro','vancouver'],['porto','tokyo','phuket','new-york','istanbul'],['bali','paris','kyoto','bariloche','sydney']]
-  const curated=sets[seed(dayKey())%sets.length]
-  const choices=[...curated,...cities.map(p=>p.id).filter(k=>!curated.includes(k)).sort((a,b)=>seed(a+dayKey())-seed(b+dayKey()))]
-  const start=(offset%choices.length+choices.length)%choices.length
-  const items=choices.concat(choices).slice(start,start+5)
-  const list=$('#rail .tiles')
-  list.innerHTML=items.map(k=>tile(db[k])).join('')
-  list.scrollLeft=0
-  $$('.tile',list).forEach((el,i)=>{
-    el.onmouseenter=()=>highlight(parent(db[items[i]]).value)
-    el.onmouseleave=()=>highlight(0)
-  })
-}
-function highlight(value){
-  if(hovered===value)return
-  hovered=value
-  earth.highlight=value;earth.paint()
+  front=departure({stage,earth,go,notify,popup,search,share})
+  const close=horizons({stage,go,share,popup})
+  endVista=()=>{front.close();front=null;close()}
 }
 function setPins(){
   const known=['lisbon','istanbul','dubai','kenya','thailand','iceland','rio-de-janeiro','new-york','tokyo','sydney','vancouver','bali','cancun','peru','south-africa','paris','kyoto','montreal','portugal','mexico-city','barcelona','indonesia','buenos-aires']
@@ -207,6 +214,7 @@ function clusters(model){
   $('#paths').innerHTML=lines.join('')
 }
 function drawLabels(model){
+  if(view==='home')return front?.paint(model)
   if(view==='seasons')return drawSeason(model)
   if(view==='place'&&pins.length)return clusters(model)
   const seen=[],nodes=$('#pins').children
@@ -276,7 +284,7 @@ function go(mode,id='',replace=false,params={},instant=false){
   const frame=take
   const url=new URL(location.href)
   url.hash=''
-  for(const key of ['to','challenge','resume','topic','story','temp','m','band','pace','start','limit','month','date','at','trip','edition','pose'])url.searchParams.delete(key)
+  for(const key of ['to','challenge','resume','topic','story','temp','m','band','pace','start','limit','month','date','at','trip','edition','pose','scene'])url.searchParams.delete(key)
   for(const [key,value] of Object.entries(params))url.searchParams.set(key,value)
   if(mode==='home')url.searchParams.delete('view')
   else url.searchParams.set('view',mode)
@@ -324,11 +332,32 @@ function go(mode,id='',replace=false,params={},instant=false){
     flightTimer=setTimeout(roll,380)
   }else roll()
 }
-let endVista,endRelief,arrival
+let endVista,endRelief,endExpedition,arrival
+// No account code or account requests until the visitor chooses a social
+// surface. Guard against a slow download completing after another navigation.
+const additional={
+  community:()=>import('./lib/community.js'),
+  connect:()=>import('./lib/connect.js'),
+  parallel:()=>import('./lib/parallel.js')
+}
+function openAdditional(key){
+  const pending=document.createElement('span')
+  pending.className='loading'
+  pending.textContent=key==='parallel'?shared:'Connect'
+  stage.replaceChildren(pending)
+  arrival=additional[key]().then(module=>{
+    if(pending.isConnected)return module[key]({stage,current,search,notify,popup,go,share})
+  }).catch(err=>{
+    if(!pending.isConnected)return
+    console.error(err)
+    pending.innerHTML=`<a href="">${t('Réessayer','Retry','Reintentar')}</a>`
+  })
+}
 function render(){
   leave();closeReader()
   endVista?.();endVista=null
   endRelief?.();endRelief=null
+  endExpedition?.();endExpedition=null
   arrival=null
   if(stage.contains($('#system')))stage.before($('#system'))
   endDay?.();endDay=null
@@ -356,7 +385,7 @@ function render(){
   $('#tools').replaceChildren()
   earth.highlight=hovered=0
   if(view!=='globe'){earth.borders=false;earth.layer=false;earth.time=null;filter=''}
-  if(['home','globe','game','seasons'].includes(view))loadPlanet()
+  if(['home','globe','seasons'].includes(view)||view==='game'&&usesGlobe())loadPlanet()
   if(view==='day')loadDay()
   if(view==='seasons')seasons({stage,earth,search,popup,go,notify})
   if(view==='home')home()
@@ -364,16 +393,14 @@ function render(){
   if(view==='work')work({stage,current,go,notify})
   if(view==='stories')stories({stage,current,go})
   if(view==='match')compass({stage,search,go,popup,notify})
-  if(view==='parallel')parallel({stage,current,search,go,share})
+  if(Object.hasOwn(additional,view))openAdditional(view)
   if(view==='globe')globe()
   if(view==='crossings')crossings({stage,go})
-  if(view==='place')place()
+  if(view==='place')endVista=dossier({stage,current,go,popup,notify})
   if(view==='relief')loadRelief()
   if(view==='compare')life({stage,current,search,notify,go,popup})
-  if(view==='game'){setPins();tools();game({stage,earth,search,notify,popup,go,share})}
+  if(view==='game'){if(usesGlobe()){setPins();tools()}game({stage,earth,search,notify,popup,go,share})}
   if(view==='saved')journal()
-  if(view==='community')community({stage,current,search,notify,go})
-  if(view==='connect')connect({stage,current,search,notify,popup,go})
 }
 function save(id){
   if(saved.has(id))saved.delete(id);else saved.add(id)
@@ -399,6 +426,22 @@ document.addEventListener('click',e=>{
     return
   }
   if(el.dataset.read){go('reader','',false,{story:el.dataset.read});return}
+  if(nav==='walk'){
+    modal.close()
+    if(front){front.stepDown();return}
+    const url=new URL(location.pathname,location.origin)
+    const a=el.dataset.a,b=el.dataset.b||current?.id
+    const params=new URLSearchParams()
+    if(db[a]?.zone)params.set('a',a)
+    if(db[b]?.zone)params.set('b',b)
+    url.search=new URLSearchParams({lang})
+    if(new URL(location.href).searchParams.has('lite'))url.searchParams.set('lite','')
+    url.hash='evening?'+params
+    interrupt()
+    history.pushState({within:true},'',url)
+    render()
+    return
+  }
   if(nav){
     const focus=['day','stories'].includes(view)?db[new URL(location.href).searchParams.get('id')]:current
     go(nav,['day','community','connect','compare','parallel','work','stories','globe'].includes(nav)?focus?.id:'')
@@ -419,11 +462,10 @@ document.addEventListener('click',e=>{
   if(!action)return
   const actions={
     menu,find:()=>search(),close:()=>modal.close(),save:()=>save(id),lang:language,
-    prev:()=>{offset-=5;rail()},next:()=>{offset+=5;rail()},
     random:()=>go('place',places[Math.floor(Math.random()*places.length)].id),
     expand:()=>go('globe',current?.id),layers:()=>layers(),
     plus:()=>earth.fly(earth,earth.zoom*1.35,300),minus:()=>earth.fly(earth,earth.zoom/1.35,300),
-    reset:()=>earth.fly(flight.length?flight[Math.floor(flight.length/2)]:current||initial,1),share:()=>share(),about:()=>about(),
+    reset:()=>view==='home'?front.reset():earth.fly(flight.length?flight[Math.floor(flight.length/2)]:current||initial,1),share:()=>share(),about:()=>about(),
   }
   if(actions[action])actions[action]()
   else routeAction(action,el)
@@ -441,7 +483,7 @@ function loadPlanet(){
     notify(t('Globe indisponible · recherche active','Globe unavailable · search is available','Globo no disponible · búsqueda activa'))
   })
 }
-if(!['place','crossings','relief','day','community','reader','archive','work','stories','match','compare','connect','saved','parallel'].includes(new URL(location.href).searchParams.get('view')))loadPlanet()
+if(!['game','place','crossings','relief','day','community','reader','archive','work','stories','match','compare','connect','saved','parallel'].includes(new URL(location.href).searchParams.get('view')))loadPlanet()
 Promise.all([prepare(),load()]).then(render).catch(error=>{
   console.error(error)
   stage.innerHTML='<a href="" id="debug">'+t('Réessayer','Retry','Reintentar')+'</a>'
@@ -477,6 +519,7 @@ function globe(){
     $('#pairing').onclick=()=>go('parallel',current.id,false,{to:target.id})
     earth.fly(flight[Math.floor(flight.length/2)],1,900)
   }else earth.fly(current||earth,1,490)
+  endExpedition=expedition({stage,earth,current,target,search,popup,notify,go,share})
 }
 function updateMap(){
   const metrics=countries.map(p=>latest(p,filter)).filter(Number.isFinite).sort((a,b)=>a-b)
@@ -505,44 +548,6 @@ function updateMap(){
   }
   tools();earth.paint()
 }
-const chartLabels={
-  salary:n.salary,rent:n.rent,sun:n.sun,crime:n.crime,coffee:t('Café','Coffee','Café'),meal:t('Repas','Meal','Comida'),
-  utilities_monthly:t('Charges','Utilities','Gastos'),transport_pass:t('Abonnement transport','Transit pass','Abono transporte'),
-  price_sqm:t('Achat au m²','Price per m²','Precio por m²'),internet_mbps:'Internet',
-  mobile:t('Téléphone','Mobile','Móvil'),electricity:t('Électricité','Electricity','Electricidad'),
-  health:t('Santé','Healthcare','Salud'),healthcare:t('Santé','Healthcare','Salud'),
-  pollution:t('Air','Air quality','Calidad del aire'),airport_access:t('Aéroport','Airport','Aeropuerto'),
-  english_level:t('Anglais','English','Inglés'),expat_scene:t('Vie expatriée','Expat scene','Vida expatriada'),
-  min_wage:t('Salaire minimum','Minimum wage','Salario mínimo'),income_tax:t('Impôt sur le revenu','Income tax','Impuesto sobre la renta'),
-  immigration:t('Immigration','Immigration','Inmigración'),vat:t('TVA','VAT','IVA'),population:t('Population','Population','Población')
-}
-const safety=t('Sécurité','Safety','Seguridad')
-const estimate=t('Estimations WiggMap','WiggMap estimates','Estimaciones WiggMap')
-function metricsHTML(p,keys){
-  return keys.filter(k=>field(p,k)).map(k=>{
-    const f=field(p,k)
-    const issue=k==='salary'?p.review.avg_salary:k==='rent'?p.review.rent_studio:null
-    const warn=issue==='historical'?t('Valeur d’avant-guerre.','Pre-war figure.','Cifra anterior a la guerra.'):t('Autre montant dans le résumé SEO','Different amount in the SEO summary','Otra cifra en el resumen SEO')+' · '+issue
-    return `<details class="stat"><summary><span>${k==='crime'&&p.lead?safety:k==='sun'&&p.lead?t('Climat','Climate','Clima'):chartLabels[k]}</span><b>${issue?'<small class="negative">'+t('À vérifier','Review','Revisar')+' · </small>':''}${esc(f.value)}</b>${icon('chevron-down',16)}</summary>${issue?`<p class="negative">${esc(warn)} · ${t('Écarté des calculs.','Excluded from calculations.','Se excluye del cálculo.')}</p>`:''}<p>${esc(f.hint||p.subtitle||estimate)}</p></details>`
-  }).join('')
-}
-function place(){
-  const p=current
-  stage.innerHTML=`<article id="dossier">
-    <header id="vista" tabindex="-1"></header>
-    <section class="atlas-spread" tabindex="-1"><div class="dossier-body">
-      <header id="atlas-head"></header><div class="flex pair">
-      <button class="cta" data-nav="compare">${icon('scale',18)}${n.compare}</button>
-      <button class="pill" data-nav="community">${icon('users-round',18)}Connect</button></div>
-      <div id="atlas-day"></div>
-      <button class="text" id="atlas-sculpt">${icon('mountain-snow',18)}${reliefTitle}</button>
-      <div id="tabs"></div><div id="facts"></div></div></section></article>`
-  $('.atlas-spread').append($('#system'))
-  tab='overview'
-  placeTab()
-  endVista=vista(p,{go,popup,notify})
-  landing(p,notify)
-}
 function loadRelief(){
   const p=current,pending=document.createElement('span')
   pending.className='loading'
@@ -557,54 +562,6 @@ function loadRelief(){
       <button class="cta" data-open="${p.id}">${esc(p.name)}</button></div>`
     console.warn(err)
   })
-}
-function placeTab(){
-  const p=current
-  const options={overview:t('Repères','Overview','Resumen'),data:t('Données','Data','Datos'),cost:t('Quotidien','Daily life','Vida diaria'),read:t('Récit','Story','Relato')}
-  $('#tabs').innerHTML=Object.entries(options).map(([k,label])=>`<button data-tab="${k}" aria-pressed="${tab===k}">${label}</button>`).join('')
-  $$('[data-tab]').forEach(el=>el.onclick=()=>{tab=el.dataset.tab;placeTab()})
-  const node=$('#facts')
-  const near=parent(p).children.filter(k=>k!==p)
-  const src=`<button class="text" data-action="about">${icon('info',15)}${estimate} · ${esc(p.updated||(!p.lead?'2026-03-17':n.source))}</button>`
-  const more=`<button class="text accent" data-read="${p.lead?p.id:parent(p).id}">${p.lead?n.read:n.guide}${icon('arrow-up-right',16)}</button>`
-  if(tab==='overview'){
-    node.innerHTML=`${p.zone?thermal(p):''}
-      ${near.length?`<h3>${n.cities} · ${esc(parent(p).name)}</h3><div class="city-row">${near.map(k=>`<button data-open="${k.id}">${photo(k)}${esc(k.name)}</button>`).join('')}</div>`:''}
-      <div class="wrap reading-actions">${more}
-      ${p.zone||p.children.length?`<button class="text accent" data-nav="parallel">${icon('clock-3',16)}${shared} →</button>`:''}</div>
-      ${observations(p)}
-      <button class="text" id="see-data">${n.source} →</button>`
-    bindThermal(node,p)
-    $('#see-data').onclick=()=>$('[data-tab=data]').click()
-  }else if(tab==='data'){
-    node.innerHTML=observations(p,true)+src
-  }else if(tab==='cost'){
-    if(!p.fields){
-      node.innerHTML='<div class="loading">WiggMap</div>'
-      loadLegacy().then(()=>{
-        if(node.isConnected&&tab==='cost')placeTab()
-      }).catch(()=>{
-        if(!node.isConnected||tab!=='cost')return
-        node.innerHTML=`<button class="pill">${t('Réessayer','Retry','Reintentar')}</button>`
-        $('button',node).onclick=placeTab
-      })
-      return
-    }
-    node.innerHTML=`<p class="small">${t('Archives éditoriales · périmètres et dates variables. Valeurs écartées des comparaisons.','Editorial archive · dates and definitions vary. Excluded from comparisons.','Archivo editorial · fechas y definiciones variables. No se usa para comparar.')}</p>
-      ${metricsHTML(p,['salary','rent','utilities_monthly','electricity','mobile','transport_pass','coffee','meal','price_sqm','internet_mbps','sun','crime','health','healthcare','pollution','airport_access','english_level','expat_scene','min_wage','income_tax','vat','immigration','population'])}
-      ${src}<div class="wrap"><button class="text accent" data-nav="work">${icon('briefcase-business',18)}${workTitle} →</button>${more}</div>`
-  }else{
-    node.innerHTML=`<div id="excerpt" class="prose"></div><div class="wrap">${more}<button class="text" data-nav="stories">${icon('book-open',18)}${storiesTitle}</button></div>`
-    const el=$('#excerpt')
-    if(p.lead)el.textContent=p.lead
-    else if(p.id==='santo-domingo')el.textContent=p.subtitle
-    else fetchJSON('/data/details'+(lang==='en'?'':'-'+lang)+'/'+p.id+'.json').then(data=>{
-      if(!el.isConnected)return
-      const story=String(data.article||'').split(/\n\s*\n/)[0].replace(/^.{0,60}\*\*.*?\*\*\s*\n/u,'').replace(/\*\*/g,'')
-      const dish=data.goDeeper?.national_dish
-      el.innerHTML=`<p>${esc(story)}</p>${dish?.name?`<h3>${icon('chef-hat')} ${esc(dish.name)}</h3><p>${esc(dish.note)}</p>`:''}`
-    }).catch(()=>el.textContent=p.subtitle)
-  }
 }
 function about(){
   popup(n.source,`<div class="stack credits">
@@ -641,7 +598,7 @@ function journal(){
     <div class="spread wrap"><h3>${n.passport} · ${won.length}</h3><button class="pill" data-nav="game">${icon('gamepad-2',17)}${n.day}</button></div>
     ${routeLink()}
     ${passport()}
-    ${won.length?`<div class="wrap">${won.map(id=>`<button class="stamp" data-open="${id}">${icon('plane',27)}${esc(db[id].name)}<small>${parent(db[id]).iso} · ${Math.abs(db[id].lat).toFixed(2)}°</small></button>`).join('')}</div>`:`<div class="empty-note flex">${icon('ticket-check')}${t('Trouve le signal du jour pour obtenir ton premier tampon.','Find the daily signal to earn your first stamp.','Encuentra la señal del día y consigue tu primer sello.')}</div>`}
+    ${won.length?`<div class="wrap">${won.map(id=>`<button class="stamp" data-open="${id}">${icon('plane',27)}${esc(db[id].name)}<small>${parent(db[id]).iso} · ${Math.abs(db[id].lat).toFixed(2)}°</small></button>`).join('')}</div>`:`<div class="empty-note flex">${icon('ticket-check')}${t('Une bonne réponse dans WiggGame te rapporte un tampon.','Earn a stamp with a correct answer in WiggGame.','Gana un sello con una respuesta correcta en WiggGame.')}</div>`}
     <div class="wrap"><button class="text" data-action="about">${icon('info',17)}${n.source}</button>
     <button class="text" data-nav="stories">${storiesTitle} →</button><button class="text" data-nav="work">${workTitle} →</button>
     <a class="text" href="/${lang}/privacy.html">${t('Confidentialité','Privacy','Privacidad')} ↗</a></div>

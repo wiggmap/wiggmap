@@ -207,7 +207,8 @@ export async function compass({stage,search,go,popup,notify}){
         ${values.map((v,i)=>`<g><title>${monthName(i)} · ${numeric(v)} °C</title><circle cx="${x(i)}" cy="${y(v)}" r="3" fill="${inRange(v)?'#80efc9':'#ffc17d'}"/><text x="${x(i)}" y="71" text-anchor="middle" fill="#c8d7e4" font-size="9">${monthName(i).slice(0,4)}</text></g>`).join('')}
       </svg><small>NOAA · 1991–2020 · ${numeric(station.distance)} km</small></section>`
   }
-  let limit=8,fork=''
+  const batch=matchMedia('(max-width:760px)').matches?3:8
+  let limit=batch,fork=''
   function display(next=''){
     const home=base,dates=sundays(home.zone,s.call)
     $('#origin').innerHTML=labels.base+' · '+esc(home.name)+icon('chevron-down',17)
@@ -217,7 +218,7 @@ export async function compass({stage,search,go,popup,notify}){
     const perfect=all.filter(row=>row.lines.every(x=>x.ok===true))
     const groups=alternatives(all)
     const options=new Map([['',all],['ok',perfect],...groups])
-    if(fork!==next)limit=8
+    if(fork!==next)limit=batch
     fork=options.get(next)?.length?next:''
     const list=options.get(fork)
     $('#match-count').textContent=list.length+' · '+n.cities
@@ -260,7 +261,7 @@ export async function compass({stage,search,go,popup,notify}){
     }).join('')||`<p class="surface">${t('Aucun résultat. Vérifie le périmètre, le métier et tes priorités.','No results. Check scope, sector and priorities.','Sin resultados. Revisa el ámbito, el sector y tus prioridades.')}</p>`
     if(list.length>limit){
       $('#matches').insertAdjacentHTML('beforeend',`<button class="pill" id="further">+ ${t('Voir plus','Show more','Ver más')}</button>`)
-      $('#further').onclick=()=>{limit+=8;display(fork);$$('.match')[limit-8].querySelector('[data-open]').focus()}
+      $('#further').onclick=()=>{limit+=batch;display(fork);$$('.match')[limit-batch].querySelector('[data-open]').focus()}
     }
     $$('[data-hub]').forEach(b=>b.onclick=()=>go('community',b.dataset.hub))
     $$('[data-duo]').forEach(b=>b.onclick=()=>go('parallel',home.id,false,{to:b.dataset.duo}))

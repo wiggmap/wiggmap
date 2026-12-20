@@ -77,11 +77,26 @@ export async function work({stage,current,go,notify}){
     $('#work-count').textContent=result.length+' / '+countries.length+' · '+n.country
     $('#see-work').textContent=$('#work-count').textContent+' ↓'
     $('#see-work').disabled=!result.length
-    $('#work-list').innerHTML=result.map(p=>{
+    let limit=12
+    list.innerHTML=result.map((p,i)=>{
       const text=index[p.id].find(s=>normalize(s).includes(normalize(query)))
-      return `<button class="result" data-work="${p.id}" aria-pressed="${p===selected}">${photo(p)}<span>${esc(p.name)}<small>${esc(text)}</small></span>${icon('arrow-up',16)}</button>`
+      return `<button class="result" data-work="${p.id}" ${i>=limit?'hidden':''} aria-pressed="${p===selected}">${photo(p)}<span>${esc(p.name)}<small>${esc(text)}</small></span>${icon('arrow-up',16)}</button>`
     }).join('')||`<p>${t('Aucune mention. Essaie un terme plus court.','No mentions. Try a shorter word.','No hay menciones. Prueba un término más corto.')}</p>`
     list.scrollTop=0
+    if(result.length>limit){
+      const more=document.createElement('button')
+      more.className='result more-results'
+      const show=()=>more.innerHTML=`${icon('plus',18)}${t('Voir la suite','Show more','Ver más')} · ${limit} / ${result.length}`
+      show()
+      list.append(more)
+      more.onclick=()=>{
+        const start=limit
+        limit=Math.min(limit+12,result.length)
+        for(let i=start;i<limit;i++)list.children[i].hidden=false
+        if(limit===result.length)more.remove();else show()
+        list.children[start].focus()
+      }
+    }
     $$('[data-work]').forEach(b=>b.onclick=()=>{
       selected=db[b.dataset.work]
       $$('[data-work]').forEach(el=>el.ariaPressed=String(el===b))
