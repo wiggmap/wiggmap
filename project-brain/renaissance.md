@@ -1,5 +1,7 @@
 # WiggMap · Où se retrouve-t-on ?
 
+La suite de ce travail est documentée dans [Essayer une autre vie](vivre-ailleurs.md). Cette édition ajoute les paysages de rue, les panoramas, le carnet d’essai, le courrier, les arbitrages, un quatrième jeu et le [contrôle de l’affiliation](affiliations-2026-12.md).
+
 Bilan de développement du 20 décembre 2026 sur `codex/atlas-connect`. Base examinée `30dd72e`. La copie de référence sur `main` reste `1e5c693`. Les anciens chemins, leurs métadonnées et les tables d’origine restent accessibles. Le pilote est servi sous `/world/` avec `noindex`. Il ne remplace aucune page indexée.
 
 ## Parcours de découverte
