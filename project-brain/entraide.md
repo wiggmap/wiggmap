@@ -25,6 +25,13 @@ Le serveur reconnaît l’option `--community-db`. L’interface d’écriture l
 
 Les membres adultes du pilote peuvent lire les publications de chaque lieu. Les sessions communautaires expirent sous 24 h. Les contributions persistent jusqu’à suppression ou fin du pilote. Les trajets miroirs sont distincts et disparaissent sous 24 h ou au redémarrage. La messagerie privée exige l’accord des deux personnes. Le serveur peut lire les messages. Les blocages interrompent l’échange et les signalements peuvent être conservés pour décision de modération. La file et les décisions sont accessibles en ligne de commande. Les recherches excluent les auteurs suspendus et les blocages dans les deux sens. Le client transmet l’identifiant du compte affiché avec ses actions pour éviter l’envoi sous un autre compte après un changement de session dans un autre onglet.
 
+### Effacement et consentement
+
+- Le texte proposé pour publication est volontairement distinct des quatre critères. Décocher la case empêche la publication de la proposition. « Retirer les critères » permet de publier le texte seul. Le texte saisi à la main reste visible aux membres. L’action « Copier » dans l’atelier emporte explicitement la proposition détaillée dans le presse-papiers de l’appareil.
+- Quitter la page fait perdre le brouillon. Une déconnexion communautaire reste possible même après épuisement du quota d’écriture. L’interface efface le fil et le brouillon des onglets communautaires connectés du même navigateur via `BroadcastChannel` lorsque disponible. Sans ce mécanisme, les vues déjà ouvertes peuvent rester affichées jusqu’à la prochaine requête.
+- Supprimer le compte supprime aussi les contributions, les critères associés, les sessions de ce compte et les conversations. Si un message isolé pour modération perd son dernier signalement à cette occasion, la copie est supprimée. Les messages déjà recopiés ou affichés sur un autre appareil ne sont pas révocables.
+- Quitter la vue des trajets miroirs laisse le trajet actif. Pour le retirer immédiatement, utiliser « Effacer mon trajet et mes échanges ». La déconnexion et la suppression du compte communautaire ne touchent pas cette session anonyme distincte.
+
 Pilote réservé à un environnement fermé. Les limites comprennent l’âge autodéclaré, l’absence de récupération de compte et de chiffrement de bout en bout, le rafraîchissement manuel, les limites de débit en mémoire et la modération humaine en ligne de commande. Avant ouverture, définir les délais d’effacement et la gestion des signalements, garantir l’accès restreint au pilote, faire auditer l’identité, les permissions et le traitement des données, puis tester les restaurations et la charge.
 
 ## Vérifications
@@ -33,6 +40,6 @@ Pilote réservé à un environnement fermé. Les limites comprennent l’âge au
 python3 -m unittest discover -s pilot -p 'test_*.py' -v
 ```
 
-Les onze tests ont réussi ensemble. Ils utilisent des comptes jetables, des bases temporaires et des ports éphémères. Les suites couvrent les sessions, l’accord bilatéral, le blocage, la modération, les données invalides, l’annulation de transaction, les filtres par lieu et langue, la pagination, l’effacement et les brouillons. Le parcours presse-papiers dépend des permissions du navigateur et propose une sélection manuelle en cas de refus.
+Les treize tests ont réussi ensemble. Ils utilisent des comptes jetables, des bases temporaires et des ports éphémères. Les suites couvrent les sessions, l’accord bilatéral, le blocage, la modération, les données invalides, l’annulation de transaction, les filtres par lieu et langue, la pagination, l’effacement, les brouillons, la déconnexion entre onglets et le retrait des critères. Le parcours presse-papiers dépend des permissions du navigateur et propose une sélection manuelle en cas de refus.
 
 Vérifications visuelles Chromium sur des vues de 320 à 1 440 pixels. Le contrôle automatisé axe-core des critères WCAG 2.0 et 2.1 A/AA n’a relevé aucune violation sur les six écrans invités testés, dont deux pour les trajets. La navigation au clavier a également vérifié le changement de date Paris–Kyoto sur la réglette. Ces contrôles ne couvrent pas les lecteurs d’écran, les appareils physiques ni l’ensemble des états après connexion.

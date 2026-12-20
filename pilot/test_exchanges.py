@@ -59,6 +59,27 @@ class Exchanges(unittest.TestCase):
         moderate(self.path, 'suspend', 2)
         self.assertEqual(len(self.send(self.a, lens='waiting')['notes']), 1)
 
+    def test_account_erasure(self):
+        self.send(self.a, 'publish', kind='skill', text='test', exchange=dict(**fields, consent=True))
+        self.send(self.b, 'invite', id=1)
+        self.send(self.a, 'accept', id=1)
+        self.send(self.b, 'send', id=1, text='private')
+        self.send(self.a, 'report', id=2)
+        self.send(self.a, 'delete', password=self.pw)
+        self.assertNotIn('me', self.send(self.a))
+        self.assertEqual(self.send(self.b)['rooms'], [])
+        with connect(self.path) as conn:
+            for table in ('exchange_note', 'note', 'report', 'channel', 'muted'):
+                self.assertEqual(conn.execute('SELECT count(*) FROM '+table).fetchone()[0], 0)
+        conn.close()
+
+    def test_signout_never_rate_limited(self):
+        for _ in range(24):
+            self.send(self.a, 'profile', bio='test')
+        self.reject(429, self.a, 'profile', bio='test')
+        self.send(self.a, 'logout')
+        self.assertEqual(self.send(self.a), {'enabled': True})
+
 
 class Browser(unittest.TestCase):
     def test_guest_and_member(self):
@@ -69,7 +90,8 @@ class Browser(unittest.TestCase):
             threading.Thread(target=server.serve_forever, daemon=True).start()
             self.addCleanup(server.shutdown)
             b = pw.chromium.launch(executable_path=which('chromium'))
-            p = b.new_page(viewport={'width': 390, 'height': 820}, reduced_motion='reduce')
+            ctx = b.new_context(viewport={'width': 390, 'height': 820}, reduced_motion='reduce')
+            p = ctx.new_page()
             p.set_default_timeout(10000)
             errors, requests = [], []
             p.on('pageerror', lambda e: errors.append(str(e)))
@@ -98,6 +120,18 @@ class Browser(unittest.TestCase):
             p.click('#compose .cta')
             self.assertFalse(any(r['op']=='publish' for r in requests))
             p.check('#proposal input')
+            p.uncheck('#proposal input')
+            p.click('#compose .cta')
+            self.assertFalse(any(r['op']=='publish' for r in requests))
+            p.click('#drop-tags')
+            self.assertNotIn('work', p.input_value('#compose textarea').lower())
+            p.click('#compose .cta')
+            p.wait_for_selector('#feed article')
+            post = next(r for r in requests if r['op']=='publish')
+            self.assertNotIn('exchange', post)
+            self.assertNotIn('work', post['text'].lower())
+            p.click('#trade-use')
+            p.check('#proposal input')
             p.click('#compose .cta')
             p.wait_for_selector('#feed article .exchange-credit')
             p.click('[data-lens=pair]')
@@ -118,6 +152,15 @@ class Browser(unittest.TestCase):
             self.assertIn('kyoto', p.url)
             self.assertIn('community', p.url)
             self.assertEqual(p.evaluate('document.body.scrollWidth'), 390)
+            other = p.context.new_page()
+            other.goto(p.url)
+            other.wait_for_selector('#compose')
+            other.fill('#compose textarea', 'Draft for this account')
+            p.click('[data-op=logout]')
+            p.wait_for_selector('#auth')
+            other.wait_for_selector('#auth')
+            self.assertEqual(other.input_value('#guest-compose textarea'), '')
+            self.assertIsNone(other.query_selector('#feed article'))
             self.assertEqual(errors, [])
             b.close()
 

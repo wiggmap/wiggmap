@@ -141,16 +141,20 @@ class Community:
             q('INSERT INTO ticket VALUES (?,?,?)',(digest(cookie),me,now+TTL))
         elif op!='read':
             check(me,401)
-            self.throttle(('write',me),24,now)
             if op in ('logout','delete'):
                 if op=='delete':
                     self.throttle(('delete',client),6,now)
                     pw=b.get('password')
                     check(type(pw) is str and 12<=len(pw)<=128 and hmac.compare_digest(derive(pw,member['salt']),member['verifier']),403)
                     q('DELETE FROM member WHERE id=?',(me,))
+                    # The reporter's account may have been the last link to
+                    # an isolated DM retained only for moderation.
+                    q("""DELETE FROM note WHERE kind='dm' AND channel IS NULL
+                         AND NOT EXISTS (SELECT 1 FROM report WHERE report.note=note.id)""")
                 else:
                     q('DELETE FROM ticket WHERE digest=?',(sid,))
                 return {'enabled':True},''
+            self.throttle(('write',me),24,now)
             if op=='profile':
                 q('UPDATE member SET bio=? WHERE id=?',(clean(b.get('bio'),140,True),me))
             elif op=='publish':

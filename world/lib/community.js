@@ -49,7 +49,9 @@ const replace=t('Remplacer ton brouillon actuel ?','Replace your current draft?'
 const write=t('Écrire un message','Write a post','Escribir un mensaje')
 const message=t('Ton message','Your post','Tu mensaje')
 const offerTitle=t('Ta proposition','Your offer','Tu propuesta')
-const offerConsent=t('J’accepte de montrer ces choix aux membres avec mon message.','I agree to show these choices to members with my post.','Acepto mostrar estas opciones a los miembros junto con mi mensaje.')
+const offerConsent=t('J’accepte que les membres voient ces critères et puissent retrouver mon message avec ces filtres.','I agree to show these criteria to members and let them find my post using these filters.','Acepto que los miembros vean estos criterios y encuentren mi mensaje con estos filtros.')
+const tradeIntro=t('Je propose un échange de savoirs. Par quoi aimerais-tu commencer ?', 'I’d like to exchange skills. What would you like to start with?', 'Me gustaría intercambiar conocimientos. ¿Por dónde te gustaría empezar?')
+const routeWarning=t('Le trajet miroir a sa propre session. Pour le retirer, ouvre Trajets miroirs et efface-le séparément.', 'Mirror routes use a separate session. To remove an active route, open Mirror routes and delete it separately.', 'Las rutas espejo tienen su propia sesión. Para quitar una ruta activa, abre Rutas espejo y elimínala por separado.')
 const filtersInfo=t('Aide réciproque croise les besoins et les savoirs dans les deux sens. Même projet recherche un besoin et une situation identiques. Même lieu et même langue dans les deux cas. Tes recherches utilisent ces choix sur le serveur sans les publier.',
   'Mutual help pairs what you need with what others offer, both ways. Same plan finds the same need and situation. Both require the same place and language. Searches send your criteria to the server without publishing them.',
   'Ayuda mutua cruza lo que buscas y ofreces en ambos sentidos. Mismo proyecto busca la misma necesidad y situación. Ambas búsquedas requieren el mismo lugar e idioma. Las búsquedas envían tus criterios al servidor sin publicarlos.')
@@ -94,7 +96,8 @@ export function community({stage,current,search,go,notify}){
   $('#exchange-fields',host).onchange=updateTrade
   updateTrade()
   $('#trade-copy-btn',host).onclick=()=>copyPhrase(desk,tradeCopy(p,getTags(host)),notify)
-  $('#trade-use',host).onclick=()=>prepareDraft(tradeCopy(p,getTags(host)),getTags(host))
+  // Keep the offer out of the free text so removing it cannot disclose it.
+  $('#trade-use',host).onclick=()=>prepareDraft(tradeIntro,getTags(host))
   function focusOn(el){
     el.scrollIntoView({block:'center',behavior:'instant'})
     el.focus({preventScroll:true})
@@ -217,7 +220,7 @@ export function community({stage,current,search,go,notify}){
       <details id="profile"><summary>${t('Mon profil','My profile','Mi perfil')}</summary>
       <form class="stack" data-act="profile"><label>${t('Je peux aider avec…','I can help with…','Puedo ayudar con…')}<input maxlength="140" name="bio" value="${esc(me.bio)}"></label><button class="pill">${t('Enregistrer','Save','Guardar')}</button></form>
       ${state.muted.map(m=>btn('unblock',m.id,unblock+' · '+esc(m.alias))).join('')}
-      <details><summary>${erase}</summary><form class="stack" data-act="delete">${password()}<button class="pill">${erase}</button></form></details></details>
+      <details><summary>${erase}</summary><form class="stack" data-act="delete"><small>${routeWarning}</small>${password()}<button class="pill">${erase}</button></form></details></details>
       <div class="stack" id="rooms"><h3>${inbox} · ${state.rooms.length}</h3><small>${askFirst}</small>
       ${rooms()||`<small>${t('Une invitation sur un message local permet de discuter après accord mutuel.','Invite a member from a local post. Both of you must agree to chat.','Invita desde una publicación local. Ambos debéis aceptar para conversar.')}</small>`}</div>
       ${composer()}`
@@ -233,13 +236,37 @@ export function community({stage,current,search,go,notify}){
   function forget(){
     state={enabled:true}
     roomId=0;proposal=pending=filter=before=null;lens='all'
+    heading.clearDraft()
     for(const el of $$('[data-tag]',host))el.value=$('option[selected]',el).value
     updateTrade()
   }
+  // Only an invalidation signal crosses tabs. A stale response must not
+  // repopulate the inbox after a session is closed elsewhere.
+  let epoch=0
+  const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('wm-community-session'):null
+  function invalidate(){
+    epoch++
+    forget()
+    render()
+  }
+  if(channel)channel.onmessage=()=>{if(host.isConnected&&(state.me||busy))invalidate()}
+  function hide(event){if(event.persisted&&host.isConnected)invalidate()}
+  function resume(event){if(event.persisted&&host.isConnected)run({op:'read'})}
+  window.addEventListener('pagehide',hide)
+  window.addEventListener('pageshow',resume)
+  const detach=new MutationObserver(()=>{
+    if(host.isConnected)return
+    channel?.close()
+    window.removeEventListener('pagehide',hide)
+    window.removeEventListener('pageshow',resume)
+    detach.disconnect()
+  })
+  detach.observe(stage,{childList:true})
   async function run(body){
     if(busy)return
     busy=true
     const action=body.op
+    const start=epoch
     const browsing=action==='read'
     const authAction=action==='register'||action==='login'
     const nextLens=body.lens||(action==='publish'?'all':lens)
@@ -252,7 +279,15 @@ export function community({stage,current,search,go,notify}){
     host.ariaBusy='true'
     try{
       const answer=await post(payload)
-      if(!host.isConnected)return
+      if(answer.ok&&['logout','delete'].includes(action)){
+        if(host.isConnected)channel?.postMessage('closed')
+        else if(channel){
+          const signal=new BroadcastChannel('wm-community-session')
+          signal.postMessage('closed')
+          signal.close()
+        }
+      }
+      if(!host.isConnected||start!==epoch)return
       if(!answer.ok){
         if(!state.enabled&&browsing)render()
         if(answer.status===401&&state.me){forget();render()}
@@ -269,7 +304,7 @@ export function community({stage,current,search,go,notify}){
         }
         result=check
       }
-      if(!host.isConnected)return
+      if(!host.isConnected||start!==epoch)return
       const same=result.me&&result.me.id===state.me?.id
       const draft=$('[data-act=publish] textarea',host)?.value,kind=$('[data-act=publish] select',host)?.value
       const restore=(same||authAction||(!state.me&&!result.me))&&action!=='publish'
@@ -309,7 +344,7 @@ export function community({stage,current,search,go,notify}){
       data.exchange={...proposal,consent:true}
       delete data.exchangeConsent
     }
-    if(op==='delete'&&!window.confirm(erase+' ? '+warning))return
+    if(op==='delete'&&!window.confirm(erase+' ? '+warning+' '+routeWarning))return
     run({...data,op,id:Number(key),consent:data.consent==='on'})
   }
   host.onclick=e=>{
