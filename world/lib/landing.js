@@ -45,6 +45,20 @@ export function landing(p,notify){
       gazette.append(el)
       return {x:x/1000-.5,y:y/1000-.5,el,id,airport,width:Math.max(28,name.length*6+(id?36:4))}
     })
+    // A deliberate change of city in the daylight tool frames that city.
+    // The untouched map always prioritises the country or city of entry.
+    let priority=nodes
+    function frameCity(id){
+      const chosen=nodes.find(q=>q.id===id)
+      if(!chosen||Math.abs(chosen.x)>.5||Math.abs(chosen.y)>.5)return
+      priority=[chosen,...nodes.filter(q=>q!==chosen)]
+      scale=2.2
+      const edge=Math.max(scene.clientWidth,scene.clientHeight)*scale
+      tx=-chosen.x*edge
+      ty=-chosen.y*edge
+      draw()
+    }
+    panel.addEventListener('atlas-city',e=>frameCity(e.detail))
     // Measure once, outside the pan loop. Keep labels inside the map and away from controls.
     function measure(){
       if(!panel.isConnected)return
@@ -63,7 +77,7 @@ export function landing(p,notify){
       vector.style.width=vector.style.height=size+'px'
       vector.style.transform='translate('+(tx+(w-size)/2)+'px,'+(ty+(h-size)/2)+'px)'
       const taken=[]
-      for(const q of nodes){
+      for(const q of priority){
         const x=q.x*size+tx+w/2,y=q.y*size+ty+h/2
         q.el.hidden=x<q.width/2||x>w-q.width/2||y<(h<370?60:75)||y>h-(h<370?67:92)||
           (!q.id&&(q.airport?panel.classList.contains('no-transit'):panel.classList.contains('no-town')))||
@@ -128,7 +142,7 @@ export function landing(p,notify){
     }
     $('[data-action=map-in]',panel).onclick=()=>zoom(1.45)
     $('[data-action=map-out]',panel).onclick=()=>zoom(1/1.45)
-    $('[data-action=local-reset]',panel).onclick=()=>{tx=ty=0;scale=1;draw()}
+    $('[data-action=local-reset]',panel).onclick=()=>{priority=nodes;tx=ty=0;scale=1;draw()}
     $('[data-action=local-layers]',panel).onclick=()=>{const el=$('.map-switch',panel);el.hidden=!el.hidden}
     $$('[data-show]',panel).forEach(b=>b.onchange=()=>{panel.classList.toggle('no-'+b.dataset.show,!b.checked);draw()})
     if(data.height){

@@ -152,8 +152,15 @@ export function software(canvas, images, cells){
     c.drawImage(img,0,0,1536,768)
     return c.getImageData(0,0,1536,768).data
   })
+  // Only interpolate at rest when a texture texel is wider than a pixel.
+  // Categorical land IDs stay discrete for picking and map layers.
+  function sample(tex,k,right,down,dx,dy){
+    return (tex[k]*(1-dx)+tex[k+right]*dx)*(1-dy)+
+      (tex[k+down]*(1-dx)+tex[k+down+right]*dx)*dy
+  }
   return (s,sun,moving)=>{
     const n=min(moving?220:630,Math.round(s.size)),radius=n*s.zoom/(2*pad)
+    const interpolate=!moving&&s.zoom>1.15&&radius>240
     if(canvas.width!==n) canvas.height=canvas.width=n
     const frame=ctx.createImageData(n,n), ca=cos(s.lat*rad),sa=sin(s.lat*rad)
     for(let i=0;i<n*n;i++){
@@ -161,12 +168,16 @@ export function software(canvas, images, cells){
       if(r>1)continue
       const z=sqrt(1-r), u=(1.5+(s.lon*rad+atan2(x,z*ca-y*sa))/(2*Math.PI))%1
       const v=.5-asin(clamp(y*ca+z*sa,-1,1))/Math.PI
-      const index=(Math.floor(u*1536)+min(767,Math.floor(v*768))*1536)*4
+      const col=Math.floor(u*1536),row=min(767,Math.floor(v*768))
+      const index=(col+row*1536)*4
+      const dx=u*1536-col,dy=v*768-row,right=col===1535?-1535*4:4,down=row===767?0:1536*4
+      const cloud=interpolate?sample(textures[2],index,right,down,dx,dy):textures[2][index]
       const cell=cellAt(u,v),id=cells[cell],light=clamp(x*sun[0]+y*sun[1]+z*sun[2],0,1)
       const edge=s.borders && (id!==cells[cell+1]||id!==cells[cell+4096])
       const shade=sqrt(light),rim=(1-z)**4*58
       for(let j=0;j<3;j++){
-        const day=textures[0][index+j],night=textures[1][index+j],cloud=textures[2][index]
+        const day=interpolate?sample(textures[0],index+j,right,down,dx,dy):textures[0][index+j]
+        const night=interpolate?sample(textures[1],index+j,right,down,dx,dy):textures[1][index+j]
         let c=(day+cloud*.46)*shade+night*(1-light)+rim*(j+1)
         if(id && id!==255 && s.layer && s.palette[id*4+3]) c=.27*c+.73*s.palette[id*4+j]
         if(id===s.highlight&&id)c=.62*c+[15,97,76][j]
@@ -341,6 +352,16 @@ export class Planet {
     }
     animate(start)
   }
+  // Sample the journey by distance. The camera steps back at mid-flight to
+  // reveal the arc and caps its approach to avoid over-zooming the raster.
+  follow(track,progress,moving=false){
+    cancelAnimationFrame(this.frame)
+    const t=clamp(progress,0,1),p=along(track,t)
+    this.lat=p.lat
+    this.lon=p.lon
+    this.zoom=1.08+.54*Math.pow(Math.cos(Math.PI*t),4)
+    this.paint(moving)
+  }
   input(){
     const host=this.host,pointers=new Map()
     let moved=false,span,scheduled=0,settle
@@ -418,6 +439,14 @@ export function arc(a,b){
     const x=sin(angle*(1-i/100))/sin(angle),y=sin(angle*i/100)/sin(angle)
     return {lat:asin(clamp(u[1]*x+v[1]*y,-1,1))/rad,lon:atan2(u[0]*x+v[0]*y,u[2]*x+v[2]*y)/rad}
   })
+}
+
+// Interpolate adjacent arc samples over the short longitude interval.
+// In particular, never swing the camera across Greenwich at the dateline.
+export function along(track,t){
+  const pos=clamp(t,0,1)*(track.length-1)
+  const i=Math.floor(pos),a=track[i],b=track[i+1]||a
+  return {lat:a.lat+(b.lat-a.lat)*(pos-i),lon:wrap(a.lon+wrap(b.lon-a.lon)*(pos-i))}
 }
 
 // Geographic locus at a fixed angular distance from one guess, not a circle

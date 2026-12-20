@@ -170,12 +170,26 @@ export function vista(p,{go,popup,notify}){
   const atlas=$('#atlas-head')
   atlas.innerHTML=`<div class="spread wrap"><div class="eyebrow">${section} · ${q.iso}</div>
     <div class="flex">${button('find','search',n.search)}${button('share','share-2',n.link)}</div></div>
-    <h2>${esc(p.name)}</h2><div class="spread wrap"><span>${coordinates(p.lat,p.lon)}${p.zone?' · '+clock(p.zone):''}</span>
+    <h2>${esc(p.name)}</h2><div class="spread wrap"><span>${coordinates(p.lat,p.lon)}${p.zone?' · <time id="local-time">'+clock(p.zone)+'</time>':''}</span>
     <button class="text" id="return-view">${icon('arrow-up',15)} ${t('Paysage','Landscape','Paisaje')}</button></div>`
   $('#return-view').onclick=()=>{node.focus({preventScroll:true});window.scrollTo({top:0,behavior:node.classList.contains('still')||reduce.matches?'instant':'smooth'})}
-  if(child)$('#atlas-day').innerHTML=`<button class="live-entry" data-live="${child.id}">${icon('sunrise',19)} ${t('Vivre une journée à','Spend a day in','Vivir un día en')} ${esc(child.name)} ${icon('arrow-right',16)}</button>`
+  if(child)$('#atlas-day').innerHTML=`<button class="live-entry" data-live="${child.id}">${icon('sunrise',19)} <span>${t('Vivre une journée à','Spend a day in','Vivir un día en')} <span class="live-city">${esc(child.name)}</span></span> ${icon('arrow-right',16)}</button>`
   $('#atlas-sculpt').onclick=fly
   const cleanup=breeze(node,p,theme,reduce,popup,go)
   const shut=score(node,p,theme,notify)
-  return ()=>{cleanup();shut()}
+  const time=$('#local-time',atlas)
+  let timer
+  function tick(){
+    clearTimeout(timer)
+    if(document.hidden||!time.isConnected)return
+    time.textContent=clock(p.zone)
+    timer=setTimeout(tick,60050-Date.now()%60000)
+  }
+  if(time){tick();document.addEventListener('visibilitychange',tick)}
+  return ()=>{
+    clearTimeout(timer)
+    document.removeEventListener('visibilitychange',tick)
+    cleanup()
+    shut()
+  }
 }
