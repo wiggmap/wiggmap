@@ -1,5 +1,6 @@
 import {$,$$,t,lang,esc,icon,parent,db,names as n,fetchJSON} from './catalog.js'
 import {letterhead,copyPhrase,getTags,tradeTemplate,tradeCopy,credit,mailDesk,mailbox,receiveMail} from './correspondence.js'
+import {tuesday} from './tuesday.js'
 
 export const title=t('Les communautés','Communities','Comunidades')
 const categories={
@@ -88,6 +89,7 @@ export function community({stage,current,search,go,notify}){
   </section>`)
   const feed=$('#feed',host),side=$('#member',host),desk=$('.trade-desk',host)
   const mail=mailDesk(host,p,heading,notify,run)
+  const walks=tuesday(host,p,search,go,notify,run)
   const guide=p.parent?p:area.children[0]
   if(guide)fetchJSON('./library/'+lang+'.json').then(index=>{
     if(host.isConnected&&index[guide.id])$('#local-read',host).innerHTML=`<button class="text" data-read="${guide.id}">${icon('book-open',17)}${esc(guide.name)} · ${n.read}</button>`
@@ -214,11 +216,11 @@ export function community({stage,current,search,go,notify}){
       ${btn('decline',r.id,t('Effacer l’échange','Erase exchange','Borrar intercambio'))}${btn('block',r.peer,block)}</div>
       </details>`).join('')
   }
-  function render(){
+  function render(action,walkBefore){
     const me=state.me
     mail(state)
     renderFilters()
-    if(!me){guest();return}
+    if(!me){guest();walks?.display(state,action,walkBefore);return}
     side.innerHTML=`<div class="spread wrap"><h3>${esc(me.alias)}</h3>${btn('logout',0,logout)}</div>
       <details id="profile"><summary>${t('Mon profil','My profile','Mi perfil')}</summary>
       <form class="stack" data-act="profile"><label>${t('Je peux aider avec…','I can help with…','Puedo ayudar con…')}<input maxlength="140" name="bio" value="${esc(me.bio)}"></label><button class="pill">${t('Enregistrer','Save','Guardar')}</button></form>
@@ -236,8 +238,10 @@ export function community({stage,current,search,go,notify}){
     if($('#empty-compose',host))$('#empty-compose',host).onclick=()=>prepareDraft()
     if(state.more)feed.insertAdjacentHTML('beforeend',`<small>${limit}</small>`+btn('older',state.notes.at(-1).id,more,'pill'))
     for(const node of $$('.private-chat',host))node.scrollTop=node.scrollHeight
+    walks?.display(state,action,walkBefore)
   }
   function forget(){
+    walks?.reset()
     state={enabled:true}
     roomId=0;proposal=pending=filter=before=null;lens='all'
     heading.clearDraft()
@@ -277,6 +281,7 @@ export function community({stage,current,search,go,notify}){
     const nextFilter=body.lens||action==='publish'?body.filter||null:filter
     const page=browsing?body.before||null:action==='publish'?null:before
     const payload={...body,place:p.id,lens:nextLens,before:page}
+    if(walks)payload.walks=true
     if(nextFilter)payload.filter=nextFilter
     if(state.me)payload.actor=state.me.id
     const post=data=>fetch('./api/community',{method:'POST',headers:{'Content-Type':'application/json','X-Wigg-Request':'community'},body:JSON.stringify(data),cache:'no-store',mode:'same-origin'})
@@ -300,7 +305,7 @@ export function community({stage,current,search,go,notify}){
       }
       let result=await answer.json()
       if(authAction){
-        const verify=await post({op:'read',place:p.id})
+        const verify=await post({op:'read',place:p.id,walks:!!walks})
         const check=await verify.json()
         if(!check.me||check.me.id!==result.me?.id){
           if(host.isConnected)notify(t('Session indisponible. Vérifie les cookies sécurisés.','Session unavailable. Check secure cookies.','Sesión no disponible. Revisa las cookies seguras.'))
@@ -317,9 +322,9 @@ export function community({stage,current,search,go,notify}){
       if(result.me){lens=nextLens;filter=nextFilter;before=page}
       state=result
       register=false
-      if(action==='invite')roomId=state.rooms[0]?.id
+      if(action==='invite'||action==='walk_invite')roomId=state.rooms[0]?.id
       if(['send','accept'].includes(action))roomId=body.id
-      render()
+      render(action,body.walkBefore)
       if((restore&&draft)||pending){
         $('[data-act=publish]',host).hidden=false
         $('[data-act=publish] textarea',host).value=pending||draft
@@ -329,7 +334,7 @@ export function community({stage,current,search,go,notify}){
         if(authAction)focusOn($('[data-act=publish] textarea',host))
       }
       if(['invite','accept','send'].includes(action))$('#rooms',host).scrollIntoView({block:'nearest'})
-      if(['publish','reply','read'].includes(action)&&same)$('#town-hall',host).focus()
+      if(['publish','reply','read'].includes(action)&&same&&body.walkBefore===undefined)$('#town-hall',host).focus()
       if(action==='publish'){
         heading.clearDraft()
         notify(t('Message publié auprès des membres.','Post shared with members.','Mensaje publicado para los miembros.'))

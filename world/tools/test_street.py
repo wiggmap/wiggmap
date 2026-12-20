@@ -36,7 +36,7 @@ with sync_playwright() as pw:
             p.route(base+'axe-test.js',lambda route:route.fulfill(content_type='application/javascript',body=axe))
         p.on('pageerror',lambda e: errors.append(str(e)))
         p.on('response',lambda r: errors.append((r.status,r.url)) if r.status>=400 else None)
-        url=base+'?lang='+lang+('&lite' if mode=='reduce' else '')
+        url=base+'?lang='+lang+'&band=street'+('&lite' if mode=='reduce' else '')
         p.goto(url)
         p.wait_for_selector('#planet[data-engine]')
         p.wait_for_timeout(1200)
@@ -58,7 +58,7 @@ with sync_playwright() as pw:
         p.wait_for_selector('[data-edition=rio][data-scale=orbit]')
         p.click('#altitude')
         p.wait_for_selector('[data-scale=street]')
-        assert 'band=' not in p.url
+        assert 'band=street' in p.url
         p.wait_for_timeout(1150)
         inspect(p, 'beach')
         p.click('#taste')
@@ -71,7 +71,8 @@ with sync_playwright() as pw:
         assert 'id=rio-de-janeiro' in p.url
         p.go_back()
         p.wait_for_selector('[data-edition=rio]')
-        p.click('#head [data-nav=compare]')
+        p.click('#head [data-action=menu]')
+        p.click('#modal [data-nav=compare]')
         p.wait_for_selector('#calculator')
         assert 'id=rio-de-janeiro' in p.url
         p.go_back()

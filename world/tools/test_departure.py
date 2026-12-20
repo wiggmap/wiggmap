@@ -43,7 +43,7 @@ def journey(p, lang, width):
     p.on('pageerror', lambda e:errors.append(str(e)))
     if axe:
         p.route(base+'axe-test.js',lambda route:route.fulfill(content_type='application/javascript',body=axe))
-    url=base+'?lang='+lang+'&lite'
+    url=base+'?lang='+lang+'&lite&band=street'
     p.goto(url)
     p.wait_for_selector('#planet[data-engine]')
     assert not p.evaluate("performance.getEntriesByType('resource').some(r=>/community[.]js|connect[.]js|\\/ridges\\//.test(r.name))")

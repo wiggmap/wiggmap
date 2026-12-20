@@ -78,7 +78,7 @@ export function letterhead(host,p,search,go,notify,write){
   head.className='letterhead'
   host.append(head)
   head.innerHTML=`<section class="local-cover" data-anchor="${area.id}">
-   ${photo(p,'',true)}
+   ${topic==='tuesday'&&p.parent?'':photo(p,'',true)}
    <div class="spread local-cap"><span>WiggMap Connect</span>
       <button class="pill" id="pick-hub">${icon('search',17)} ${t('Changer de lieu','Change place','Cambiar de lugar')}</button></div>
    <div class="dispatch-titles">

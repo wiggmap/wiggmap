@@ -245,3 +245,107 @@
 #matches #pivot .pivot-turn svg {flex-shrink:0}
 #matches #pivot select {max-width:100%;width:auto;padding:8px 11px;font-size:14px}
 #forks #pivot-undo {font-size:14px;min-height:38px;text-align:left}
+
+/* Search for a life. A local language form and the exact filtered city set. */
+.page-heading.match-lead {display:grid;grid-template-columns:minmax(0, .86fr) minmax(0,1.14fr);gap:clamp(22px,3.8vw,68px);align-items:center;padding:clamp(14px,1.8vw,32px) 0}
+.match-question {min-width:0}
+.page-heading.match-lead h1 {font-size:clamp(32px,3.9vw,76px);margin-top:10px;line-height:1.04}
+.page-heading.match-lead h1 em {white-space:nowrap}
+#life-search {margin-top:22px;display:grid;gap:10px}
+#life-search label {font-size:16px;color:#e4edf4}
+#life-search .wrap {gap:6px}
+#life-search .wrap button {min-height:32px;font-size:13px;padding:7px 12px;white-space:normal}
+#life-search>small {display:flex;align-items:center;gap:7px;line-height:1.4;color:#a8b8c8}
+.life-line {display:grid;align-items:center;gap:9px;grid-template-columns:minmax(0,1fr) auto;background:#0d1d2c;border:1px solid #9ed5e94f;padding:9px 13px 9px 17px;border-radius:20px;box-shadow:0 10px 24px #020d1838}
+.life-line:focus-within {border-color:var(--mint)}
+.life-line button {background:var(--mint);color:#08241a}
+.life-line button:hover:not(:disabled) {background:#bcffe2;color:#041916}
+#life-words {display:block;padding:3px 0;resize:vertical;min-height:55px;max-height:200px;border:none;border-radius:0;font-size:17px;font-weight:450;line-height:1.42;outline:none;background:none}
+#life-receipt:empty {display:none}
+#life-receipt {display:grid;gap:8px;overflow-wrap:anywhere;border-block:1px solid var(--hair);padding:16px 0;margin-bottom:20px}
+#life-receipt small {font-size:14px}
+#life-receipt .text {font-size:14px}
+#city-field {position:relative;min-width:0}
+.city-orbit {position:relative;width:100%;isolation:isolate;aspect-ratio:720 / 280;overflow:hidden}
+.city-orbit img {position:absolute;width:100%;height:auto;inset:auto 0;top:-14.285714%;filter:saturate(.6) contrast(1.05) brightness(.93);opacity:.7;mask-image:radial-gradient(ellipse 75% 72% at center,black 46%,transparent 100%)}
+.city-orbit::after {content:"";position:absolute;inset:0;background:#0a35573d;mix-blend-mode:color;pointer-events:none}
+.city-orbit svg {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+#field-caption {position:absolute;z-index:2;max-width:45%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px;font-weight:600;line-height:1.25;color:#effffd;background:#06131feb;box-shadow:0 3px 9px #05142348;padding:5px 10px;border-radius:10px;transform:translate(-50%,calc(-100% - 15px));pointer-events:none}
+#field-caption.below {transform:translate(-50%,15px)}
+#city-field .field-yes {background:#7affcd;fill:#7affcd}
+#city-field .field-trade {background:#ffc58c;fill:#ffc58c}
+#city-field .field-unknown {background:#b4c6de;fill:#b4c6de}
+.field-footer {display:flex;align-items:center;justify-content:space-between;gap:6px 12px;padding:7px 5px 0}
+#field-key {display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;font-size:13px}
+#field-key span {display:inline-flex;align-items:center;gap:6px}
+#field-key i {width:8px;height:8px;display:block;border-radius:50%}
+.city-index {display:flex;align-items:center;gap:4px;max-width:195px;color:var(--mint)}
+.city-index #inspect-city {padding:8px 5px;max-width:190px;border:0;margin:0;font-size:14px;background:none;color:var(--mint);font-weight:550;cursor:pointer}
+.matchmaking #match-toolbar {gap:9px 18px}
+.matchmaking #method,.matchmaking #together {font-size:14px;min-height:38px;height:38px}
+.matchmaking #together {padding:8px 14px}
+.matchmaking #method {width:38px}
+.matchmaking #picked-city {margin-top:12px;scroll-margin-top:12px}
+#matches .spotlight .portrait {min-height:255px}
+#matches .spotlight h3 {font-size:clamp(29px,3.3vw,56px)}
+#matches .spotlight .choice-city {padding:clamp(16px,1.6vw,27px)}
+#matches .spotlight>.stack {gap:12px}
+#matches .match .stack .match-barrier {margin-bottom:-7px;font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+#matches [data-pick-two][aria-pressed=true] {color:var(--mint)}
+#matches details button {justify-self:start}
+#matches .choices-actions button {line-height:1.3}
+#modal:has(.together-sheet) {width:min(550px,calc(100vw - 30px))}
+.together-sheet {margin-top:20px;gap:18px}
+.together-sheet .exchange {border-block:1px solid var(--hair);padding:18px 0}
+.together-sheet #both-pick {width:auto;max-width:100%;font-size:15px}
+.together-sheet #pair-export {flex:1;min-width:125px;font-size:13px}
+.together-sheet :is(section,.spread,.stack) {min-width:0}
+.together-sheet .cta,.together-sheet .pill {font-size:14px;white-space:normal}
+.together-sheet #pair-status:not(:empty) {color:#ffd4ab}
+.together-sheet #pair-status:empty {display:none}
+.together-sheet .chip {overflow-wrap:anywhere;white-space:normal;min-height:40px}
+@media(min-width:801px) and (max-width:1100px){
+ .page-heading.match-lead {grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:25px}
+ .field-footer {align-items:start;flex-wrap:wrap}
+ #matches .spotlight .portrait {min-height:190px}
+ #life-search .wrap button {font-size:12px}
+}
+@media(max-width:800px){
+ .page-heading.match-lead {grid-template-columns:minmax(0,1fr);gap:9px;padding:15px 0 18px}
+ .page-heading.match-lead h1 {font-size:clamp(31px,7vw,46px)}
+ #life-search {margin-top:14px;gap:7px}
+ #life-search label {font-size:14px}
+ #life-search .wrap button {font-size:12px;min-height:32px;padding:6px 10px}
+ #life-search>small {font-size:12px}
+ #life-words {font-size:16px}
+ .life-line {padding:7px 9px 7px 14px}
+ #city-field {width:min(100%,520px);justify-self:center}
+ .field-footer {padding-inline:0;gap:5px;flex-wrap:wrap}
+ #field-key {font-size:12px;gap:4px 10px}
+ #field-caption {font-size:12px;padding:4px 7px;transform:translate(-50%,calc(-100% - 9px))}
+ #field-caption.below {transform:translate(-50%,9px)}
+ .city-index #inspect-city {font-size:14px;max-width:190px}
+ .matchmaking #match-toolbar {gap:7px 12px}
+ .matchmaking #match-toolbar #match-count {font-size:16px}
+ .matchmaking #method {width:33px;height:33px;min-height:33px}
+ .matchmaking #together,.matchmaking #profile-jump {font-size:13px;padding:7px 11px;min-height:34px;height:34px}
+ #matches .spotlight .portrait {min-height:175px}
+ #matches .spotlight h3 {font-size:clamp(30px,8.5vw,47px)}
+}
+
+.city-orbit {border-radius:16px;box-shadow:inset 0 0 0 1px #efffff10}
+.city-orbit img {mask-image:radial-gradient(ellipse 75% 65% at center,black 42%,transparent 100%)}
+.city-orbit svg {mask-image:linear-gradient(90deg,transparent 0,black 5%,black 95%,transparent)}
+#life-words {resize:none}
+#matches .local-season {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:7px 13px;border-block:1px solid var(--hair);padding:11px 0}
+#matches .local-season small {font-size:12px}
+#matches .local-season>small {width:100%;font-size:11px}
+#matches .local-season b {display:block;font-size:clamp(17px,1.48vw,25px);font-weight:550;margin-top:3px}
+@media(max-width:800px){
+ .matchmaking #match-toolbar {gap:6px 10px}
+ .matchmaking #match-toolbar #match-count {margin:0 auto 0 0}
+ .matchmaking #match-toolbar #tune {font-size:13px}
+ #matches .local-season small {font-size:12px}
+ .matchmaking #together {padding:6px 10px}
+ .matchmaking #inspect-city {padding-block:5px}
+}

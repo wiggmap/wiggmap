@@ -19,7 +19,7 @@ with sync_playwright() as pw:
                 assert not errors,errors[:5]
                 if os.environ.get('WIGG_SHOTS'):
                     p.screenshot(path=str(Path(os.environ['WIGG_SHOTS'])/(name+str(width)+view+'.jpg')))
-            p.goto(base+'?lang='+lang+'&lite')
+            p.goto(base+'?lang='+lang+'&lite&band=street')
             p.wait_for_selector('#planet[data-engine="2d"]')
             check('home')
             p.click('#altitude')

@@ -1,4 +1,5 @@
 import {$,t,icon,esc,photo,names as n,lang,db,parent,cities,fmt,byValue} from './catalog.js'
+import {approach,streetEntry,supported} from './street-entry.js'
 import {climate,citation,numeric} from './facts.js'
 import {arc,along,distance,reduce} from './planet.js'
 
@@ -197,6 +198,7 @@ function surfaceGate({stage,earth,current,target,search,popup,go,share}){
   near.innerHTML=icon('mountain-snow',18)+`<span>${t('Au sol','Ground','Suelo')}</span>`
   near.title=t('Du pays au panorama à 360°','From country to 360° panorama','Del país al panorama de 360°')
   $('.mapbar',stage).append(near)
+  if(!active)streetEntry($('.mapbar',stage),current,popup,go,true)
   const previous=earth.actions.draw
   let timer,close,stopped=false
   const destination=()=>{
@@ -249,6 +251,9 @@ function surfaceGate({stage,earth,current,target,search,popup,go,share}){
 }
 
 export function expedition({stage,earth,current,target,search,popup,go,share}){
+  if(supported(current)&&!target&&new URLSearchParams(location.search).get('pose')==='flyin'){
+    return approach({stage,current,earth,go})
+  }
   const draw=earth.actions.draw
   earth.actions.draw=model=>{
     draw(model)

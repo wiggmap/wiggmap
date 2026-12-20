@@ -1,0 +1,78 @@
+/* Printed district guides. The background street stays in view around the sheet. */
+#modal:has(.lane-note){--pad:clamp(20px,4.2vw,40px);--lane:#8d3023;--line:#23333339;
+  width:min(626px,94vw);padding:0;background:#fff4df;color:#1b292e;color-scheme:light;
+  border:0;border-radius:8px;max-height:92dvh;scrollbar-color:#23333366 transparent}
+#modal:has(.lane-brazil){--lane:#075f58;background:#f4f4dd}
+#modal:has(.lane-note)>.spread:first-child{margin:0;padding:16px var(--pad) 0}
+#modal:has(.lane-note) #modal-title{font-size:17px;font-weight:650;letter-spacing:-.03em}
+#modal:has(.lane-note) .round{background:none;border:1px solid var(--line);color:var(--lane);width:40px;height:40px;flex-shrink:0}
+#modal:has(.lane-note) :focus-visible{outline:2px solid var(--lane);outline-offset:2px}
+#modal:has(.lane-note) button:hover{color:var(--lane)}
+#modal:has(.lane-note) .round:is([aria-pressed=true],:hover){background:var(--lane);color:#fff}
+.lane-note{padding:0 var(--pad) 18px;font-size:15px;overflow-wrap:anywhere}
+.lane-note header{position:relative;display:flex;justify-content:center;flex-direction:column;min-height:122px;padding:8px 34% 10px 0}
+.lane-stamp{color:var(--lane);font-size:11px;text-transform:uppercase;letter-spacing:.11em;font-weight:650}
+.lane-print{position:absolute;right:0;top:50%;transform:translateY(-50%);width:31%;height:auto}
+.lane-note h3{margin-top:7px;letter-spacing:-.035em;font:italic 400 clamp(36px,4.9vw,49px)/.98 Instrument,serif;text-wrap:balance}
+.lane-choice{display:flex;gap:clamp(17px,4.5vw,36px);border-bottom:1px solid var(--line);margin:0 0 15px}
+.lane-choice button{min-height:44px;border-bottom:2px solid transparent;margin-bottom:-1px;font-size:15px;font-weight:540}
+.lane-choice button[aria-pressed=true]{border-color:var(--lane);color:var(--lane)}
+#modal .lane-copy p{color:#2c3b3d;line-height:1.45;margin:10px 0;font-size:15px}
+#modal .lane-copy .lane-lead{font-size:17px;font-weight:505;color:#172125;line-height:1.41}
+.lane-copy small{color:#455352;line-height:1.35;display:block;font-size:13px;font-weight:450}
+.lane-fold{border-block:1px solid var(--line);margin:15px 0 0}
+.lane-fold summary{display:flex;align-items:center;gap:9px;min-height:48px;cursor:pointer;font-size:15px;font-weight:600;letter-spacing:-.02em;color:var(--lane)}
+.lane-fold summary::-webkit-details-marker{display:none}
+.lane-fold summary svg:last-child{margin-left:auto}
+.lane-fold[open] summary svg:last-child{transform:rotate(180deg)}
+.lane-fold[open]{padding-bottom:13px}
+#modal .lane-fold p{margin:0 0 10px}
+.lane-refs a{color:var(--lane);display:block;text-decoration:underline;text-underline-offset:.2em;font-size:14px;padding:5px 0}
+.lane-refs summary{font-size:13px;min-height:41px;color:#425354;font-weight:500}
+.lane-refs small{margin-top:5px}
+.lane-next{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:space-between;margin:18px 0}
+.lane-next button,.lane-calendar{font-size:14px;min-height:43px;font-weight:600}
+#modal .lane-note #lane-trial{background:#162e33;color:#fffdf6;padding:11px 20px;border-radius:40px}
+#modal .lane-note #lane-trial:hover{background:var(--lane)}
+.lane-note footer{display:flex;align-items:center;gap:13px;margin:12px 0 0}
+.lane-slots{display:flex;gap:14px;margin:10px 0 0}
+.lane-slots label{font-size:13px;color:#394846;font-weight:560}
+.lane-slots select{display:block;width:auto;background:none;border:none;color:#172527;font-size:16px;padding:5px 0;border-bottom:1px solid var(--line);border-radius:0;font-variant-numeric:tabular-nums}
+.lane-calendar{color:var(--lane);padding:6px 0;text-align:left}
+.lane-toggle{display:flex;gap:12px;flex-wrap:wrap;margin:15px 0}
+.lane-toggle button{color:var(--lane);font-size:14px;border:1px solid var(--line);border-radius:28px;min-height:39px;padding:9px 16px}
+#modal .lane-toggle button[aria-pressed=true]{background:var(--lane);color:#fff}
+.lane-route,.lane-exits{display:flex;justify-content:space-between;align-items:baseline;color:#192f34;gap:8px;padding:10px 0}
+.lane-route div,.lane-exits div{font-weight:550;font-size:14px;min-width:0}
+.lane-route div{text-align:center}
+.lane-route small{position:relative;text-align:center;flex:1}
+.lane-route small:after{content:'';position:absolute;left:0;right:0;bottom:-6px;background:var(--lane);height:1px}
+.lane-exits b{display:inline-grid;place-items:center;margin-right:6px;border:1px solid var(--lane);color:var(--lane);width:25px;height:25px;border-radius:50%}
+@media(max-width:550px){
+ #modal:has(.lane-note)>.spread:first-child{padding-top:12px}
+ .lane-note header{min-height:100px;padding-right:28%}
+ .lane-stamp{font-size:10px}
+ .lane-print{width:26%}
+ .lane-note h3{font-size:34px}
+ .lane-choice button,.lane-fold summary{font-size:14px}
+ .lane-refs summary{font-size:13px}
+ .lane-choice{gap:15px}
+ .lane-slots,.lane-exits,.lane-route{display:grid;gap:8px}
+ .lane-slots select{width:100%;margin-bottom:3px}
+ .lane-route{justify-items:left;padding:2px 0 2px 20px;border-left:1px solid var(--lane);margin-left:7px}
+ .lane-route div{position:relative}
+ .lane-route div:before{content:'';position:absolute;left:-25px;top:6px;background:var(--lane);height:9px;width:9px;border-radius:50%}
+ .lane-route small:after{display:none}
+ .lane-next{gap:2px;justify-content:center;margin:15px 0 5px}
+ .lane-next button{width:100%}
+ .lane-toggle{gap:7px}
+ .lane-toggle button{font-size:13px;padding:8px 10px}
+ .lane-copy small{font-size:12px}
+}
+@media(max-width:370px){
+ .lane-toggle button{font-size:12px;padding:7px}
+ .lane-choice{justify-content:space-between;gap:7px}
+ .lane-slots select{font-size:14px}
+}
+#modal:has(.lane-note){scroll-padding-top:62px}
+#modal:has(.lane-note)>.spread:first-child{position:sticky;top:0;z-index:2;background:inherit}

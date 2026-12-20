@@ -3,6 +3,7 @@ import {clamp,wrap} from './planet.js'
 import {unpack} from './landform.js'
 import {sample,coordinate,daylight,panorama,regionalMap} from './lookout.js'
 import {safeDate,serial,minuteLabel,localMinute} from './rhythm.js'
+import {streetEntry} from './street-entry.js'
 import {camera} from './sky-view.js'
 
 const labels={
@@ -286,6 +287,7 @@ export async function descent({scene,current,search,popup,go,share,params}){
     <div class="flex">${option('about','info',source)}${option('share','share-2',n.link)}</div>
   </div>
   ${level==='horizon'?horizon(state):explorer(state)}`
+  streetEntry($('.rx-head .flex:last-child',scene),reference,popup,go)
   const cleanup=level==='horizon'?bindSky(state,scene):bindMap(state,scene)
   scene.onclick=e=>{
     const button=e.target.closest('button')

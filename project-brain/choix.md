@@ -71,3 +71,21 @@ Avant de proposer le changement, `world/lib/pivot.js` neutralise les deux dépar
 Quand les priorités actuelles ne produisent aucune alternative, une expérience facultative recherche le premier minimum hivernal plus élevé qui ferait émerger un compromis. Elle utilise les minima des douze normales mensuelles NOAA, sur les seules stations disponibles. La recherche suit les pas entiers du curseur, jusqu’à 22 °C au plus, sans dépasser le plafond chaud. Ce réglage reste une hypothèse personnelle, indépendante de toute prévision météo. Il ne modifie rien avant le clic. Le retour depuis une journée d’essai conserve la possibilité d’annuler dans le même document.
 
 `python world/tools/test_pivot.py` teste les égalités, les inconnues, l’absence de mutation des préférences, la modification et l’annulation de la priorité, le seuil hivernal, la journée d’essai et le retour. Les contrôles Chromium sur 1 440, 390, 820 et 320 pixels couvrent les trois langues. Axe n’a relevé aucune violation WCAG A/AA sur les quatre écrans du panneau inspectés.
+
+## Imaginer un quotidien et trouver des villes en commun
+
+Dans `?view=match`, essayer « Je télétravaille au bord de la mer, je parle espagnol. » puis « Je dépense 2 000 €, budget 1 800 €, hiver doux, un jardin fleuri. ». La seconde recherche remplace la première. Vérifier le traitement du jardin sous « Non interprété », annuler puis ouvrir Kyoto ou Rio sur la carte.
+
+### Lecture locale
+
+`world/lib/life-query.js` reconnaît un vocabulaire limité en trois langues. Le récapitulatif indique les préférences appliquées et les fragments hors dictionnaire, hormis les mots de liaison. Le texte peut contenir des ambiguïtés que cette lecture ne sait pas résoudre. Une langue mentionnée peut par exemple décrire un cours ou un souhait. Les négations simples sont écartées. La personne peut rectifier ses critères dans son profil. L’annulation dans la vue restaure les champs de la recherche encore inchangés. Les réglages alimentent le profil courant en mémoire. L’application n’enregistre ni n’envoie la phrase libre.
+
+Les qualificatifs « doux », « chaud » et « pas trop chaud » proposent respectivement 10 °C ou 16 °C pour la moyenne du mois le plus froid et 26 °C pour celle du mois le plus chaud. Ces seuils modifiables représentent des préférences. Une moyenne mensuelle ne décrit pas les événements extrêmes. Le budget nécessite deux montants mensuels dans la devise du profil. Les dépenses et le plafond alimentent le calcul national WDI 2024, sans estimation du salaire ou du loyer local. « Sécurité » active le critère restreint du taux national d’homicides. Les indications sanitaires, scolaires et professionnelles gardent les limites détaillées sous « Pourquoi cette ville ? ».
+
+### Carte et choix à deux
+
+La projection équirectangulaire du fond local Blue Marble utilise les coordonnées du catalogue, sans géolocalisation. L’arc représente un grand cercle. Les critères actifs, le filtre et les droits renseignés déterminent les villes visibles. Un résultat incomplet reste « À vérifier » même si un compromis est déjà connu. Les villes proches peuvent se recouvrir. « Examiner une ville » permet le même choix au clavier et sur petit écran.
+
+« Et nous ? » croise deux listes de une à huit villes chacune. Le code lisible `WM1/kyoto,rio-de-janeiro` révèle la sélection triée par identifiant à son destinataire, sans classement ni montant. Le partage est manuel. Le mode « Passer l’écran » suppose que les deux personnes se font confiance, car il ne verrouille pas le profil et ne sépare pas les sessions. Ces listes sont temporaires. Un accord entre deux sélections ne garantit ni budget viable ni autorisation de travail.
+
+`node world/tools/test_life_query.mjs` vérifie les expressions, les montants, les exclusions et les codes. Avec le serveur local sur le port 3000, `AXE_JS=../sources/axe.js python world/tools/test_life_search.py` vérifie sous Chromium les trois langues, le retour arrière, les villes, les échanges de listes et l’absence de la phrase témoin dans les requêtes et les stockages locaux. Le contrôle automatisé WCAG A et AA couvre trois états aux largeurs 1 440, 390, 820 et 320 pixels. Il ne remplace pas un essai au lecteur d’écran.

@@ -5,6 +5,9 @@ import {sectorQuery} from './work.js'
 import {plan,profiles,costRatio,budget} from './plan.js'
 import {compareFits,alternatives} from './decision.js'
 import {pivots,warmerPivot} from './pivot.js'
+import {field} from './result-map.js'
+import {together,togetherTitle,street,walk} from './together.js'
+import {prompt,attachSearch} from './life-search.js'
 const calcs=new Map()
 const h=m=>Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')
 function times(zone){
@@ -150,9 +153,10 @@ export async function compass({stage,search,go,popup,notify}){
   const range=(key,title,a,b)=>`<label>${title} · <output id="out-${key}">${s[key]}</output><input id="${key}" type="range" min="${a}" max="${b}" value="${s[key]}"></label>`
   const languages=[...new Set(cities.flatMap(p=>context(p).languages))].sort()
   const langOptions=languages.map(l=>`<button class="chip" data-speech="${l}" aria-pressed="${s.langs.includes(l)}">${esc(language(l))}</button>`).join('')
-  holder.innerHTML=`<section class="page-heading spread"><div><div class="eyebrow">WiggMatch</div>
-    <h1>${t('Où te sentir <em>chez toi ?</em>','Where feels like <em>home?</em>','¿Dónde sentirte <em>en casa?</em>')}</h1></div>
-    <button class="pill" id="method">${icon('info',17)}${labels.explain}</button></section>
+  holder.innerHTML=`<section class="page-heading match-lead"><div class="match-question"><div class="eyebrow">WiggMatch</div>
+    <h1>${t('Où te sentir <em>chez toi ?</em>','Where feels like <em>home?</em>','¿Dónde sentirte <em>en casa?</em>')}</h1>
+    ${prompt()}</div><div id="city-field"></div></section>
+    <div id="life-receipt" role="status"></div>
     <div class="life-layout matchmaking">
     <aside class="surface stack" id="calculator" tabindex="-1"><button class="pill" id="origin"></button>
     <label class="flex"><input type="checkbox" id="abroad" ${s.abroad?'checked':''}>${abroad}</label>
@@ -174,9 +178,17 @@ export async function compass({stage,search,go,popup,notify}){
     <label class="flex"><input type="checkbox" id="every" ${s.allCalls?'checked':''}>12/12</label></div></details>
     <details id="priorities"><summary>${labels.weights}</summary><small>${proof}</small><div id="weights"></div></details>
     <small>${method}</small><button class="chip" id="jump-results"></button></aside>
-    <section class="life-right stack"><div class="spread wrap" id="match-toolbar"><h3 id="match-count" aria-live="polite" tabindex="-1"></h3><button class="text" id="tune">${icon('sliders-horizontal',17)}${labels.weights}</button><button class="chip" id="profile-jump">${t('Mon profil','My profile','Mi perfil')}</button></div>
+    <section class="life-right stack"><div class="spread wrap" id="match-toolbar"><h3 id="match-count" aria-live="polite" tabindex="-1"></h3><button class="text" id="tune">${icon('sliders-horizontal',17)}${labels.weights}</button><button class="chip" id="profile-jump">${t('Mon profil','My profile','Mi perfil')}</button>
+    <button class="pill" id="together">${icon('users',17)}<span>${togetherTitle}<span id="pair-total"></span></span></button>
+    <button class="round" id="method" aria-label="${labels.explain}" title="${labels.explain}">${icon('info',17)}</button></div>
     <div id="forks"></div>
     <div id="matches"></div></section></div>`
+  const pair=together({popup,notify,go})
+  const drawField=field($('#city-field'),id=>{
+    display(fork,id)
+    if(id)jump('#picked-city')
+    else jump('#match-count')
+  })
   function weights(){
     $('#weights').innerHTML=priorities.map(k=>{
       const w=s.weight[k]??baseWeight(k)
@@ -195,6 +207,18 @@ export async function compass({stage,search,go,popup,notify}){
   const month=new Intl.DateTimeFormat(lang,{month:'short',timeZone:'UTC'})
   const monthName=i=>month.format(Date.UTC(2020,i,1))
   const average=t('Moyennes mensuelles','Monthly averages','Medias mensuales')
+  const seasonSummary=(p,lines)=>{
+    const readings=climate(p)?.months
+    if(!readings||!lines.some(l=>l.key==='climate'))return ''
+    const light=lines.find(l=>l.key==='light')
+    const entry=(name,value)=>`<div><small>${name}</small><b>${value}</b></div>`
+    return `<section class="local-season" aria-label="${average}">
+      ${entry(t('Mois le plus froid','Coldest month','Mes más frío'),numeric(Math.min(...readings))+' °C')}
+      ${entry(t('Mois le plus chaud','Warmest month','Mes más cálido'),numeric(Math.max(...readings))+' °C')}
+      ${light?entry(t('Jour le plus court','Shortest day','Día más corto'),esc(light.detail.split(' · ')[0])):''}
+      <small>NOAA · 1991–2020${light?' · '+esc(light.source):''}</small>
+    </section>`
+  }
   const tempYear=p=>{
     const station=climate(p)
     if(!station)return ''
@@ -247,7 +271,7 @@ export async function compass({stage,search,go,popup,notify}){
       <div class="wrap"><button id="pivot-try" class="chip" data-key="${key}" aria-pressed="${!!active}">${active?undo:t('Essayer cette priorité','Try this priority','Probar esta prioridad')}</button>
       <button class="text" data-try-city="${first.p.id}">${trial} · ${esc(first.p.name)} ↗</button></div></section>`
   }
-  function display(next=''){
+  function display(next='',inspect=''){
     const home=base,dates=sundays(home.zone,s.call)
     $('#origin').innerHTML=labels.base+' · '+esc(home.name)+icon('chevron-down',17)
     $('#lang-list').textContent=s.langs.map(language).join(', ')||tiers[0]
@@ -262,8 +286,11 @@ export async function compass({stage,search,go,popup,notify}){
     const options=new Map([['',all],['ok',perfect],...groups])
     if(fork!==next)limit=batch
     fork=options.get(next)?.length?next:''
-    const list=options.get(fork)
-    $('#match-count').textContent=list.length+' · '+n.cities
+    const subset=options.get(fork)
+    const picked=subset.find(r=>r.p.id===inspect)
+    const list=picked?[picked]:subset
+    drawField(subset,home,picked?.p.id)
+    $('#match-count').textContent=list.length+' · '+(list.length===1?n.city:n.cities)
     $('#jump-results').textContent=t('Voir les résultats','See results','Ver resultados')+' · '+list.length
     const filter=(key,name)=>`<button class="chip" data-fork="${key}" aria-pressed="${fork===key}">${name} <b>${options.get(key).length}</b></button>`
     $('#forks').innerHTML=all.length?`<div class="wrap">${filter('',t('Toutes','All','Todas'))}${perfect.length?filter('ok',exact):''}
@@ -277,10 +304,17 @@ export async function compass({stage,search,go,popup,notify}){
       $('#forks').insertAdjacentHTML('beforeend',`<button class="text accent" id="pivot-undo">${t('En premier','First priority','Primero')} · ${criterion[active.key]} · ${undo} ×</button>`)
       $('#pivot-undo').onclick=()=>{decisive='';display();jump('#match-count')}
     }
+    if(picked){
+      $('#forks').insertAdjacentHTML('beforeend',`<div class="spread wrap" id="picked-city" tabindex="-1"><small>${t('Ville examinée','Selected city','Ciudad seleccionada')} · ${esc(picked.p.name)}</small>
+        <button id="leave-city" class="text accent">${t('Retour au classement','Back to results','Volver a los resultados')} ×</button></div>`)
+      $('#leave-city').onclick=()=>{display(fork);jump('#match-count')}
+    }
     $('#matches').innerHTML=list.slice(0,limit).map(({p,lines,at,ok,km},index)=>{
       const hit=lines.filter(l=>l.ok)
       const unresolved=lines.filter(l=>l.ok===null).map(l=>criterion[l.key])
       const fail=lines.filter(l=>l.ok===false)
+      const requested=key=>key==='climate'?s.cold+'–'+s.hot+' °C':key==='language'?s.langs.map(language).join(', '):''
+      const preference=key=>requested(key)?' · '+tiers[2]+' '+esc(requested(key)):''
       const overview=index===0
       const other=all[0].p
       const price=lines.find(l=>l.key==='cost')
@@ -288,23 +322,26 @@ export async function compass({stage,search,go,popup,notify}){
         <div class="choice-city"><small>${esc(parent(p).name)} · ${numeric(km,0)} km</small><button data-open="${p.id}"><h3>${esc(p.name)}</h3>${icon('arrow-up-right',19)}</button></div></div>
         <div class="stack">
         <div class="wrap fits">${hit.map(l=>`<small class="fit">${icon('check',14)} ${criterion[l.key]}</small>`).join('')}</div>
-        ${fail.map(l=>`<small class="negative">${l.key==='cost'?labels.basket:criterion[l.key]} · ${esc(l.detail)}</small>`).join('')}
+        ${fail.length?`<small class="match-barrier">${t('Ce qui coince','What gets in the way','Qué dificulta el cambio')}</small>
+          ${fail.map(l=>`<small class="negative">${l.key==='cost'?labels.basket:criterion[l.key]} · ${esc(l.detail)}${preference(l.key)}</small>`).join('')}`:''}
         ${unresolved.length?`<small>${status(null)} · ${unresolved.join(', ')}</small>`:''}
         ${price?.ok!==false&&price?`<small>${labels.basket} · ${esc(price.detail)}</small>`:''}
-        ${overview&&lines.some(l=>l.key==='climate')?tempYear(p):''}
+        ${overview?seasonSummary(p,lines):''}
         <details><summary>${labels.reason}</summary><div class="stack">
+          ${lines.some(l=>l.key==='climate')?tempYear(p):''}
           ${lines.map(l=>`<small><b class="${l.ok?'accent':l.ok===false?'negative':''}">${criterion[l.key]} · ${status(l.ok)}</b> · ${tiers[l.w]}<br>${esc(l.detail)}<br>${esc(l.source)}</small>`).join('')}
           <small>${s.scope==='verified'?labels.verified:labels.flags} · ${proof}</small>
-          <small>${criterion.call} · ${s.call} h · ${esc(home.name)}</small>
-          <div class="flex"><div class="matrix">${at.map(time=>`<i class="${time>='08:00'&&time<'22:00'?'ok':''}" title="${time}"></i>`).join('')}</div><small>${ok}/12</small></div>
+          ${s.allCalls||lines.some(l=>l.key==='call')?`<small>${criterion.call} · ${s.call} h · ${esc(home.name)}</small>
+          <div class="flex"><div class="matrix">${at.map(time=>`<i class="${time>='08:00'&&time<'22:00'?'ok':''}" title="${time}"></i>`).join('')}</div><small>${ok}/12</small></div>`:''}
+          <button class="text" data-live="${p.id}" data-origin="${home.id}">${icon('sunrise',17)}${t('Rythme quotidien','Daily rhythm','Ritmo diario')}</button>
           <button class="text" data-hub="${p.id}">Connect ↗</button>
         </div></details>
-        <div class="wrap choices-actions"><button class="text accent" data-pair="${p.id}">WiggLife →</button>
-        <button class="text" data-live="${p.id}" data-origin="${home.id}">${icon('sunrise',17)}${t('Rythme quotidien','Daily rhythm','Ritmo diario')}</button>
+        <div class="wrap choices-actions">${street(p.id)?`<button class="text accent" data-city-walk="${p.id}">${walk} →</button>`:''}<button class="text accent" data-pair="${p.id}">WiggLife →</button>
         <button class="text" data-try-city="${p.id}">${trial} ↗</button>
+        ${pair.button(p.id)}
         <button class="text" data-duo="${p.id}">${t('Vies parallèles','Parallel lives','Vidas paralelas')}</button>
         ${other!==p?`<button class="text" data-vs="${p.id}">${icon('scale',16)}${t('Comparer avec','Compare with','Comparar con')} ${esc(other.name)}</button>`:''}</div>
-        </div></article>${overview&&!fork&&all.length>1?pivotPanel(choices,active,baseline):''}`
+        </div></article>${overview&&!fork&&!picked&&all.length>1?pivotPanel(choices,active,baseline):''}`
     }).join('')||`<p class="surface">${t('Aucun résultat. Vérifie le périmètre, le métier et tes priorités.','No results. Check scope, sector and priorities.','Sin resultados. Revisa el ámbito, el sector y tus prioridades.')}</p>`
     if(list.length>limit){
       $('#matches').insertAdjacentHTML('beforeend',`<button class="pill" id="further">+ ${t('Voir plus','Show more','Ver más')}</button>`)
@@ -333,6 +370,8 @@ export async function compass({stage,search,go,popup,notify}){
       display();jump('#match-count')
     }
     $$('[data-try-city]',holder).forEach(b=>b.onclick=()=>go('place',b.dataset.tryCity,false,{scene:'trial'}))
+    $$('[data-city-walk]',holder).forEach(b=>b.onclick=()=>go('place',b.dataset.cityWalk,false,{scene:'street'}))
+    pair.bind()
     $$('[data-hub]').forEach(b=>b.onclick=()=>go('community',b.dataset.hub))
     $$('[data-duo]').forEach(b=>b.onclick=()=>go('parallel',home.id,false,{to:b.dataset.duo}))
     $$('[data-pair]').forEach(b=>b.onclick=()=>go('compare',home.id,false,{to:b.dataset.pair}))
@@ -378,5 +417,17 @@ export async function compass({stage,search,go,popup,notify}){
     if($('#out-'+k))$('#out-'+k).textContent=s[k]
     display()
   }
+  attachSearch({s,criterion,labels,purposes,sync(){
+    previousCold=null;decisive='';preview='';limit=batch
+    for(const k of ['cold','hot','budget','max','goal']){
+      $('#'+k).value=s[k]
+      if($('#out-'+k))$('#out-'+k).textContent=s[k]
+    }
+    $('#family').value=plan.style
+    $('#abroad').checked=!!s.abroad
+    $('#profession').value=s.job
+    $$('[data-speech]').forEach(el=>el.ariaPressed=String(s.langs.includes(el.dataset.speech)))
+    weights();display()
+  }})
   weights();allowances();display()
 }

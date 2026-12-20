@@ -338,3 +338,91 @@ body[data-view=globe] #stage:has(.descent)>:not(.descent){display:none}
  @keyframes land-in{from{transform:translateY(4%) perspective(1000px) rotateX(12deg) scale(.8);opacity:0}}
  @keyframes rx-intro{from{transform:translateY(12px);opacity:0}}
 }
+
+
+/* Only the two supported scenes offer a walk. Keep the globe's ordinary
+   destination links intact and present the film as an explicit choice. */
+[data-view=globe] .street-entry{background:#ffdfb6;color:#241e15;border-color:transparent;gap:6px}
+[data-view=globe] .street-entry:hover:not(:disabled){background:#ffebd4;color:#241e15}
+.street-entry b{font-size:14px;letter-spacing:-.02em}
+.descent .rx-head .street-entry{width:auto;padding-inline:14px}
+.landing-choice .street-choice{position:relative;isolation:isolate;overflow:hidden;padding:18px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--hair);display:grid;gap:12px}
+.street-choice img,.street-choice:before{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.street-choice:before{content:'';z-index:-1;background:linear-gradient(95deg,#071525de,transparent),linear-gradient(transparent,#030a159e)}
+.street-choice small{font-weight:550;color:white}
+.street-choice h3{margin-top:5px;font:italic 400 42px/.98 Instrument,serif;text-shadow:0 2px 6px #0006}
+.street-choice .pill{background:#061523b3}
+@media(max-width:620px){
+ body[data-view=globe] #stage .mapbar .pill[data-action=find]{font-size:0;gap:0}
+ body[data-view=globe] #stage .mapbar .pill[data-action=layers]{font-size:0;gap:0}
+ [data-view=globe] .mapbar .pill{padding-inline:9px}
+ [data-view=globe] .mapbar .street-entry,.descent .rx-head .street-entry{padding-inline:11px;width:auto}
+ .rx-head .flex{gap:7px}
+ .street-entry b{font-size:12px}
+ .street-choice .flex{gap:6px}
+ .street-choice .pill,.street-choice .cta{font-size:13px;gap:5px;padding-inline:10px}
+ .landing-choice .street-choice{padding:14px}
+}
+@media(max-width:368px){
+ [data-view=globe] .mapbar .pill.ground-link span,.descent:has(.street-entry) [data-survey=exit] span{display:none}
+ .descent .rx-head .pill[data-survey=exit]{width:38px;min-height:38px;padding:4px}
+}
+
+/* From orbit to a walk, with the physical centre of the map held steady. */
+body[data-view=globe]:has(#flyin) #system{height:calc(100dvh - var(--head) - var(--nav,0px));min-height:420px;overflow:hidden}
+body[data-view=globe]:has(#flyin) #planet{
+ left:60.5%;top:45.5%;--d:min(75vw,94dvh,1110px);opacity:var(--atlas-fade,1);pointer-events:none
+}
+body[data-view=globe]:has(#flyin) :is(#tools,#pins,#paths){display:none}
+body[data-view=globe] #stage:has(#flyin){min-height:420px}
+#flyin{position:absolute;inset:0;isolation:isolate;overflow:hidden;pointer-events:auto;font-variant-numeric:tabular-nums}
+#flyin canvas,.air-shade,.air-heights{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#flyin canvas:not(.air-atlas),.air-heights{opacity:0}
+.air-heights{background:linear-gradient(#14304c 0%,#bc846d 30%,#ffb075 47%,#ffe8c7 57%,#274d62 86%)}
+.air-shade{background:linear-gradient(90deg,#020b19a8,transparent 58%),linear-gradient(to bottom,#04112566,transparent 19%,transparent 52%,#030f1aec 96%)}
+.air-track{position:absolute;top:0;left:0;pointer-events:none;width:0;height:0;color:#ffebbb}
+.air-track svg{width:96px;height:96px;transform:translate(-50%,-50%);filter:drop-shadow(0 1px 5px #202636)}
+.air-track span{position:absolute;top:0;left:53px;transform:translateY(-50%);display:block;text-shadow:0 2px 5px #061629;font-size:15px;white-space:nowrap;font-weight:600;letter-spacing:.015em}
+.fly-nav{position:absolute;top:20px;left:var(--margin);right:var(--margin);display:flex;align-items:center;justify-content:space-between}
+.fly-nav .pill,.fly-controls .round{background:#071425b0}
+.fly-title{position:absolute;left:var(--margin);top:43%;transform:translateY(-50%);width:45%;pointer-events:none;text-shadow:0 3px 25px #051528a8}
+.fly-title h1{font:italic 400 clamp(56px,8.5vw,142px)/.98 Instrument,serif;letter-spacing:-.025em;margin:19px 0}
+#flyin:is([data-leg="2"],:not([data-leg]))[data-port=rio] .fly-title h1{font-size:clamp(54px,7vw,116px);text-wrap:balance}
+.fly-caption{font-size:16px;color:#edeee8;max-width:38ch;line-height:1.35}
+.fly-title small{display:block;font-size:12px;letter-spacing:.12em;margin-top:12px}
+.fly-base{position:absolute;left:var(--margin);right:var(--margin);bottom:clamp(20px,4vh,74px)}
+.fly-scale{display:grid;justify-items:end;gap:3px;margin:0 5px 25px auto;text-shadow:0 1px 3px #000;font-size:13px}
+.fly-scale i{display:block;height:6px;border:1px solid #fff9;border-top:none;box-shadow:0 1px 1px #0004}
+.fly-controls{display:flex;align-items:center;gap:22px}
+.fly-controls .round{width:52px;height:52px;min-height:52px}
+.fly-rail{flex:1}
+.fly-rail div{display:flex;align-items:center;justify-content:space-between}
+.fly-rail button{font-size:14px;min-height:30px;color:#e0e6ea;font-weight:520;gap:7px}
+.fly-rail button[aria-pressed=true]{color:var(--mint)}
+.fly-rail button[aria-pressed=true]:before{display:block;content:'';height:5px;width:5px;background:var(--mint);border-radius:100%}
+.fly-rail input[type=range]{appearance:none;display:block;margin:0;min-height:32px;background:linear-gradient(90deg,var(--mint) var(--passed),#c8ddeb66 var(--passed)) center/100% 2px no-repeat}
+.fly-rail input::-webkit-slider-thumb{appearance:none;width:12px;height:12px;border-radius:50%;background:#c9fff0;box-shadow:0 0 0 5px #86ffca30}
+.fly-rail input::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:#c9fff0;box-shadow:0 0 0 5px #86ffca30}
+@media(max-width:759px){
+ body[data-view=globe]:has(#flyin) #planet{--d:min(99vw,65dvh);left:50%;top:42.5%}
+ .fly-nav{top:12px}
+ .fly-nav .pill,.fly-nav .cta{padding:10px 15px;min-height:40px;font-size:13px;gap:6px}
+ .air-shade{background:linear-gradient(to bottom,#04112566,transparent 18%,transparent 41%,#030f1ad6 80%,#030f1a)}
+ .air-track svg{width:64px;height:64px}
+ .air-track span{left:34px;font-size:11px}
+ .fly-title{top:auto;bottom:115px;transform:none;width:91%}
+ .fly-title h1,#flyin[data-leg="2"][data-port=rio] .fly-title h1{font-size:min(15.6vw,7.8vh);margin:7px 0 10px}
+ .fly-title .eyebrow{font-size:10px}
+ .fly-caption{font-size:13px;max-width:87vw}
+ .fly-title small{display:none}
+ .fly-base{bottom:20px}
+ .fly-controls{gap:13px}
+ .fly-controls .round{width:41px;height:41px;min-height:41px}
+ .fly-rail button{font-size:12px;min-height:30px}
+ .fly-scale{position:absolute;bottom:calc(100dvh - var(--head) - var(--nav) - 136px);right:0;font-size:11px}
+}
+@media(max-width:759px) and (max-height:700px){
+ .fly-title{bottom:85px}
+ .fly-base{bottom:9px}
+ .fly-rail button{font-size:11px}
+}

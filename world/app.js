@@ -1,4 +1,5 @@
 import {departure} from './lib/departure.js'
+import {sets,walkable,hasStreet} from './lib/street-places.js'
 import {crossings,crossingsTitle,reliefTitle,withDay} from './lib/crossings.js'
 import {quiet} from './lib/wind.js'
 import {horizons} from './lib/horizons.js'
@@ -161,13 +162,15 @@ function menu(){
     <a class="text" href="/${lang}/privacy.html">${t('Confidentialité','Privacy','Privacidad')} ↗</a></div>`)
 }
 function heading(){
+  const sections={home:n.home,match:t('Imaginer','Imagine','Imaginar'),connect:t('Rencontrer','Meet','Conocer'),game:t('Jouer','Play','Jugar')}
+  const myWorld=t('Mon monde','My world','Mi mundo')
   head.innerHTML=`<button class="brand" data-nav="home"><img src="media/brand.svg" alt="">WiggMap</button>
-    <nav aria-label="WiggMap">${[['home','compass'],['compare','scale'],['connect','users-round'],['game','gamepad-2']].map(([key,glyph])=>{
-      const active=key===view||key==='connect'&&view==='community'||key==='home'&&['place','globe','relief'].includes(view)
-      return `<button data-nav="${key==='connect'?'community':key}" ${active?'class="active" aria-current="page"':''}>${icon(glyph,19)}${n[key]}</button>`
-    }).join('')}<button data-action="menu" aria-haspopup="dialog" class="${['crossings','day','seasons','reader','archive','stories','match','work','parallel'].includes(view)?'active':''}">${icon('layout-grid',19)}<span>${more}</span></button></nav>
+    <nav aria-label="WiggMap">${[['home','compass'],['match','sparkles'],['connect','users-round'],['game','gamepad-2']].map(([key,glyph])=>{
+      const active=key===view||key==='connect'&&view==='community'||key==='home'&&['place','globe','relief'].includes(view)||key==='match'&&view==='compare'
+      return `<button data-nav="${key==='connect'?'community':key}" ${active?'class="active" aria-current="page"':''}>${icon(glyph,19)}${sections[key]}</button>`
+    }).join('')}<button data-action="menu" aria-haspopup="dialog" class="${['crossings','day','seasons','reader','archive','stories','work','parallel'].includes(view)?'active':''}">${icon('layout-grid',19)}<span>${more}</span></button></nav>
     <div class="flex"><button data-action="lang" class="lang" aria-label="Language">${icon('globe',18)}${lang.toUpperCase()}${icon('chevron-down',14)}</button>
-    <button class="pill" id="journal" data-nav="saved" aria-label="${n.saved}">${icon('bookmark',18)}<span>${n.saved}</span>${saved.size?'<i></i>':''}</button></div>`
+    <button class="pill" id="journal" data-nav="saved" aria-label="${myWorld}">${icon('bookmark',18)}<span>${myWorld}</span>${saved.size?'<i></i>':''}</button></div>`
 }
 let front
 function home(){
@@ -284,7 +287,7 @@ function go(mode,id='',replace=false,params={},instant=false){
   const frame=take
   const url=new URL(location.href)
   url.hash=''
-  for(const key of ['to','challenge','resume','topic','story','temp','m','band','pace','start','limit','month','date','at','trip','edition','pose','scene'])url.searchParams.delete(key)
+  for(const key of ['to','challenge','resume','topic','story','temp','m','band','pace','start','limit','month','date','at','trip','edition','pose','scene','stand','light'])url.searchParams.delete(key)
   for(const [key,value] of Object.entries(params))url.searchParams.set(key,value)
   if(mode==='home')url.searchParams.delete('view')
   else url.searchParams.set('view',mode)
@@ -397,7 +400,24 @@ function render(){
   if(Object.hasOwn(additional,view))openAdditional(view)
   if(view==='globe')globe()
   if(view==='crossings')crossings({stage,go})
-  if(view==='place')endVista=dossier({stage,current,go,popup,notify})
+  if(view==='place'){
+    const active=current
+    if(url.searchParams.get('scene')==='street'&&hasStreet(active.id)){
+      const mount=document.createElement('section')
+      mount.id='street'
+      mount.innerHTML=`<div class="st-loading">${esc(active.name)}</div>`
+      stage.replaceChildren(mount)
+      document.body.classList.add('in-street')
+      let cleanup
+      arrival=import('./lib/street.js').then(({street})=>{
+        if(mount.isConnected)cleanup=street({mount,p:active,go,popup,notify,share})
+      }).catch(e=>{
+        console.error(e)
+        if(mount.isConnected)mount.innerHTML=`<button class="pill st-loading" data-open="${active.id}">${n.open} ${esc(active.name)} →</button>`
+      })
+      endVista=()=>{cleanup?.();document.body.classList.remove('in-street')}
+    }else endVista=dossier({stage,current,go,popup,notify})
+  }
   if(view==='relief')loadRelief()
   if(view==='compare')life({stage,current,search,notify,go,popup})
   if(view==='game'){if(usesGlobe()){setPins();tools()}game({stage,earth,search,notify,popup,go,share})}
@@ -414,6 +434,9 @@ document.addEventListener('click',e=>{
   const el=e.target.closest('button')
   if(!el||el.disabled)return
   const {nav,action,open,id,lang:locale}=el.dataset
+  if(el.dataset.street){
+    go('place',el.dataset.street,false,{scene:'street'});return
+  }
   if(el.dataset.live){
     const {live,seasonMonth:month,origin:base}=el.dataset
     const at=view==='place'&&live===current.id&&$('#sky-hour')?.dataset.slot
@@ -441,6 +464,10 @@ document.addEventListener('click',e=>{
     interrupt()
     history.pushState({within:true},'',url)
     render()
+    return
+  }
+  if(nav==='game'&&el.closest('#head,.journey-divider')){
+    go('game','',false,{challenge:'mystery'})
     return
   }
   if(nav){
@@ -474,7 +501,7 @@ document.addEventListener('click',e=>{
 })
 window.addEventListener('popstate',()=>{interrupt();render()})
 document.addEventListener('keydown',e=>{
-  if(modal.open||e.target.matches('input,textarea,select')||e.metaKey||e.ctrlKey)return
+  if(document.querySelector('dialog[open]')||e.target.matches('input,textarea,select')||e.metaKey||e.ctrlKey)return
   if(e.key==='/'){e.preventDefault();search()}
   if(e.key==='Escape'&&(view!=='home'||document.body.classList.contains('departing')))go('home')
 })
@@ -595,6 +622,7 @@ function journal(){
     <div class="notebook stack"><div id="live-days" hidden></div>
     <p class="small">${t('Tes favoris et tes tampons restent dans ce navigateur.','Your places and stamps stay in this browser.','Tus favoritos y sellos se guardan en este navegador.')}</p>
     <h3>${t('Lieux à garder','Saved places','Lugares guardados')} · ${saved.size}</h3>
+    <div class="wrap">${walkable.filter(id=>saved.has(id)).map(id=>`<button class="pill" data-street="${id}">${icon('navigation',16)} ${sets[id].name} · ${esc(db[id].name)}</button>`).join('')}</div>
     ${saved.size?`<div class="tiles bookshelf">${[...saved].map(k=>tile(db[k])).join('')}</div>`:`<div class="empty-note flex">${icon('bookmark')}${t('Marque une destination pour la retrouver ici.','Bookmark a destination to keep it here.','Marca un destino para guardarlo aquí.')}</div>`}
     ${short.length?`<div class="surface stack"><div class="spread wrap"><h3>WiggLife</h3><button class="text negative" id="clear-short">${n.remove}</button></div>
       <div class="wrap">${short.map(id=>`<button class="chip" data-open="${id}">${esc(db[id].name)}</button>`).join('')}

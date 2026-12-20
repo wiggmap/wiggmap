@@ -12,6 +12,37 @@ Le premier parcours Chromium sur ordinateur et téléphone plaçait la connexion
 4. Dans le pilote, choisir « Aide réciproque » pour croiser besoin et offre dans les deux sens, ou « Même projet » pour un besoin et une situation identiques. Ces recherches exigent le même lieu et la même langue. Elles portent sur les publications indexées avec accord. Le serveur reçoit les critères de recherche sans les publier. Les autres filtres couvrent les journaux, les échanges de savoirs, ses propres publications et les questions sans aide confirmée par l’auteur. La sélection précède la pagination par douze. Les réponses et offres sont déclaratives, sans validation indépendante.
 5. Ouvrir `/world/?lang=fr&view=connect&id=kyoto`. La réglette associe deux horloges pour demain dans la ville de départ. Chaque colonne représente trente minutes écoulées. Les fuseaux IANA du navigateur déterminent les dates, les heures et la longueur de la journée. Le vert indique la plage hypothétique de 8 h à 21 h dans les deux villes. Aucun agenda personnel n’est consulté. Cette projection reste accessible sans trajet activé. Un raccourci rejoint la communauté de la destination.
 
+## Montre-moi ton mardi
+
+L’essai initial sur ordinateur et téléphone ramenait l’intention « mardi » à une question générale, sans possibilité de raconter la journée. L’entrée `/world/?lang=fr&view=community&id=kyoto&topic=tuesday` ouvre maintenant un carnet. Les 77 villes du catalogue sont disponibles. Pour un pays, choisir d’abord une ville depuis la communauté. Kyoto et Rio ont des questions et des illustrations particulières, ainsi qu’un accès direct à la vue de rue. Les visuels appartiennent à WiggMap et ne documentent pas les scènes vécues.
+
+### Expérience et consentement
+
+- Raconter trois scènes de mémoire, le matin, la pause et le retour. Chaque entrée comprend un rythme et un récit de 8 à 180 caractères. Le texte reste dans cet onglet jusqu’à une action explicite. Quitter la vue efface le brouillon. Copier le texte et télécharger le carnet HTML sont possibles sans compte. Le fichier contient le texte brut mis en page, sans script, image distante ni auteur ajouté. Le presse-papiers et le fichier restent sous le contrôle de l’utilisateur.
+- La lecture des récits des autres membres et le dépôt au pilote demandent une session adulte. L’inscription ne transmet pas le brouillon. La première case consent à la lecture par l’opérateur puis à la visibilité auprès des membres sous pseudonyme après modération. La deuxième, facultative, autorise les demandes de dialogue. Même dans ce cas, chaque demande nécessite une acceptation avant l’envoi de messages.
+- Le lien « Passer le carnet » mène au formulaire vierge d’une ville sans texte ni identifiant de membre. Aucun envoi externe. Un récit remis au pilote reste visible de son auteur avec son état de modération. Il peut être retiré à tout moment. Une nouvelle soumission exige de retirer le récit précédent dans la même ville. La limite est de douze récits par compte, toutes villes confondues.
+- Le pilote ne demande pas le GPS, la date du récit, une adresse, un horaire ni une pièce jointe. La table `walk` stocke l’auteur, la ville choisie, les trois textes et rythmes, la langue d’interface, le choix relatif aux invitations et l’état. Le serveur refuse les champs supplémentaires dans le récit et ses étapes, les chiffres et les liens les plus courants. Le texte libre peut néanmoins permettre une réidentification. La relecture humaine est impérative. Les récits restent des expériences personnelles. Ni la résidence ni les faits ne sont certifiés. Les autres fonctionnalités ont leurs propres horodatages.
+
+### Modération des récits
+
+Le pilote ajoute la table au prochain démarrage avec `--community-db`. L’API renvoie le carnet seulement si un membre le demande pour une ville. La lecture des autres auteurs exclut les contenus en attente, refusés ou signalés, les comptes suspendus et les blocages dans les deux sens. La sélection précède la pagination par douze. Le visiteur sans compte ne reçoit aucun récit.
+
+La file de modération et les décisions sont réservées à la console de l’opérateur. Utiliser uniquement une base de test autorisée et remplacer `ID` par l’identifiant du récit dans la file.
+
+```sh
+python3 pilot/community.py ../private-test/community.sqlite3 queue
+python3 pilot/community.py ../private-test/community.sqlite3 approve-walk ID
+python3 pilot/community.py ../private-test/community.sqlite3 decline-walk ID
+```
+
+Vérifier les trois textes et le pseudonyme. Refuser toute localisation précise, école, nom de tiers, habitude identifiable, horaire, date, contact, lien, publicité ou incitation à une rencontre non consentie. Examiner la sécurité des personnes citées. Un signalement retire le récit de la lecture des autres membres dès la prochaine requête et le remet dans la file. Il bloque également l’auteur pour la personne ayant signalé. Un blocage interrompt les échanges comme dans le reste du pilote. Une suspension impose une nouvelle décision avant réapparition des récits. Le retrait par l’auteur ou l’effacement du compte supprime le récit. Fermer les nouvelles demandes laisse les conversations existantes en place. Les copies déjà effectuées ne sont pas révocables.
+
+### Vérifications du carnet
+
+`python3 pilot/test_tuesday.py -v` utilise uniquement des bases temporaires et des comptes jetables. Trois scénarios contrôlent la minimisation, les droits de publication et de retrait, les frontières entre villes, le signalement, la suspension, le blocage et le double accord avant dialogue. Le scénario Chromium relie le brouillon privé, l’export hors ligne, l’inscription, l’accord de publication, la validation en console, la lecture dans une autre session, l’invitation, le signalement et l’effacement. Un premier essai a montré que la vérification de session faisait perdre le carnet à la connexion. La requête de vérification inclut désormais cette vue lorsqu’elle est active. Les quatre tests ont ensuite réussi ensemble.
+
+Les captures ont été examinées sur ordinateur, tablette et téléphone. Les sept états initiaux en français, anglais et espagnol, de 320 à 1 440 pixels, n’ont produit aucune violation automatisée axe-core WCAG A/AA 2.0 et 2.1. Une deuxième passe Chromium sur le brouillon, le consentement, le récit en attente et la lecture par un autre membre n’a relevé aucune violation automatique sur ces quatre écrans. Les essais ne couvrent pas les lecteurs d’écran ni les navigateurs mobiles physiques. Aucune activité communautaire n’est inventée pour remplir la vue de lecture.
+
 ## Courrier de terrain
 
 Les essais à Kyoto sur ordinateur et Lisbonne sur téléphone montraient une limite de la première carte. Elle aidait à poser une question, mais une personne connaissant le lieu devait rejoindre le pilote pour répondre sur le site. Le courrier de terrain permet de solliciter une connaissance sans attendre qu’une communauté locale se forme.

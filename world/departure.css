@@ -66,10 +66,10 @@ html:lang(en) .departure .opening h1 em{font-size:1.6em}
 .departure .opening p{max-width:21.5em;font-size:clamp(17px,1.42vw,26px);font-weight:420;color:#fbf9f5;letter-spacing:-.011em;line-height:1.5;text-wrap:pretty;text-shadow:0 1px 5px #0004}
 .street-actions{display:flex;align-items:center;gap:12px;margin:clamp(24px,4cqh,52px) 0 12px}
 .street-actions button,.opening .street-actions .find{display:inline-flex;align-items:center;justify-content:center;border-radius:44px;font-weight:540;min-height:54px;height:auto;width:auto;font-size:16px;margin:0;padding:13px 22px;gap:11px;border:1px solid #fff6;backdrop-filter:blur(14px);background:#0715244a;color:white}
-.street-actions button#taste{background:var(--tone);color:#111922;border-color:transparent;font-weight:630;transition:background .38s,transform .28s}
-.street-actions button#taste:hover{background:#fffaf1;transform:translateY(-2px)}
-.street-actions button#taste svg:last-child{margin-left:3px;transition:transform .38s}
-.street-actions button#taste:hover svg:last-child{transform:translate(2px,-2px)}
+.street-actions button#enter-street{background:var(--tone);color:#111922;border-color:transparent;font-weight:630;transition:background .38s,transform .28s}
+.street-actions button#enter-street:hover{background:#fffaf1;transform:translateY(-2px)}
+.street-actions button#enter-street svg:last-child{margin-left:3px;transition:transform .38s}
+.street-actions button#enter-street:hover svg:last-child{transform:translate(2px,-2px)}
 .street-actions .find:hover{background:#051623b0;color:var(--tone)}
 .opening .quick{padding-left:12px;gap:20px}
 .opening .quick button{font-size:14px;min-height:40px;color:white;text-shadow:0 1px 10px #0008}
@@ -142,7 +142,7 @@ html:lang(en) .departure .opening h1 em{font-size:1.6em}
  .opening{max-width:62%}
  .street-actions button,.opening .street-actions .find{font-size:14px;padding:11px 15px;gap:7px}
  .street-actions{gap:8px}
- .street-actions #taste svg:first-child{display:none}
+ .street-actions #enter-street svg:first-child{display:none}
  .departure .opening p{max-width:min(43vw,22em)}
 }
 @media(max-width:740px),(max-width:980px) and (max-aspect-ratio:4/5){
@@ -349,4 +349,36 @@ html:lang(en) .departure .opening h1 em{font-size:1.6em}
  @media(max-width:740px){
   [data-cut=orbit]::view-transition-old(root){transform-origin:50% 25%}
  }
+}
+
+/* The first screen invites visitors in. All walks are accessible without the film. */
+.departure[data-scale=orbit] .opening p{max-width:22em;text-wrap:pretty}
+html:lang(en) .departure[data-scale=orbit] .opening h1 em{font-size:1.16em}
+html:lang(es) .departure[data-scale=orbit] .opening h1 em{font-size:1.32em}
+.atlas-streets{padding:clamp(48px,7vw,124px) var(--gap);scroll-margin-top:57px;background:#091622}
+.atlas-streets header{display:flex;align-items:end;justify-content:space-between;margin-bottom:32px;gap:14px;flex-wrap:wrap}
+.atlas-streets header .text{color:#d9eedf}
+.atlas-streets h2{font-size:clamp(40px,5.3vw,93px);line-height:1.05;font-weight:470;letter-spacing:-.061em;margin-top:18px}
+.atlas-streets h2 em{color:#ffddbd;font-size:1.22em;letter-spacing:-.03em}
+.atlas-stops{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.atlas-stops button{display:flex;flex-direction:column;align-items:start;justify-content:end;isolation:isolate;position:relative;text-align:left;overflow:hidden;padding:clamp(23px,3vw,64px);height:clamp(360px,35vw,800px);gap:10px;border-radius:4px}
+.atlas-stops img,.atlas-stops button:after{position:absolute;inset:0;width:100%;height:100%;z-index:-1;object-fit:cover;transition:scale .72s cubic-bezier(.15,.55,.3,1)}
+.atlas-stops button:after{content:'';background:linear-gradient(transparent 35%,#040c19e3)}
+.atlas-stops button:hover img{scale:1.06}
+.atlas-stops button:hover svg{transform:translate(3px,-3px)}
+.atlas-stops span{font-size:12px;letter-spacing:.13em;text-transform:uppercase}
+.atlas-stops strong{font:italic clamp(49px,6.1vw,106px)/1 Instrument,serif;letter-spacing:-.033em}
+.atlas-stops small{display:flex;gap:10px;align-items:center;color:#fff4ea;font-size:15px}
+.atlas-stops svg{transition:transform .28s}
+@media(min-width:901px) and (max-width:1170px){
+ #head nav button{padding-inline:7px;font-size:14px}
+ #head nav button:not([data-action]) svg{display:none}
+}
+@media(max-width:740px){
+ .atlas-stops{grid-template-columns:1fr}
+ .atlas-stops button{height:clamp(270px,75vw,380px)}
+ .atlas-streets header{margin-bottom:20px;gap:6px}
+ .atlas-streets h2 em{display:block}
+ #head nav button{font-size:clamp(10px,2.77vw,12px);padding-inline:1px}
+ .departure[data-scale=orbit] .opening p{max-width:27em}
 }

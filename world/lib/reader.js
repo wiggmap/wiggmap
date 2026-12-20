@@ -1,5 +1,7 @@
 import {lenses,focusName,readingFiles,guideSources,marker,bindLens,bindReview,navigatorBar} from './reading.js'
 import {corrections} from './editorial.js'
+import {supported,walk} from './street-entry.js'
+import {sets} from './street-places.js'
 import {$, $$, names as n, lang, t, icon, esc, button, db, parent, normalize, fetchJSON, mark, store, photo, dayKey, seed} from './catalog.js'
 import {observations,thermal,bindThermal} from './facts.js'
 
@@ -72,6 +74,14 @@ export async function readView({stage,go,popup},archive=false){
       </div>
       <progress id="progress" max="1" value="0" aria-label="${readOn}"></progress></article>`
     if(p)bindThermal($('#context'),p)
+    if(supported(p)){
+      const street=document.createElement('button')
+      street.className='text accent'
+      street.id='reader-walk'
+      street.innerHTML=icon('map-pin',17)+t('Marcher','Walk','Pasear')+' · '+sets[p.id].name+' ↗'
+      street.onclick=()=>walk(go,p)
+      $('.book-side').append(street)
+    }
     const chapter=$('#chapter'),sections=$$('h2,h3',chapter)
     const paid=$$('a[rel~="sponsored"]',chapter)
     if(paid.length){

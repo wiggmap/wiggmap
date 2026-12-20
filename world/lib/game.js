@@ -5,6 +5,7 @@ import {safeDate} from './rhythm.js'
 export {itinerary}
 
 const games={
+  mystery:t('Vie mystère','Mystery life','Vida misteriosa'),
   five:t('Face à face','Head to head','Cara a cara'),
   light:t('Soleil','Sunlight','Sol'),
   post:t('Carte mystère','Mystery postcard','Postal misteriosa'),
@@ -38,7 +39,7 @@ function edition(){
   const today=dayKey(),type=Object.hasOwn(games,mode)?mode:'signal'
   // Preserve previous Signal links with a plain date or free-play seed.
   const key=type!==mode&&/^[0-9a-z-]{1,14}$/.test(raw)?raw:
-    type==='light'?(safeDate(flight)?flight+(/^r[0-9a-z]{1,7}$/.test(extra)?'_'+extra:''):today):
+    ['light','mystery'].includes(type)?(safeDate(flight)?flight+(/^r[0-9a-z]{1,7}$/.test(extra)?'_'+extra:''):today):
     safeDate(id)||/^r[0-9a-z]{1,7}$/.test(id)?id:today
   const origin=type==='five'?db[q.get('id')]:null
   return {type,key,today,origin,official:key===today&&!origin}
@@ -72,7 +73,7 @@ const book=()=>icon('ticket-check',19)+`<span>${n.passport}</span><b>${stamps().
 function nav(game){
   return `<div class="game-nav"><div class="play-name">${icon('gamepad-2',24)}WiggGame</div>
     <div class="game-links">${Object.entries(games).map(([k,name])=>`<button data-mode="${k}" ${k===game.type?'aria-current="page"':''}>
-      ${icon(({five:'arrow-left-right',light:'sun',post:'mail',signal:'radar'})[k],17)}${name}</button>`).join('')}</div>
+      ${icon(({mystery:'telescope',five:'arrow-left-right',light:'sun',post:'mail',signal:'radar'})[k],17)}${k==='post'?`<span class="game-full">${name}</span><span class="game-short">${t('Carte','Postcard','Postal')}</span>`:name}</button>`).join('')}</div>
     <div class="game-tools"><button data-nav="saved" aria-label="${n.passport}" id="game-book">${book()}</button>
       <button id="challenge" aria-label="${friend}" title="${friend}">${icon('share-2',19)}</button></div></div>`
 }
@@ -88,14 +89,16 @@ export function game(api){
   if(game.type==='signal')return signal(game)
   stage.innerHTML=`<section id="play">${nav(game)}<div id="play-body"></div></section>`
   controls(game)
-  if(game.type==='light'){
+  if(['mystery','light'].includes(game.type)){
     const el=$('#play-body')
     el.setAttribute('aria-busy','true')
-    import('./game-light.js').then(({sunGame})=>{
+    const module=game.type==='mystery'?import('./game-mystery.js'):import('./game-light.js')
+    module.then(({sunGame,mysteryGame})=>{
       if(!el.isConnected)return
       el.removeAttribute('aria-busy')
-      const next=()=>play('light',game.key.slice(0,10)+'_'+randomKey())
-      sunGame({el,game,api,award,book,restore:memory(game),save:save=>memory(game,save),next,playAction:playAction(game)})
+      const next=()=>play(game.type,game.key.slice(0,10)+'_'+randomKey())
+      const run=mysteryGame||sunGame
+      run({el,game,api,award,book,restore:memory(game),save:save=>memory(game,save),next,playAction:playAction(game)})
     }).catch(()=>{
       if(!el.isConnected)return
       el.removeAttribute('aria-busy')

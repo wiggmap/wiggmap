@@ -3,6 +3,7 @@ import {observations,thermal,bindThermal} from './facts.js'
 import {workTitle} from './work.js'
 import {storiesTitle} from './stories.js'
 import {landing} from './landing.js'
+import {sets,hasStreet} from './street-places.js'
 import {vista,family} from './vista.js'
 import {reliefTitle,withDay} from './crossings.js'
 import {moveIn,arrivalTitle} from './move-in.js'
@@ -110,6 +111,7 @@ export function dossier({stage,current:p,go,popup,notify}){
     <header id="vista" tabindex="-1"></header>
     <section class="atlas-spread" data-atlas="${family(p)}" tabindex="-1">
       <div class="atlas-intro"><header id="atlas-head"></header><div class="atlas-gates">
+        ${hasStreet(p.id)?`<button class="pill street-entry" data-street="${p.id}">${icon('navigation',17)} ${t('Marcher dans','Walk through','Pasear por')} ${sets[p.id].name} · 3D</button>`:''}
         <div class="flex pair"><button class="cta" data-nav="compare">${icon('scale',18)}${n.compare}</button>
         <button class="pill" data-nav="community">${icon('users-round',18)}Connect</button></div>
         <div class="spread"><div id="atlas-day"></div>

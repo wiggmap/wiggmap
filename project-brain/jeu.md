@@ -78,3 +78,33 @@ AXE_JS=../sources/axe.js python3 world/tools/test_game_light.py
 La suite parcourt les versions française, anglaise et espagnole de 320 à 1 440 px. Elle teste le clavier, le glissement au pointeur, les deux rendus, les indices, les tampons, la reprise, le partage sans réponse, une autre paire et l’arrivée à la minute près dans WiggLife. Elle vérifie aussi minute par minute le début et la fin des solutions pour chacune des 366 éditions de 2028. Toutes ont une solution, avec 294 paires distinctes couvrant 76 villes et au moins sept départs possibles dans chaque édition. Les journées de 23 h et 24 h figurent dans ce tirage. Une vérification complémentaire de l’édition du 27 octobre 2023, Madrid et Melbourne, confirme les 300 positions de cinq minutes sur le jour de 25 h à Madrid.
 
 Les deux passes dans Chromium ont chacune terminé les huit contrôles axe-core des états de départ et de réussite sans violation détectée. Un contrôle tactile émulé supplémentaire à 320 et 390 px a permis d’ajuster le bouton de la balade et les noms longs sur les écrans courts. Un essai en conditions réelles reste nécessaire pour juger de la fluidité sur des téléphones modestes.
+
+## Vie mystère
+
+[Ouvrir l’édition du jour](http://localhost:3000/world/?view=game&lang=fr&challenge=mystery). Les deux premières éditions du cycle passent par [Kyoto](http://localhost:3000/world/?view=game&lang=fr&challenge=mystery.2026-12-20) et [Rio de Janeiro](http://localhost:3000/world/?view=game&lang=fr&challenge=mystery.2026-12-21). Un lien historique vers `?view=game` continue d’ouvrir Face à face.
+
+L’audit de départ montrait deux habitudes de jeu, le choix immédiat entre des images et l’enquête par élimination. Vie mystère propose d’habiter un lieu quelques instants avant de donner sa réponse. Les trois points de vue s’explorent dans n’importe quel ordre. On peut aussi choisir une ville dès l’ouverture.
+
+- **Fenêtre.** Avancer l’horloge, observer les ombres et le décalage par rapport à UTC. Le curseur parcourt le jour local minute par minute. L’image initiale correspond à environ une demi-heure après le lever estimé. Le bouton de crépuscule permet aussi de revenir à l’aube.
+- **Quartier.** Agrandir l’illustration, comparer les températures de janvier et de juillet et consulter les langues officielles ou de fait du pays. Les moyennes de station NOAA 1991–2020 et la classification nationale Unicode CLDR sont indépendantes de l’illustration. La station, sa distance au repère et son identifiant s’affichent dans les sources après la découverte.
+- **Horizon 360°.** Faire glisser le terrain, utiliser les boutons de rotation ou les flèches du clavier. La latitude situe le repère. La hauteur indiquée est celle du relief visible dans la direction observée. Le panorama reconstruit dans [lookout.js](../world/lib/lookout.js) part d’un point de vue à 120 m au-dessus du terrain modélisé. Il s’appuie sur la grille Mapzen Terrarium de 80 km de côté. La vue s’ouvre près du dernier rayon solaire estimé. Les pentes sont accentuées. Météo, bâtiments et végétation ne sont pas modélisés. La latitude reste disponible si la grille ne peut pas être décompressée.
+
+Une erreur révèle la distance à vol d’oiseau entre le choix et la solution. Trouver la ville donne un tampon si elle manque au passeport. La révélation attend une décision explicite pour ouvrir la découverte, la journée d’essai, l’horizon, le récit, Connect ou la promenade illustrée à Kyoto et à Rio.
+
+Le [tirage](../world/lib/game-mystery.js) utilise des identifiants stables et la date UTC. Chaque cycle présente une fois chacune des 68 villes actuellement admissibles. Les trois propositions sont de pays différents, sans langue nationale classée commune et avec au moins trois degrés de latitude d’écart. Une partie libre conserve la date de départ et ajoute une graine à partager. Le lien du défi ne contient ni résultat ni progression. La reprise du jour utilise `wm:world:game-mystery`. Les autres clés sont conservées.
+
+### Recette
+
+```sh
+AXE_JS=../sources/axe.js python3 world/tools/test_mystery.py
+```
+
+La première passe Chromium a couvert les trois langues à 1 440, 768, 390 et 320 px. Les 366 éditions de 2028 ont donné les mêmes villes et le même ordre de réponse dans les trois langues. Seize contrôles axe-core des états Fenêtre, Quartier, Horizon et Révélation n’ont détecté aucune violation des règles WCAG 2.0 et 2.1 A/AA ciblées. Les contrôles incluent le clavier, un mauvais choix, la reprise après rechargement, les liens de partage, le passeport, l’horizon et la journée d’essai. L’examen des captures sur téléphone émulé a conduit à utiliser la pleine définition des illustrations de Kyoto et Rio et à renforcer le contraste de l’horloge.
+
+### Une enquête à pied
+
+Dans les deux éditions disposant d’un décor, ouvrir Quartier puis Enquêter à pied. Après n’importe quelle partie résolue, Nouvelle enquête à pied ouvre une enquête spéciale, même les jours où la destination du jour est ailleurs. [Une enquête directement dans la rue](http://localhost:3000/world/?view=game&lang=fr&challenge=mystery.2026-12-20_rwalk1).
+
+Le jeu monte le même moteur de promenade dans une fenêtre plein écran. Les boutons de ville et de partage du paysage sont absents. Marcher vers les repères, les sélectionner ou utiliser Indice suivant dévoile les éléments de l’enquête. Répondre ou Échap ramène aux trois propositions. Les détails des transports, de la culture et du quartier se retrouvent dans le carnet sourcé après la révélation. Les observations visuelles décrivent le décor illustré. Les quatre images de secours s’ouvrent aussi sans WebGL.
+
+Le lien partage un défi reproductible. Les ressources et le code du client permettent de retrouver la solution, comme dans le reste du jeu. Aucun enjeu financier ni classement compétitif. Les suffixes `_rwalk0` et `_rwalk1` désignent deux éditions spéciales, dans l’ordre des entrées de `clues`. Préserver cet ordre en ajoutant de nouveaux décors. Le scénario de jeu porte désormais sur 18 états contrôlés avec axe-core, y compris les deux promenades, le retour au choix et l’ouverture de la prochaine enquête.
