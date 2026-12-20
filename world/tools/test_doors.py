@@ -30,6 +30,8 @@ with sync_playwright() as pw:
             p.wait_for_selector('#flyin[data-leg="1"]')
             capture('air')
             p.click('[data-air=skip]')
+            p.click('[data-k=menu]')
+            p.click('[data-prints]')
             p.wait_for_selector('#street[data-render=cinema] .cinema[data-at=lane]')
             p.click('[data-st=real]')
             p.wait_for_selector('.cn-doc[open] [data-document=yasaka][aria-pressed=true]')

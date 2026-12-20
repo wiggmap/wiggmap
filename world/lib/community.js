@@ -1,6 +1,7 @@
 import {$,$$,t,lang,esc,icon,parent,db,names as n,fetchJSON} from './catalog.js'
 import {letterhead,copyPhrase,getTags,tradeTemplate,tradeCopy,credit,mailDesk,mailbox,receiveMail} from './correspondence.js'
 import {tuesday} from './tuesday.js'
+import {stories as kyoto} from './kyoto-stories.js'
 
 export const title=t('Les communautés','Communities','Comunidades')
 const categories={
@@ -75,7 +76,8 @@ export function community({stage,current,search,go,notify}){
   let busy=false,state={},register=false,roomId=0
   let lens='all',filter=null,before=null,proposal=null
   const heading=letterhead(host,p,search,go,notify,prepareDraft)
-  let pending=heading.pending
+  const prompt=p.id==='kyoto'&&new URLSearchParams(location.search).get('topic')?.match(/^kyoto-([a-z]+)$/)?.[1]
+  let pending=(prompt&&Object.hasOwn(kyoto,prompt)&&kyoto[prompt].question)||heading.pending
   host.insertAdjacentHTML('beforeend',`<section class="letters-body">
     <div class="dispatch-main">
       <section id="town-hall" tabindex="-1">

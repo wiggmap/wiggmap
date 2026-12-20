@@ -59,7 +59,9 @@ def run(page, city, lang, width, height, role, choices, expected):
         if i==2 and city=='kyoto':
             page.wait_for_selector('img[data-image=market]')
             page.click('.ld-archive')
-            page.wait_for_selector('.cn-screen[data-file=nishiki] video')
+            page.wait_for_selector('.cn-screen[data-file=gion] .cn-original')
+            assert not page.locator('video').count()
+            assert 'Gion' in page.text_content('.cn-sub')
             page.keyboard.press('Escape')
             assert page.locator('#lived[data-step="3"]').count()
         if i in (0,3,4):
@@ -112,6 +114,7 @@ if __name__=='__main__':
         page=browser.new_page(reduced_motion='reduce')
         page.set_default_timeout(45000)
         page.on('pageerror',lambda e: errors.append(str(e)))
+        page.on('request',lambda r: errors.append(r.url) if r.resource_type=='media' or r.url.endswith(('.mp4','.webm','.ogv')) else None)
         page.on('response',lambda r: errors.append((r.status,r.url)) if r.status>=400 else None)
         run(page,'kyoto','fr',1440,880,3,[0,1,0,1,0],30)
         run(page,'bangkok','en',390,844,2,[0,0,0,0,0],0)

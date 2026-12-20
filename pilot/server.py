@@ -1,13 +1,13 @@
 """Private, single-process development server for the Connect experiment.
-Mirror routes live in RAM. The optional members area uses a private SQLite file. Do not expose this service as a public network.
+Mirror and paired walks live in RAM. The optional members area uses a private SQLite file. Do not expose this service as a public network.
 Start with python3 pilot/server.py from the repository root.
 """
 import argparse
 from community import Community, Denied, check
+from paired_walk import Walks, pinned_origin, read_walk
 import collections
 import http.cookies
 import json
-import os
 import re
 import secrets
 import threading
@@ -153,63 +153,12 @@ class Handler(SimpleHTTPRequestHandler):
 
     def send_head(self):
         path=Path(self.translate_path(self.path)).resolve()
-        if (path.parent==ROOT/'world/media/documentary'
-                and re.fullmatch(r'[a-z0-9][a-z0-9-]*\.mp4',path.name) and path.is_file()):
-            self._send_clip(path)
-            return None
         if path.is_dir():path=(path/'index.html').resolve()
         if (not path.is_relative_to(ROOT) or any(p.startswith('.') for p in path.relative_to(ROOT).parts)
                 or path.suffix.lower() not in {'.html','.js','.css','.woff2','.woff','.png','.webp','.jpg','.jpeg','.ico','.svg','.webmanifest','.json','.geojson','.rle','.xml','.txt','.pdf'}):
             self.send_error(404)
             return None
         return super().send_head()
-
-    def _send_clip(self,path):
-        """Serve the browser's single byte range without buffering the whole film."""
-        try:
-            stream=path.open('rb')
-        except OSError:
-            self.send_error(404)
-            return
-        with stream:
-            stat=os.fstat(stream.fileno())
-            size=stat.st_size
-            start,end=0,size-1
-            # Ignore unsupported ranges and validators, returning the full resource.
-            requested=self.headers.get('Range','') if self.command=='GET' and 'If-Range' not in self.headers else ''
-            span=re.fullmatch(r'bytes=([0-9]{0,20})-([0-9]{0,20})',requested.strip(),re.I)
-            partial=span and any(span.groups())
-            if partial:
-                first,last=span.groups()
-                if first:
-                    start=int(first)
-                    if last:end=min(end,int(last))
-                else:
-                    start=max(0,size-int(last))
-                if start>end:
-                    self.send_response(416)
-                    self.send_header('Content-Range',f'bytes */{size}')
-                    self.send_header('Content-Length','0')
-                    self.end_headers()
-                    return
-            count=end-start+1
-            self.send_response(206 if partial else 200)
-            self.send_header('Content-Type','video/mp4')
-            self.send_header('Accept-Ranges','bytes')
-            self.send_header('Last-Modified',self.date_time_string(stat.st_mtime))
-            self.send_header('Content-Length',str(count))
-            if partial:self.send_header('Content-Range',f'bytes {start}-{end}/{size}')
-            self.end_headers()
-            if self.command=='HEAD':return
-            stream.seek(start)
-            try:
-                while count:
-                    block=stream.read(min(count,65536))
-                    if not block:break
-                    self.wfile.write(block)
-                    count-=len(block)
-            except (BrokenPipeError,ConnectionResetError):
-                pass  # Seeking or closing a film cancels a previous request.
 
     def list_directory(self,path):
         self.send_error(404)
@@ -221,7 +170,22 @@ class Handler(SimpleHTTPRequestHandler):
         super().end_headers()
 
     def do_POST(self):
-        cookie=None
+        if self.path=='/world/api/walk':
+            # Completely separate from the cookie-based pilots. Closing a tab
+            # can interrupt the final request before it receives a response.
+            try:
+                try:
+                    self.connection.settimeout(8)
+                    data=read_walk(self.headers,self.rfile,self.server.walk_origin)
+                    response=self.server.walks.run(data)
+                    status=200
+                except (ValueError,TypeError,Denied,RecursionError) as err:
+                    status=getattr(err,'status',400)
+                    response={'error':status}
+                return self.json_response(status,response)
+            except (ConnectionError,TimeoutError):
+                return
+        cookie=name=None
         try:
             area={'/world/api/mirror':'mirror','/world/api/community':'community'}.get(self.path)
             check(area,404)
@@ -247,6 +211,9 @@ class Handler(SimpleHTTPRequestHandler):
         except (ValueError,TypeError,http.cookies.CookieError,Denied,RecursionError) as err:
             status=getattr(err,'status',400)
             response={'error':status}
+        self.json_response(status,response,cookie,name)
+
+    def json_response(self,status,response,cookie=None,name=None):
         payload=json.dumps(response).encode()
         self.send_response(status)
         self.send_header('Cache-Control','private, no-store')
@@ -260,7 +227,18 @@ class Handler(SimpleHTTPRequestHandler):
 class Server(ThreadingHTTPServer):
     community=None
     member_lock=threading.Lock()
+    walk_origin=None
+
+    def __init__(self,*args,**kwargs):
+        self.walks=Walks()
+        super().__init__(*args,**kwargs)
+
+    def server_close(self):
+        self.walks.close()
+        super().server_close()
+
     def service_actions(self):
+        self.walks.expire()
         with LOCK:
             ROOM.expire(int(time.time()))
 
@@ -269,7 +247,10 @@ if __name__=='__main__':
     parser.add_argument('--port',type=int,default=3000)
     parser.add_argument('--bind',default='127.0.0.1')
     parser.add_argument('--community-db',type=Path)
+    parser.add_argument('--walk-origin',type=pinned_origin,
+                        help='Exact HTTPS preview origin when a trusted proxy rewrites Host')
     args=parser.parse_args()
     server=Server((args.bind,args.port),Handler)
+    server.walk_origin=args.walk_origin
     if args.community_db:server.community=Community(args.community_db)
     server.serve_forever()

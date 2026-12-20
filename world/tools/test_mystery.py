@@ -164,7 +164,7 @@ def streets(p,lang='fr'):
         p.wait_for_selector('dialog#street',state='detached')
         p.go_back()
         p.click('#case-enter')
-        p.wait_for_selector('#street .cinema[data-at]')
+        p.wait_for_selector('[data-k=menu]' if target=='kyoto' else '#street .cinema[data-at]')
         q=parse_qs(urlparse(p.url).query)
         assert q['id']==[target] and q['scene']==['street']
 

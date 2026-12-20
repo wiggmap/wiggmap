@@ -40,6 +40,7 @@ def check(p,name):
 def page(browser,w,h,mode):
     p=browser.new_page(viewport=dict(width=w,height=h),has_touch=w<600,reduced_motion=mode)
     p.set_default_timeout(18000)
+    p.on('request',lambda r: errors.append(r.url) if r.resource_type=='media' or urlparse(r.url).path.endswith(('.mp4','.webm','.ogv')) else None)
     p.on('response',lambda r: errors.append((r.status,r.url)) if r.status>=400 else None)
     p.on('pageerror',lambda e: errors.append(str(e)))
     p.on('request',lambda r: errors.append(r.url) if r.url.startswith('http') and urlparse(r.url)[:2]!=urlparse(base)[:2] else None)
@@ -105,20 +106,7 @@ def archive(p,city):
         assert 'doc=' not in p.url and 'doc=katsura' in link
         p.goto(link)
         p.wait_for_selector('.cn-screen canvas[data-ready=true]')
-    # Every film must decode and advance. Closing a clip releases the prior source.
-    films=['kamogawa','nishiki','sagano','fushimi','sanjo'] if city=='kyoto' else ['arpoador']
-    for i,film in enumerate(films):
-        p.click('[data-document='+film+']')
-        video=p.locator('.cn-screen video')
-        assert video.evaluate("el=>el.paused && el.controls && el.muted && el.preload==='none'")
-        video.evaluate("el=>el.play()")
-        p.wait_for_function("()=>document.querySelector('.cn-screen video').currentTime>0.1")
-        assert video.evaluate("el=>el.videoWidth>0 && el.duration>0")
-        video.evaluate("el=>el.pause()")
-        if i==0:check(p,city+'-movie')
-        previous=video.element_handle()
-        p.click('[data-document='+key+']')
-        assert previous.evaluate("el=>el.paused && !el.hasAttribute('src') && !el.isConnected")
+    assert not p.locator('video,[data-doc-action=roll]').count()
     if city=='kyoto':
         for photo in ['gion','togetsu']:
             p.click('[data-document='+photo+']')
@@ -134,7 +122,7 @@ with sync_playwright() as pw:
         ('fr',1160,750,'kyoto',['lane','tea','market','river','night','home']),
         ('es',390,844,'rio-de-janeiro',['beach','street','night','home'])]:
         p=page(browser,w,h,'no-preference')
-        url=base+'?lang='+lang+'&view=place&id='+city+'&scene=street'
+        url=base+'?lang='+lang+'&view=place&id='+city+'&scene=street&stand=0'
         p.goto(url+'&light=3#shot=old')
         scene(p,stops[0])
         assert not p.evaluate("performance.getEntriesByType('resource').some(r=>r.name.includes('/media/documentary/'))")
@@ -191,7 +179,7 @@ with sync_playwright() as pw:
         p.close()
     p=page(browser,320,660,'reduce')
     p.route('**/cinema/kyoto-lane.webp',lambda route:route.abort(),times=1)
-    p.goto(base+'?lang=en&lite&view=place&id=kyoto&scene=street')
+    p.goto(base+'?lang=en&lite&view=place&id=kyoto&scene=street&stand=0')
     retry=p.locator('.cn-retry')
     retry.wait_for()
     if photos:p.screenshot(path=str(Path(photos)/'walk-retry.jpg'), quality=90)
@@ -207,4 +195,4 @@ with sync_playwright() as pw:
     assert 'scene=calculator' in p.url
     browser.close()
 assert not errors,errors
-print('Street, sharing, film, 360°, recovery, guide and day passed')
+print('Street, sharing, photo, 360°, recovery, guide and day passed')

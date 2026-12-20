@@ -1,0 +1,202 @@
+import * as T from './three.module.min.js'
+import {district} from './kyoto-block.js'
+import {buildGarden} from './kyoto-garden.js'
+import {buildRooms} from './kyoto-rooms.js'
+import {buildPeople} from './kyoto-people.js'
+
+// Bake all fixed transformations once. Combine solid-colour beams using linear
+// vertex colours, keep transparency and textured surfaces in separate batches.
+function assemble(root){
+  const batches=new Map(),base=new T.MeshLambertMaterial({vertexColors:true})
+  const discs=new Set(),mats=new Set()
+  root.updateMatrixWorld(true)
+  function visit(o){
+    if(o.userData.dynamic||o.isSkinnedMesh||o.isInstancedMesh)return
+    if(o.isMesh){
+      const m=o.material
+      if(m.isShaderMaterial||Array.isArray(m))return
+      if(m.alphaTest>.15)o.castShadow=true
+      const wood=m.isMeshLambertMaterial&&!m.map
+      const mat=wood?base:m
+      const tile=wood?':'+Math.floor(o.matrixWorld.elements[12]/11)+':'+Math.floor(o.matrixWorld.elements[14]/11):''
+      const key=mat.id+':'+o.castShadow+':'+o.receiveShadow+tile
+      if(!batches.has(key))batches.set(key,{list:[],mat,wood})
+      batches.get(key).list.push(o)
+    }
+    for(const child of o.children)visit(child)
+  }
+  visit(root)
+  for(const {list,mat,wood} of batches.values()){
+    const n=list.reduce((s,o)=>s+o.geometry.attributes.position.count,0)
+    const geo=new T.BufferGeometry(),pos=new Float32Array(3*n),idx=[]
+    const uv=mat.map?new Float32Array(2*n):null,clr=mat.vertexColors?new Float32Array(3*n):null
+    const norm=mat.isMeshLambertMaterial?new Float32Array(3*n):null
+    let i=0
+    const vector=new T.Vector3(),normalMatrix=new T.Matrix3()
+    for(const o of list){
+      const g=o.geometry,a=g.attributes,p=a.position
+      normalMatrix.getNormalMatrix(o.matrixWorld)
+      for(let j=0;j<p.count;j++){
+        vector.fromBufferAttribute(p,j).applyMatrix4(o.matrixWorld).toArray(pos,3*(i+j))
+        if(norm)vector.fromBufferAttribute(a.normal,j).applyMatrix3(normalMatrix).normalize().toArray(norm,3*(i+j))
+        if(uv&&a.uv){uv[2*(i+j)]=a.uv.getX(j);uv[2*(i+j)+1]=a.uv.getY(j)}
+        if(wood)o.material.color.toArray(clr,3*(i+j))
+        else if(clr&&a.color)vector.fromBufferAttribute(a.color,j).toArray(clr,3*(i+j))
+      }
+      if(g.index)for(const v of g.index.array)idx.push(i+v)
+      else for(let j=0;j<p.count;j++)idx.push(i+j)
+      i+=p.count
+      o.removeFromParent();discs.add(g)
+      if(wood)mats.add(o.material)
+    }
+    geo.setIndex(idx);geo.setAttribute('position',new T.BufferAttribute(pos,3))
+    if(norm)geo.setAttribute('normal',new T.BufferAttribute(norm,3))
+    if(uv)geo.setAttribute('uv',new T.BufferAttribute(uv,2))
+    if(clr)geo.setAttribute('color',new T.BufferAttribute(clr,3))
+    const batch=new T.Mesh(geo,mat)
+    batch.castShadow=list[0].castShadow;batch.receiveShadow=list[0].receiveShadow
+    batch.renderOrder=list[0].renderOrder
+    root.add(batch)
+  }
+  for(const g of discs)g.dispose()
+  for(const m of mats)m.dispose()
+}
+
+function heavens(scene,texture){
+  const sky=new T.Mesh(new T.SphereGeometry(130,56,28),new T.ShaderMaterial({
+    side:T.BackSide,depthWrite:false,uniforms:{hills:{value:texture('back')}},
+    vertexShader:`varying vec3 viewDir;
+    void main(){viewDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`uniform sampler2D hills;
+    varying vec3 viewDir;
+    void main(){
+      vec3 d=normalize(viewDir);
+      vec2 uv=vec2(atan(d.x,-d.z)*.318309886+.5,asin(d.y)*1.13+.246);
+      vec3 col=texture2D(hills,vec2(abs(mod(uv.x,2.)-1.),clamp(uv.y,.01,.99))).rgb;
+      col=mix(col,vec3(.16,.36,.58),smoothstep(.88,1.45,uv.y));
+      float a=length(d-normalize(vec3(.135,.276,-1.)));
+      col+=vec3(1.,.75,.41)*(.27*exp(-a*3.)+.66*exp(-a*21.)+2.*exp(-a*95.));
+      gl_FragColor=vec4(col,1.);
+      #include <colorspace_fragment>
+    }`
+  }))
+  sky.renderOrder=-2;scene.add(sky)
+  return sky
+}
+
+function channel(scene){
+  const rt=new T.WebGLRenderTarget(440,300)
+  const uniforms={water:{value:rt.texture},size:{value:new T.Vector2()},time:{value:0}}
+  const mirror=new T.PerspectiveCamera()
+  const surface=new T.Mesh(new T.PlaneGeometry(5.2,84),new T.ShaderMaterial({
+    uniforms,
+    vertexShader:`varying vec3 world;
+      void main(){vec4 p=modelMatrix*vec4(position,1.);world=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
+    fragmentShader:`uniform sampler2D water;uniform vec2 size;uniform float time;
+      varying vec3 world;
+      void main(){
+        vec2 uv=gl_FragCoord.xy/size;
+        vec2 p=world.xz;float t=time;
+        float a=sin(p.x*34.+sin(p.y*4.+t)*2.-t)*sin(p.y*36.-t*1.6)+.76*sin(p.x*14.+t*.34+cos(p.y*12.+t*.58))+.24*sin(p.y*89.-t*2.);
+        vec3 refl=texture2D(water,clamp(vec2(uv.x+a*.007,1.-uv.y+a*.019),.002,.998)).rgb;
+        float dotV=abs(normalize(cameraPosition-world).y);
+        vec3 pool=mix(refl*vec3(.72,.83,.8),vec3(.044,.109,.105),.18+.61*dotV);
+        pool+=vec3(.1,.081,.05)*smoothstep(1.44,1.9,a);
+        gl_FragColor=vec4(pool,1.);
+        #include <colorspace_fragment>
+      }`
+  }))
+  surface.rotation.x=-Math.PI*.5;surface.position.set(24.75,-.42,0);scene.add(surface)
+  let last=''
+  function reflect(renderer,camera,t){
+    uniforms.time.value=t
+    const key=camera.matrixWorld.elements.join(',')+camera.aspect+':'+camera.fov
+    renderer.getDrawingBufferSize(uniforms.size.value)
+    if(camera.position.x<14||last===key)return
+    last=key
+    mirror.copy(camera)
+    mirror.position.y=-.84-camera.position.y
+    mirror.rotation.x=-camera.rotation.x
+    surface.visible=false
+    renderer.setRenderTarget(rt)
+    renderer.render(scene,mirror)
+    renderer.setRenderTarget(null);surface.visible=true
+  }
+  return {reflect,dispose:()=>rt.dispose()}
+}
+function wind(scene){
+  const pos=new Float32Array(120*3),rgb=new Float32Array(120*3)
+  for(let i=0;i<120;i++)new T.Color([0xfacb64,0xd18d22,0xffffd6,0xf5c580][i%4]).toArray(rgb,i*3)
+  const g=new T.BufferGeometry(),points=new T.Points(g,new T.PointsMaterial({vertexColors:true,size:.029,transparent:true,opacity:.71,depthWrite:false}))
+  g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('color',new T.BufferAttribute(rgb,3))
+  points.frustumCulled=false;scene.add(points)
+  return t=>{
+    for(let i=0;i<120;i++){
+      const delta=t*.23+i*8.371
+      const h=7-((i*3.761+t*(.24+.32*(1+Math.cos(i))))%7)
+      pos[i*3]=(i%3?-2.3:-22)+Math.sin(delta)*1.3+(i*1.79)%4.8
+      pos[i*3+1]=h;pos[i*3+2]=-23+(i*39.776)%46+Math.sin(i+t*.51)*.51
+    }
+    g.attributes.position.needsUpdate=true
+  }
+}
+export async function createView(canvas,{bake=false,low=false,progress=()=>{}}={}){
+  const context=canvas.getContext('webgl2',{alpha:false,antialias:!low,powerPreference:'high-performance',preserveDrawingBuffer:bake})
+  if(!context)throw Error('WebGL2')
+  const renderer=new T.WebGLRenderer({canvas,context,alpha:false})
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.04,170)
+  const textures=new Map(),loading=[],loader=new T.TextureLoader()
+  let done=0
+  function texture(name){
+    if(!textures.has(name)){
+      let map
+      loading.push(new Promise((resolve,reject)=>{
+        map=loader.load('media/kyoto/'+name+'.webp',()=>{resolve();progress(++done/loading.length)},undefined,reject)
+      }))
+      map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+      textures.set(name,map)
+    }
+    return textures.get(name)
+  }
+  scene.fog=new T.FogExp2(0xf6d9bb,.015)
+  const light=new T.DirectionalLight(0xffd69a,5.9)
+  light.position.set(11,28,-47)
+  light.castShadow=true
+  const shadow=light.shadow
+  Object.assign(shadow.camera,{left:-36,right:36,top:32,bottom:-32,near:1,far:118})
+  shadow.camera.updateProjectionMatrix()
+  shadow.mapSize.setScalar(low?1024:2048)
+  shadow.bias=-.00015;shadow.normalBias=.027;shadow.radius=2
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
+  renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true
+  scene.add(light,new T.HemisphereLight(0xfff6f0,0xbca99d,1.81))
+  const env={THREE:T,scene,texture},park=buildGarden(env)
+  district(env,park);buildRooms(env);assemble(scene)
+  const sky=heavens(scene,texture),water=channel(scene),people=buildPeople(env),dust=wind(scene)
+  let disposed=false
+  function dispose(){
+    if(disposed)return
+    disposed=true
+    const objects=new Set(textures.values())
+    scene.traverse(o=>{
+      if(o.geometry)objects.add(o.geometry)
+      if(o.material){objects.add(o.material);if(o.material.map)objects.add(o.material.map)}
+    })
+    for(const object of objects)object.dispose()
+    water.dispose();shadow.dispose();renderer.dispose()
+  }
+  try{await Promise.all(loading)}catch(e){dispose();throw e}
+  function render({x,z,heading,pitch=0,fov=60,t=0,y=1.56}){
+    if(disposed)return
+    const aspect=canvas.width/canvas.height
+    renderer.setViewport(0,0,canvas.width,canvas.height)
+    camera.aspect=aspect;camera.fov=fov;camera.updateProjectionMatrix()
+    camera.rotation.set(pitch,-heading,0,'YXZ')
+    camera.position.set(x,y,z);camera.updateMatrixWorld();sky.position.copy(camera.position)
+    people(t,x,z);park.update(t);dust(t)
+    water.reflect(renderer,camera,t)
+    renderer.render(scene,camera)
+    return renderer.info.render
+  }
+  return {render,dispose}
+}

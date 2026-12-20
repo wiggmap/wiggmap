@@ -74,6 +74,8 @@ with sync_playwright() as pw:
         p.click('.street-entry')
         assert p.locator('.street-choice').count()==1
         p.click('[data-walk=kyoto]')
+        p.click('[data-k=menu]')
+        p.click('[data-prints]')
         p.wait_for_selector('#street[data-render=cinema] .cinema[data-at=lane]')
         assert 'id=kyoto' in p.url and 'scene=street' in p.url
         assert p.locator('[data-stand]').count()>=5

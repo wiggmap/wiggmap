@@ -1,0 +1,404 @@
+import {lang,t,icon,names as n,esc,store} from './catalog.js'
+import {points,edges,byId,norm,bearing,route,itinerary,stops} from './kyoto-plan.js'
+import {roam} from './kyoto-roam.js'
+import {name,areas,number,kept} from './kyoto-names.js'
+import {stories} from './kyoto-stories.js'
+import {pair,together} from './kyoto-pair.js'
+
+const pi=Math.PI,deg=180/pi
+const angle=p=>({tea:-pi/2,door:-pi/2,garden:-pi/2,shop:pi/2,sill:pi/2,water:1.04,bridge:2.55,bank:.6,tower:0,cedar:pi,gate:0})[p.id]??0
+const save=t('Garder cet endroit','Save this spot','Guardar este lugar')
+const saved=t('Retirer du carnet','Remove from journal','Quitar del cuaderno')
+const mapTitle=t('Plan de la promenade','Walk map','Plano del paseo')
+const audioTitle=t('Ambiance sonore','Soundscape','Sonido ambiente')
+const label=t('Décor imaginaire · IA','Imagined scene · AI','Escena imaginaria · IA')
+const guideTitle=t('Promenade guidée','Guided walk','Paseo guiado')
+const stopGuide=t('Arrêter le guidage','Stop guidance','Terminar la guía')
+const forward=t('Avancer','Walk ahead','Avanzar')
+const back=t('Revenir sur ses pas','Walk back','Volver atrás')
+const rooms=t('Pousser la porte','Step inside','Entrar')
+const info=t('Dans le vrai Kyoto','In real Kyoto','En el Kioto real')
+const real=t('Photographies à 360°','360° photographs','Fotografías de 360°')
+const invite=t('Partager ce point de vue','Share this viewpoint','Compartir esta vista')
+const again=t('Réessayer','Retry','Reintentar')
+const directions=[t('N','N','N'),'NE','E','SE','S',t('SO','SW','SO'),t('O','W','O'),t('NO','NW','NO')]
+const btn=(k,glyph,text,extra='')=>`<button class="k-button" data-k="${k}" title="${esc(text)}" aria-label="${esc(text)}" ${extra}>${icon(glyph,20)}</button>`
+const row=(k,glyph,text,extra='')=>`<button class="k-row" data-k="${k}" ${extra}>${icon(glyph,19)}<span>${text}</span>${icon('chevron-right',17)}</button>`
+const desc=t('Fais glisser pour regarder autour de toi. Clique pour avancer.','Drag to look around. Click to walk.','Arrastra para mirar a tu alrededor. Haz clic para avanzar.')
+const retryText=t('Vue indisponible','View unavailable','Vista no disponible')
+function line(nodes){
+  return nodes.map((p,i)=>(i?'L':'M')+p.x+' '+p.z).join(' ')
+}
+function diagram(at,heading,seen,marks,destination,mini){
+  const path=destination?route(at,destination):[]
+  const stop=p=>`<circle cx="${p.x}" cy="${p.z}" r="${mini?.72:.57}" fill="${seen.has(p.id)?'#fff7cf':'#869490'}"/>`
+  return `<svg viewBox="-25 -25 50 50" class="k-streets" aria-hidden="true">
+    <g fill="#72ae89" opacity=".29"><path d="M-25 -10 H-15 Q-12 -7 -12.8 1 T-15 10 H-25Z"/>
+    <circle cx="-19" cy="-12" r="2"/><circle cx="-14" cy="12" r="2.7"/></g>
+    <path d="M23 -25V25" stroke="#52bbdc" stroke-width="2.3" opacity=".62"/>
+    <g stroke="#d7d4be" stroke-linecap="round" fill="none" stroke-width="${mini?.58:.48}">
+      <path d="${edges.map(e=>line(e)).join('')}"/>
+      <path d="M-6 10 H-10 V14 H-6Z M6 -10 H10 V-14 H6Z" fill="#d2a261" stroke="none"/>
+      ${path.length?`<path stroke="#ffb452" stroke-width="1" d="${line([at,...path])}"/>`:''}
+    </g>
+    ${points.map(stop).join('')}
+    ${marks.map(id=>`<circle r="1.25" fill="#ffbe74" cx="${byId[id].x}" cy="${byId[id].z}"/>`).join('')}
+    <g class="k-locator" transform="translate(${at.x} ${at.z}) rotate(${heading*deg})"><circle r="${mini?4.7:2.5}" fill="#52e1bf" opacity=".26"/>
+     <path transform="scale(${mini?1.45:.87})" d="M0 -3.25 L2.05 2 0 1.16 -2.05 2Z" fill="#93ffe0" stroke="#0c2821" stroke-width=".34"/></g>
+   </svg>`
+}
+function waypoint(p,h){
+  const diff=norm(bearing(p[0],p[1])-h)
+  return Math.abs(diff)>pi*.76?'behind':Math.abs(diff)<pi*.24?'ahead':diff<0?'left':'right'
+}
+function sign(a,b){
+  if(b.id==='door'||b.id==='sill')return rooms
+  if(b.id==='tea'||b.id==='shop')return name(b)
+  if(a.area==='tea'||a.area==='shop')return t('Sortir','Exit','Salir')
+  if(a.links.length<3)return ''
+  if(a.x===b.x){
+    if(a.x>0)return b.z<a.z?areas.bridge:areas.bank
+    if(a.x<0)return a.z===0?(b.z<0?areas.cedar:areas.gate):areas.garden
+    return b.z<a.z?t('Pagode','Pagoda','Pagoda'):t('Lanternes','Lanterns','Faroles')
+  }
+  if(a.x!==0)return t('Centre','Centre','Centro')
+  return b.x<a.x?t('Jardin','Garden','Jardín'):t('Canal','Canal','Canal')
+}
+const topic=p=>p.topic||({tea:'tea',shop:'craft',water:'water',garden:'garden'})[p.area]||
+  (p.x>0?'shop':p.x<0?'garden':p.z>=14?'tea':p.z<=-14?'tower':p.z<0?'craft':'lane')
+
+export function street({mount,go,notify,share}){
+  const params=new URLSearchParams(location.search)
+  let at=byId[params.get('at')]||byId.start
+  const look=Number(params.get('look'))
+  let heading=params.has('look')&&Number.isFinite(look)&&Math.abs(look)<=360?look/deg:angle(at)
+  const use=params.get('engine')
+  const engine=['360','3d'].includes(use)?use:params.has('lite')?'360':''
+  const marks=kept(),seen=new Set(),trail=[]
+  let path=(params.get('via')||'').split('.').slice(0,12).filter(id=>byId[id])
+  let target=byId[path[0]],pending,realOff,disposed=false,sound=false,spatial=false
+  const get=sel=>mount.querySelector(sel),key=k=>get('[data-k="'+k+'"]')
+  mount.dataset.render='passage'
+  mount.innerHTML=`<section class="k-walk" aria-label="Kyoto">
+    <div class="k-scene" tabindex="0" role="region" aria-label="${desc}"></div>
+    <div class="k-grade"></div>
+    <div class="k-progress" role="status">Kyoto <progress max="1"></progress></div>
+    <div class="k-top">
+      <button data-k="exit">${icon('arrow-left',20)}<span>Kyoto</span></button>
+      <button data-k="about">${label} <span></span></button>
+      <div class="k-sky">${btn('sound','audio-lines',audioTitle,'aria-pressed="false"')}${btn('wide','expand',t('Masquer l’interface','Hide interface','Ocultar interfaz'))}${btn('menu','menu','Menu')}</div>
+    </div>
+    <div class="k-float"><button class="k-direct" data-k="map" hidden></button>
+      <button class="k-direct" data-k="duo" hidden></button></div>
+    <div class="k-signs"></div>
+    <div class="k-bottom">
+      <div class="k-titles">
+        <div class="k-over"><span class="k-chapter"></span><i></i><span class="k-bearing"></span></div>
+        <h1 aria-live="polite"></h1>
+        <div class="k-actions"><button data-k="story">${icon('book-open',17)}<span></span>${icon('chevron-right',14)}</button>
+          ${btn('keep','bookmark',save)}</div>
+      </div>
+      <button class="k-mini" data-k="map" aria-label="${mapTitle}" title="${mapTitle}"><span></span><b>${icon('map',15)} ${t('Plan','Map','Plano')}</b></button>
+    </div>
+    <div class="k-hint">${icon('hand',16)}${t('Glisse pour regarder autour de toi','Drag to look around','Arrastra para mirar alrededor')}</div>
+    ${btn('restore','shrink',t('Afficher l’interface','Show interface','Mostrar interfaz'))}
+    <div class="k-fail" hidden><span>${retryText}</span>${row('retry','rotate-cw',again)}</div>
+    <dialog class="k-sheet"></dialog>
+  </section>`
+  const ui=get('.k-walk'),modal=get('dialog'),surface=get('.k-scene'),signs=get('.k-signs')
+  let travelTo,layout='',hintTimer,remember
+  const duo=pair({
+    notify,view:()=>({at:at.id,look:Math.round(heading*deg+360)%360}),
+    change({active,peer,lost}){
+      const label=get('.k-float [data-k=duo]')
+      label.hidden=!active
+      label.innerHTML=icon('users',16)+esc(duo.status())
+      for(const svg of ui.querySelectorAll('.k-streets'))markPeer(svg)
+      if(modal.open&&modal.classList.contains('k-duo')){
+        const status=get('.k-online')
+        if(!active||!status||(peer&&key('copyduo')))show('duo')
+        else{
+          if(status.textContent!==duo.status())status.textContent=duo.status()
+          key('meet').hidden=!peer||lost
+        }
+      }
+    }
+  })
+  function markPeer(svg){
+    svg.querySelector('.k-guest')?.remove()
+    const guest=duo.peer()
+    if(!guest)return
+    const {x,z}=guest.point
+    svg.insertAdjacentHTML('beforeend',`<g class="k-guest" transform="translate(${x} ${z}) rotate(${guest.look})">
+        <circle r="2.64" stroke="#ff9f91" fill="none" stroke-width=".66"/><path d="M-1 -3L0 -5 1 -3Z" fill="#ff9f91"/></g>`)
+  }
+  function resume(){
+    if(disposed||new URLSearchParams(location.search).get('scene')!=='street')return
+    const url=new URL(location.href)
+    url.searchParams.set('at',at.id)
+    url.searchParams.set('look',Math.round(heading*deg))
+    if(path.length)url.searchParams.set('via',path.join('.'))
+    else url.searchParams.delete('via')
+    history.replaceState(history.state,'',url)
+  }
+  const camera=roam({
+    surface,start:at,heading,engine,
+    onVisit,onView,onKey,
+    onLoad:progress=>{if(!disposed)get('progress').value=progress},
+    onError:failed=>{
+      if(disposed)return
+      if(failed){get('.k-progress').hidden=true;get('.k-fail').hidden=false}
+      else notify(t('Mode panoramique activé','Panoramic mode enabled','Modo panorámico activado'))
+    }
+  })
+  function updateMarks(){
+    const marked=marks.includes(at.id),label=marked?saved:save
+    key('keep').innerHTML=icon(marked?'bookmark-check':'bookmark',18)
+    key('keep').title=label;key('keep').setAttribute('aria-label',label)
+    key('keep').setAttribute('aria-pressed',String(marked))
+    get('.k-mini span').innerHTML=diagram(at,heading,seen,marks,target,true)
+    markPeer(get('.k-mini svg'))
+  }
+  function guide(){
+    target=byId[path[0]]
+    travelTo=target?route(at,target)[0]:null
+    get('.k-direct').hidden=!target
+    if(target)get('.k-direct').innerHTML=icon('route',16)+esc(name(target))+' '+icon('chevron-right',14)
+    layout='';updateMarks()
+  }
+  function onVisit(p){
+    at=p;mount.dataset.at=p.id
+    if(trail.at(-1)!==p){
+      trail.push(p);if(trail.length>80)trail.shift()
+    }
+    seen.add(p.id)
+    if(target===p){
+      path.shift()
+      if(!path.length)notify(t('Arrivée','You’ve arrived','Has llegado')+' · '+name(p))
+    }
+    guide()
+    get('.k-chapter').textContent=number(p)+' / '+points.length
+    if(get('h1').textContent!==name(p))get('h1').textContent=name(p)
+    get('[data-k=story] span').textContent=stories[topic(p)].title
+    if(!ui.classList.contains('k-ready')){
+      ui.classList.add('k-ready');get('.k-progress').hidden=true
+      hintTimer=setTimeout(()=>ui.classList.add('k-explored'),5200)
+      if(duo.invited)show('duo')
+    }else ui.classList.add('k-explored')
+  }
+  function onView(p,pose,is3d){
+    clearTimeout(remember);remember=setTimeout(resume,425)
+    spatial=is3d
+    heading=pose.heading
+    const direction=Math.round(heading*deg+360)%360,marker=String(direction).padStart(3,'0')+'° '+directions[Math.round(direction/45)%8]
+    if(get('.k-bearing').textContent!==marker)get('.k-bearing').textContent=marker
+    const spot=get('.k-locator')
+    if(spot)spot.setAttribute('transform',`translate(${pose.x} ${pose.z}) rotate(${direction})`)
+    const mode=spatial?'3D':'360°'
+    if(get('[data-k=about] span').textContent!==mode)get('[data-k=about] span').textContent=mode
+    const ways=p.links.map(to=>({to,side:waypoint([p,to],heading)}))
+    const code=p.id+ways.map(x=>x.side).join('')
+    if(layout===code)return
+    layout=code
+    const focus=signs.contains(document.activeElement)?document.activeElement.dataset.move:null
+    signs.innerHTML=ways.map(({to,side})=>{
+      const guided=to===travelTo,arrow={ahead:'up',left:'left',right:'right',behind:'down'}[side]
+      const text=sign(p,to)||(side==='ahead'?forward:side==='behind'?back:name(to))
+      return `<button class="k-way k-${side}${guided?' k-guide':''}" data-move="${to.id}" aria-label="${esc(text+' · '+number(to))}" title="${esc(text)}">
+        <i>${icon('chevron-'+arrow,side==='ahead'?34:23)}</i>
+        <span>${guided?icon('route',14):''}${esc(text)}</span></button>`
+    }).join('')
+    if(focus)(get('[data-move="'+focus+'"]')||surface).focus({preventScroll:true})
+  }
+  function onKey(k,e){
+    if(e.repeat)return false
+    if(k==='escape'){
+      if(ui.classList.contains('k-hidden'))ui.classList.remove('k-hidden')
+      else go('place','kyoto')
+    }else if(k==='m')show('map')
+    else if(k==='h')ui.classList.toggle('k-hidden')
+    else if(k==='r')camera.turn(pi)
+    else return false
+    return true
+  }
+  function toggle(){
+    const index=marks.indexOf(at.id)
+    if(index>=0)marks.splice(index,1)
+    else marks.push(at.id)
+    const persisted=store.write('passage',marks)
+    updateMarks()
+    notify(!persisted?t('Stockage indisponible','Storage unavailable','Almacenamiento no disponible'):index>=0?t('Retiré du carnet','Removed from journal','Eliminado del cuaderno'):t('Dans ton carnet','Saved to journal','En tu cuaderno'))
+  }
+  function map(selected){
+    const choices=[...new Set([...marks,...stops,...trail.slice(-4).reverse().map(p=>p.id)])]
+    pending=selected||target||at
+    const buttons=points.map(p=>`<button data-pin="${p.id}" style="left:${50+2*p.x}%;top:${50+2*p.z}%" title="${esc(name(p))}" aria-label="${number(p)} · ${esc(name(p))}" aria-pressed="${pending===p}">${stops.includes(p.id)?`<b>${number(p)}</b>`:''}</button>`).join('')
+    return `<div class="k-grid">
+      <div><div class="k-plan">${diagram(at,heading,seen,marks,pending,false)}${buttons}</div>
+        <small>${seen.size} / ${points.length} · ${t('points explorés ici','spots explored here','puntos explorados aquí')} · ${label}</small>
+        <div class="k-dest">${selectedPoint()}</div>
+      </div>
+      <div class="k-list">
+        ${target?row('stop','x',stopGuide+' · '+name(target)):row('tour','route',guideTitle)}
+        ${row('recent','history',t('Mes pas','My steps','Mis pasos'))}
+        ${marks.length>1?row('send','share-2',t('Partager mes étapes','Share my stops','Compartir mis paradas')):''}
+        ${choices.map(id=>row('select',marks.includes(id)?'bookmark-check':'map-pin',number(byId[id])+' · '+name(byId[id]),`data-select="${id}"`)).join('')}
+      </div></div>`
+  }
+  function selectedPoint(){
+    return `<strong>${number(pending)} · ${name(pending)}</strong>${at===pending?`<button class="k-ok" data-k="close">${t('Tu es ici','You are here','Estás aquí')} ${icon('check',16)}</button>`:`
+      <div><button data-k="jump">${t('Y aller','Jump there','Ir allí')}</button><button class="k-ok" data-k="guide">${t('Me guider','Guide me','Guiarme')} ${icon('route',16)}</button></div>`}`
+  }
+  function narrative(){
+    const s=stories[topic(at)]
+    return `<article><p>${esc(s.body)}</p>
+      <a target="_blank" rel="noopener noreferrer" href="${esc(s.url)}">${esc(s.source)} ${icon('external-link',15)}</a>
+      <small>${t('Consulté le','Accessed','Consultado el')} ${new Intl.DateTimeFormat(lang,{dateStyle:'long',timeZone:'UTC'}).format(new Date(s.date))}</small>
+      <blockquote>${esc(s.question)}</blockquote>
+      ${row('ask','message-circle-heart',t('Préparer cette question dans Connect','Draft this question in Connect','Preparar la pregunta en Connect'))}
+      ${row('day','sunrise',n.live)}
+      ${row('storybook','book-marked',n.read)}
+      ${row('real','images',real)}
+    </article>`
+  }
+  function show(which){
+    if(which==='real'){
+      modal.className='k-sheet k-real'
+      modal.setAttribute('aria-label',real)
+      modal.innerHTML=`<section class="k-real-mount"></section>`
+      if(!modal.open)modal.showModal()
+      camera.pause(true)
+      const place=get('.k-real-mount')
+      if(sound){sound=false;camera.sound();key('sound').setAttribute('aria-pressed','false')}
+      import('./kyoto-real.js').then(({realWalk})=>{
+        if(!disposed&&modal.open&&place.isConnected)realOff=realWalk({mount:place,close})
+      }).catch(()=>{if(place.isConnected){close();notify(retryText)}})
+      return
+    }
+    const title={duo:together,map:mapTitle,story:stories[topic(at)].title,menu:'Kyoto',send:t('Viens te promener','Come for a walk','Ven de paseo'),about:label,recent:t('Mes pas','My steps','Mis pasos')}[which]
+    let content=''
+    if(which==='menu')content=`
+       ${row('map','map',mapTitle)}
+       ${row(target?'stop':'tour','route',target?stopGuide:guideTitle)}
+       ${row('duo','users',together)}
+       ${row('real','images',info+' · 360°')}
+       ${row('prints','image',t('Tableaux illustrés','Illustrated scenes','Escenas ilustradas'),'data-prints')}
+       ${row('send','share-2',t('Inviter à la promenade','Invite someone along','Invitar al paseo'))}
+       ${row('about','info',t('Commandes et fabrication','Controls and making of','Controles y producción'))}
+       <small>WiggMap</small>
+       ${row('exit','house',n.guide)}${row('day','sunrise',n.live)}${row('story','book-open',stories[topic(at)].title)}
+       ${row('tuesday','users','Connect · '+t('Montre-moi ton mardi','Show me your Tuesday','Muéstrame tu martes'))}
+       ${row('compare','wallet',n.compare)}${row('saved','bookmark',n.saved)}
+       ${row('globe','earth',n.globe)}${row('match','compass','WiggMatch')}${row('game','gamepad-2','WiggGame')}`
+    if(which==='duo')content=duo.body()
+    if(which==='story')content=narrative()
+    if(which==='map')content=map()
+    if(which==='send')content=`<p>${t('Le lien ouvre la vue que tu as choisie. Pour créer un parcours, garde plusieurs étapes dans le carnet, dans l’ordre souhaité.','The link opens the view you chose. Save several stops in order to create a route.','El enlace abre tu vista. Guarda varias paradas en orden en el cuaderno para crear una ruta.')}</p>
+      ${row('share','link-2',invite)}
+      ${marks.length>1?`<p>${marks.slice(0,12).map(id=>number(byId[id])+' '+name(byId[id])).join(' → ')}</p>
+         ${row('itinerary','route',t('Copier ce parcours','Copy this route','Copiar esta ruta'))}`:''}
+      <small>${t('Le lien contient seulement la langue, les repères choisis et la direction du regard. Il n’ouvre aucune session en direct.','The link carries only your language, chosen stops and viewing direction. No live session opens.','El enlace solo incluye el idioma, las paradas y la dirección de la mirada. No abre ninguna sesión en directo.')}</small>`
+    if(which==='recent')content=`<p>${t('Historique temporaire de cette promenade.','Temporary history for this walk.','Historial temporal de este paseo.')}</p>
+      ${[...trail].reverse().map(p=>row('return','history',number(p)+' · '+name(p),`data-select="${p.id}"`)).join('')}`
+    if(which==='about')content=`<article>
+       <p>${desc} ${t('Flèches ou ZQSD pour marcher et tourner. R pour faire demi-tour, M pour le plan, H pour masquer les repères.','Arrows or WASD to walk and turn. R turns around, M opens the map, H hides the controls.','Flechas o WASD para caminar y girar. R para dar la vuelta, M para el plano, H para ocultar los controles.')}</p>
+       ${row('turn','rotate-ccw',t('Faire demi-tour','Turn around','Dar la vuelta'))}
+       ${row('quality','layers',spatial?t('Passer aux panoramas légers','Switch to light panoramas','Usar panoramas ligeros'):t('Essayer la marche 3D','Try the 3D walk','Probar el paseo 3D'))}
+       <small>${spatial?'WebGL 2 · 3D':t('51 panoramas fixes · 360°','51 still panoramas · 360°','51 panoramas estáticos · 360°')}</small>
+       <p>${t('Un quartier de fiction inspiré de Kyoto. Rues, enseignes, silhouettes et sons sont imaginés. Plusieurs matières, arbres et arrière-plans proviennent d’images générées par IA. Les noms et les positions du plan sont propres au décor.','A fictional district inspired by Kyoto. The streets, shops, figures and sounds are imagined. Several textures, trees and backgrounds use AI-generated images. Names and positions refer to the set.','Un barrio ficticio inspirado en Kioto. Las calles, tiendas, figuras y sonidos son imaginarios. Algunas texturas, árboles y fondos usan imágenes generadas por IA. Los nombres y posiciones pertenecen a la escena.')}</p>
+       ${row('real','images',info+' · 360°')}
+       <small>Three.js © Three.js Authors · MIT · <a target="_blank" href="./lib/three.LICENSE.txt">MIT</a> · <a target="_blank" href="./media/kyoto/garden-credits.txt">CC0</a></small>
+       </article>`
+    modal.className='k-sheet k-'+which
+    modal.setAttribute('aria-label',title)
+    modal.innerHTML=`<header><div><span>${which==='story'?info:'WiggMap · Kyoto'}</span><h2>${esc(title)}</h2></div>${btn('close','x',n.close)}</header>${content}`
+    if(!modal.open)modal.showModal()
+    if(which==='map')markPeer(get('.k-plan svg'))
+    modal.scrollTop=0;camera.pause(true);key('close').focus({preventScroll:true})
+  }
+  function close(){
+    realOff?.();realOff=null
+    modal.close();camera.pause(false)
+  }
+  modal.oncancel=e=>{e.preventDefault();close()}
+  function copy(all){
+    const url=new URL(location.pathname,location.origin)
+    const first=all?byId[marks[0]]:at
+    const query=new URLSearchParams({lang,view:'place',id:'kyoto',scene:'street',at:first.id,look:String(Math.round((all?angle(first):heading)*deg))})
+    if(all)query.set('via',marks.slice(1,12).join('.'))
+    url.search=query;close();share(url.href)
+  }
+  function begin(ids){
+    close();path=ids.filter(id=>byId[id])
+    if(path[0]===at.id)path.shift()
+    guide();onView(at,{...at,heading},spatial)
+    if(travelTo)camera.turn(norm(bearing(at,travelTo)-heading))
+  }
+  function select(point){
+    pending=point
+    get('.k-dest').innerHTML=selectedPoint()
+    get('.k-plan svg').outerHTML=diagram(at,heading,seen,marks,pending,false)
+    markPeer(get('.k-plan svg'))
+    for(const pin of modal.querySelectorAll('[data-pin]'))pin.setAttribute('aria-pressed',String(pin.dataset.pin===point.id))
+    get('.k-dest').scrollIntoView({block:'nearest'})
+  }
+  const goTo={
+    exit:['place','kyoto'],globe:['globe','kyoto'],match:['match'],game:['game'],saved:['saved'],
+    storybook:['reader','',false,{story:'kyoto'}],compare:['compare','kyoto'],
+    day:['place','kyoto',false,{scene:'trial'}],
+    tuesday:['community','kyoto',false,{topic:'tuesday'}],
+    prints:['place','kyoto',false,{scene:'street',mode:'prints'}]
+  }
+  ui.onclick=async e=>{
+    e.stopPropagation()
+    const b=e.target.closest('button')
+    if(!b){
+      if(e.target===modal&&e.clientX<modal.getBoundingClientRect().left)close()
+      return
+    }
+    const {k,pin,move,select:id}=b.dataset
+    if(move){camera.walk(byId[move],b.classList.contains('k-behind'));return}
+    if(pin)return select(byId[pin])
+    if(!k)return
+    if(k in goTo){resume();close();go(...goTo[k]);return}
+    switch(k){
+      case 'openduo':await duo.open();break
+      case 'copyduo':await duo.copyLink(get('.k-duo input'));break
+      case 'endduo':duo.leave();close();break
+      case 'meet':{
+        const peer=duo.peer()
+        if(peer){close();camera.jump(peer.point,peer.look/deg)}
+        break
+      }
+      case 'ask':resume();close();go('community','kyoto',false,{topic:'kyoto-'+topic(at)});break
+      case 'wide':case 'restore':
+        ui.classList.toggle('k-hidden');key(k==='wide'?'restore':'wide').focus({preventScroll:true});break
+      case 'sound':
+        b.disabled=true;sound=await camera.sound();b.disabled=false
+        b.setAttribute('aria-pressed',String(sound));break
+      case 'keep':toggle();break
+      case 'close':close();break
+      case 'select':select(byId[id]);break
+      case 'tour':begin(itinerary);break
+      case 'stop':begin([]);break
+      case 'guide':begin([pending.id]);break
+      case 'return':case 'jump':{
+        const p=id?byId[id]:pending
+        close();camera.jump(p,angle(p));break
+      }
+      case 'turn':close();camera.turn(pi);break
+      case 'share':case 'itinerary':copy(k==='itinerary');break
+      case 'quality':
+        close();go('place','kyoto',true,{scene:'street',engine:spatial?'360':'3d',at:at.id,look:Math.round(heading*deg),...(path.length?{via:path.join('.')}:{})},true);break
+      case 'retry':get('.k-fail').hidden=true
+        if(!ui.classList.contains('k-ready')){get('.k-progress').hidden=false;camera.retry()}
+        break
+      default:show(k)
+    }
+  }
+  return ()=>{
+    disposed=true;clearTimeout(hintTimer);clearTimeout(remember);realOff?.();camera.dispose();duo.dispose()
+    if(modal.open)modal.close()
+    ui.onclick=null
+  }
+}

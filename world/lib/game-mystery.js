@@ -33,7 +33,7 @@ const choose=t('Observe les trois vues ou choisis déjà une ville.','Explore th
 const clues={
   kyoto:[
     t('Regarde au bout de la rue. Une pagode dépasse les toits.','Look down the lane. A pagoda rises above the rooftops.','Mira al fondo. Una pagoda asoma entre los tejados.'),
-    t('Au comptoir, une pâtisserie rose. Tu es encore dans le quartier de Higashiyama.','A pink confection on the counter. You’re still in Higashiyama.','Un dulce rosa en la barra. Sigues en Higashiyama.'),
+    t('Au comptoir, une pâtisserie rose. Que boirais-tu avec elle ?','A pink confection on the counter. What would you drink with it?','Un dulce rosa en la barra. ¿Con qué lo acompañarías?'),
     t('Repère les légumes sous la verrière. Ce marché s’inspire de Nishiki.','Look for the vegetables under the glass roof. Nishiki inspired this market.','Busca las verduras bajo la cubierta de cristal. Nishiki inspiró este mercado.'),
     t('Sur les rives de la Kamo, repense à la tour du premier plan. C’est la pagode de Yasaka.','By the Kamo, think back to the tower in the first shot. It’s Yasaka Pagoda.','Junto al Kamo, recuerda la torre de la primera imagen. Es la pagoda de Yasaka.')
   ],

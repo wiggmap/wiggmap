@@ -31,7 +31,7 @@ def main():
             if args.axe:
                 page.route(base+'axe-test.js', lambda r: r.fulfill(content_type='application/javascript', body=args.axe.read_text()))
             for slug, zone in cities.items():
-                page.goto(base+'?lite&lang='+lang+'&view=place&scene=street&id='+slug, wait_until='domcontentloaded')
+                page.goto(base+'?lite&lang='+lang+'&view=place&scene=street&stand=0&id='+slug, wait_until='domcontentloaded')
                 page.wait_for_selector('#street[data-render=cinema] .cinema[data-at]')
                 if args.axe:
                     page.add_script_tag(url=base+'axe-test.js')

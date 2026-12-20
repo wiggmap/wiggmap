@@ -1,4 +1,5 @@
 import {departure} from './lib/departure.js'
+import {souvenir} from './lib/kyoto-names.js'
 import {sets,walkable,hasStreet} from './lib/street-places.js'
 import {crossings,crossingsTitle,reliefTitle,withDay} from './lib/crossings.js'
 import {quiet} from './lib/wind.js'
@@ -286,7 +287,7 @@ function go(mode,id='',replace=false,params={},instant=false){
   const frame=take
   const url=new URL(location.href)
   url.hash=''
-  for(const key of ['to','challenge','resume','topic','story','temp','m','band','pace','start','limit','month','date','at','trip','edition','pose','scene','stand','light','doc'])url.searchParams.delete(key)
+  for(const key of ['to','challenge','resume','topic','story','temp','m','band','pace','start','limit','month','date','at','trip','edition','pose','scene','stand','light','doc','mode','look','engine','via'])url.searchParams.delete(key)
   for(const [key,value] of Object.entries(params))url.searchParams.set(key,value)
   if(mode==='home')url.searchParams.delete('view')
   else url.searchParams.set('view',mode)
@@ -408,7 +409,8 @@ function render(){
       stage.replaceChildren(mount)
       document.body.classList.add('in-street')
       let cleanup
-      arrival=import('./lib/street.js').then(({street})=>{
+      const walk=active.id==='kyoto'&&!['doc','stand'].some(k=>url.searchParams.has(k))&&url.searchParams.get('mode')!=='prints'
+      arrival=(walk?import('./lib/kyoto-walk.js'):import('./lib/street.js')).then(({street})=>{
         if(mount.isConnected)cleanup=street({mount,p:active,go,popup,notify,share})
       }).catch(e=>{
         console.error(e)
@@ -434,7 +436,7 @@ document.addEventListener('click',e=>{
   if(!el||el.disabled)return
   const {nav,action,open,id,lang:locale}=el.dataset
   if(el.dataset.street){
-    go('place',el.dataset.street,false,{scene:'street'});return
+    go('place',el.dataset.street,false,{scene:'street',...(el.dataset.stop?{at:el.dataset.stop}:{})});return
   }
   if(el.dataset.live){
     const {live,seasonMonth:month,origin:base}=el.dataset
@@ -691,6 +693,7 @@ function journal(){
     <div class="wrap"><button class="pill" data-nav="match">${icon('sparkles',18)}WiggMatch</button><button class="cta" data-action="find">${icon('search',18)}${n.search}</button></div></section>
     <div class="notebook stack"><div id="live-days" hidden></div>
     <p class="small">${t('Tes favoris et tes tampons restent dans ce navigateur.','Your places and stamps stay in this browser.','Tus favoritos y sellos se guardan en este navegador.')}</p>
+    ${souvenir()}
     <h3>${t('Lieux à garder','Saved places','Lugares guardados')} · ${saved.size}</h3>
     <div class="wrap">${walkable.filter(id=>saved.has(id)).map(id=>`<button class="pill" data-street="${id}">${icon('navigation',16)} ${sets[id].name} · ${esc(db[id].name)}</button>`).join('')}</div>
     ${saved.size?`<div class="tiles bookshelf">${[...saved].map(k=>tile(db[k])).join('')}</div>`:`<div class="empty-note flex">${icon('bookmark')}${t('Marque une destination pour la retrouver ici.','Bookmark a destination to keep it here.','Marca un destino para guardarlo aquí.')}</div>`}

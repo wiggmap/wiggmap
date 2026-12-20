@@ -1,4 +1,4 @@
-"""Check the first-party film archive on an isolated loopback port."""
+"""Check the active photographs and inaccessible archive on an isolated loopback port."""
 import threading
 import unittest
 from http.client import HTTPConnection
@@ -14,51 +14,42 @@ class Documentary(unittest.TestCase):
         cls.server = Server(('127.0.0.1', 0), Handler)
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
         cls.port = cls.server.server_port
-        cls.clip = '/world/media/documentary/sagano.mp4'
 
     @classmethod
     def tearDownClass(cls):
         cls.server.shutdown()
         cls.server.server_close()
 
-    def request(self, method='GET', path=None, **headers):
+    def request(self, method, path, **headers):
         conn = HTTPConnection('127.0.0.1', self.port, timeout=12)
         try:
-            conn.request(method, path or self.clip, headers=headers)
+            conn.request(method, path, headers=headers)
             response = conn.getresponse()
             return response.status, response.headers, response.read()
         finally:
             conn.close()
 
-    def test_seek(self):
-        media = (ROOT / self.clip.lstrip('/')).read_bytes()
-        n = len(media)
-        status, headers, body = self.request('HEAD', Range='bytes=0-1')
-        self.assertEqual((status, headers['Content-Length'], body), (200, str(n), b''))
-        self.assertEqual(headers['Content-Type'], 'video/mp4')
-        self.assertEqual(headers['Accept-Ranges'], 'bytes')
-        for part, start, end in [('0-1', 0, 1), ('12-90000', 12, 90000),
-                                 ('-99', n-99, n-1), (f'{n-25}-', n-25, n-1),
-                                 (f'{n-1}-{n+99}', n-1, n-1)]:
-            with self.subTest(part=part):
-                status, headers, body = self.request(Range='bytes='+part)
-                self.assertEqual(status, 206)
-                self.assertEqual(headers['Content-Range'], f'bytes {start}-{end}/{n}')
-                self.assertEqual(headers['Content-Length'], str(end-start+1))
-                self.assertEqual(body, media[start:end+1])
-        for part in ('-0', '50-22', f'{n}-'):
-            status, headers, body = self.request(Range='bytes='+part)
-            self.assertEqual((status, headers['Content-Range'], body), (416, f'bytes */{n}', b''))
-        for req in ({}, {'Range':'bytes=0-1,5-6'}, {'Range':'bytes=1-6','If-Range':'"old"'}):
-            status, headers, body = self.request(**req)
-            self.assertEqual((status, len(body)), (200, n))
-            self.assertEqual(body, media)
+    def test_retired(self):
+        archive=ROOT/'.archive-originals/documentary'
+        retired={f.stem for f in archive.glob('*.mp4')}
+        self.assertEqual(retired,{'kamogawa','nishiki','sagano','sanjo','fushimi','arpoador'})
+        self.assertFalse(list((ROOT/'world').rglob('*.mp4')))
+        for item in retired:
+            with self.subTest(id=item):
+                for path in (f'/world/media/documentary/{item}.mp4',
+                             f'/world/media/documentary/{item}.webp',
+                             f'/.archive-originals/documentary/{item}.mp4',
+                             f'/.archive-originals/documentary/{item}.webp'):
+                    self.assertEqual(self.request('HEAD',path)[0],404)
+                    self.assertEqual(self.request('GET',path,Range='bytes=0-1')[0],404)
+        self.assertEqual(self.request('GET','/.archive-originals/documentary/catalogue.js')[0],404)
+        self.assertEqual(self.request('HEAD','/world/media/documentary/katsura.webp')[0],200)
 
     def test_static_scope(self):
         for path in ('/pilot/server.py', '/world/media/documentary/', '/world/media/documentary/.private.mp4'):
             self.assertEqual(self.request('HEAD', path)[0], 404)
 
-    def test_play(self):
+    def test_credits_and_decoding(self):
         with sync_playwright() as pw:
             browser = pw.chromium.launch(executable_path=which('chromium'))
             page = browser.new_page(viewport={'width':390,'height':844}, has_touch=True)
@@ -67,11 +58,10 @@ class Documentary(unittest.TestCase):
             page.route(base+'archive-test', lambda r:r.fulfill(content_type='text/html', body='<!doctype html><body>'))
             page.goto(base+'archive-test')
             docs = page.evaluate("async ()=>(await import('./lib/documentary.js')).documentary")
-            programs = page.evaluate("async ()=>(await import('./lib/documentary.js')).programs")
-            durations = {}
             register = (ROOT / 'project-brain/documents-visuels.md').read_text()
             self.assertEqual(len(set(d['id'] for d in docs)), len(docs))
-            self.assertEqual({d['type'] for d in docs}, {'video', 'photo', 'panorama'})
+            self.assertEqual({d['type'] for d in docs}, {'photo', 'panorama'})
+            self.assertEqual({d['id'] for d in docs}, {'yasaka','gion','katsura','togetsu','ipanema'})
             for doc in docs:
                 with self.subTest(doc=doc['id']):
                     for key in ('title','alt','changes'):
@@ -89,42 +79,12 @@ class Documentary(unittest.TestCase):
                         img.src=src
                         await img.decode()
                         return [img.naturalWidth,img.naturalHeight]
-                    }""", doc.get('poster',doc['src']))
+                    }""", doc['src'])
                     self.assertGreater(width, 0)
                     if doc['type']=='panorama':
                         self.assertEqual(width, 2*height)
-                    if doc['type']!='video':
-                        continue
-                    duration,played = page.evaluate("""async src=>{
-                        const v=document.createElement('video')
-                        v.muted=true
-                        v.playsInline=true
-                        document.body.append(v)
-                        try {
-                          v.src=src
-                          await v.play()
-                          v.pause()
-                          await new Promise((ok,fail)=>{
-                            const timeout=setTimeout(()=>fail(new Error('seek timed out')),15000)
-                            v.onseeked=()=>{clearTimeout(timeout);ok()}
-                            v.currentTime=v.duration/2
-                          })
-                          return [v.duration,v.currentTime]
-                        } finally {
-                          v.removeAttribute('src')
-                          v.load()
-                          v.remove()
-                        }
-                    }""", doc['src'])
-                    self.assertGreater(duration, 0)
-                    durations[doc['city'],doc['id']] = duration
-                    self.assertAlmostEqual(played, duration/2, places=2)
-            for city, program in programs.items():
-                with self.subTest(program=city):
-                    self.assertTrue(all(program['label'][lang] for lang in ('fr','en','es')))
-                    self.assertEqual(len(set(program['cuts'])),len(program['cuts']))
-                    length = sum(durations[city,cut] for cut in program['cuts'])
-                    self.assertEqual(round(length),program['seconds'])
+                    self.assertTrue(doc['src'].endswith('.webp'))
+                    self.assertNotIn('poster',doc)
             browser.close()
 
 if __name__ == '__main__':

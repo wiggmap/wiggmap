@@ -5,12 +5,12 @@ import {streetNotes} from './street-notes.js'
 import {cityWindow} from './window-city.js'
 import {sequence} from './film-journey.js'
 import {sets} from './street-places.js'
-import {documentary} from './documentary.js'
+import {documentary,alternative} from './documentary.js'
 import {gallery} from './projection.js'
 
 const help=t('Mode d’emploi','Controls','Controles')
 const generated=t('Scène générée par IA','AI-generated scene','Escena generada por IA')
-const real=t('Images réelles','Real footage','Imágenes reales')
+const real=t('Photos réelles','Real photos','Fotos reales')
 const drag=t('Fais glisser pour regarder autour de toi. Les flèches ← et → changent de scène. + et − règlent le zoom.',
  'Drag to look around. Use ← and → to switch scenes, + and − to zoom.',
  'Arrastra para mirar alrededor. Usa ← y → para cambiar de escena, + y − para ajustar el zoom.')
@@ -45,7 +45,7 @@ export function street({mount,p,go,notify,share,popup,puzzle}){
     <div class="cn-light"></div>
     <header class="cn-head">
       <button class="cn-back" data-st="back">${icon('arrow-left',19)} <strong>${esc(back)}</strong></button>
-      ${puzzle?'':`<span class="cn-country">${esc(parent(p).name)}</span>
+      ${puzzle?'':`<span class="cn-country">${t('Tableaux','Tableaux','Estampas')} · ${esc(parent(p).name)}</span>
       <button data-st="local" class="cn-local">${icon('users-round',16)}${t('Les mardis des habitants','Local Tuesdays','Martes locales')}</button>`}
       <div class="cn-space"></div>
       ${puzzle?'':`<button class="cn-real" data-st="real">${icon('images',18)} ${real}</button>`}
@@ -90,11 +90,11 @@ export function street({mount,p,go,notify,share,popup,puzzle}){
   }
   tick()
   const notes=kind=>streetNotes(p,kind,{popup,go,notify})
-  function openArchive(target,playClip=false){
+  function openArchive(target,fromPin=false,substitute=false){
     if(collection||!files.length||puzzle)return
     const scene=track[k]
-    const origin=playClip?$('[data-point=film]',pins):ctrl('real')
-    collection=gallery({mount,files,scene,target,share,p,playClip,cityWindow:()=>cityWindow(p,popup),
+    const origin=fromPin?$('[data-point=archive]',pins):ctrl('real')
+    collection=gallery({mount,files,scene,target,share,p,substitute,cityWindow:()=>cityWindow(p,popup),
       onDismiss:()=>{
         collection=null
         const url=new URL(location.href)
@@ -196,7 +196,7 @@ export function street({mount,p,go,notify,share,popup,puzzle}){
     if(puzzle)ctrl('guide').firstChild.textContent=k===track.length-1?back:clue
     $('.cn-title',host).innerHTML=`<div class="cn-place">${puzzle?icon('search',15)+t('Indice','Clue','Pista')+' '+num(k):`${icon(k===0?'sunrise':s.key==='night'?'moon':'sun',16)} ${s.time} <i></i> ${s.area}`}</div><h1>${puzzle?gameTitle:s.title}</h1><p>${puzzle?puzzle[k]:s.line}</p>`
     $$('[data-stand]',host).forEach((el,i)=>el.ariaPressed=String(i===k))
-    pins.innerHTML=puzzle?'':s.points.map(([, ,key,label])=>`<button data-point="${key}"><i>${icon(({culture:'book-open',living:'house',transit:'train-front',day:'sunrise',film:'play'})[key]||'arrow-up-right',16)}</i><span>${label}</span></button>`).join('')
+    pins.innerHTML=puzzle?'':s.points.map(([, ,key,label])=>`<button data-point="${key}"><i>${icon(({culture:'book-open',living:'house',transit:'train-front',day:'sunrise',archive:'images'})[key]||'arrow-up-right',16)}</i><span>${label}</span></button>`).join('')
     // Preserve the previous framing until the new shot decodes.
     if(!scape.firstChild)fit()
     else if(!stop())pins.animate([{opacity:0},{opacity:0,offset:.55},{opacity:1}],{duration:500})
@@ -228,7 +228,7 @@ export function street({mount,p,go,notify,share,popup,puzzle}){
         share(link.href)
         break
       }
-      case 'film':openArchive(undefined,true);break
+      case 'archive':openArchive(undefined,true);break
       case 'real':openArchive();break
       case 'window':cityWindow(p,popup);break
       case 'help':popup(help,`<p>${drag}</p><p>${origin}</p><p>${t('Les images réelles sont des archives datées. Les caméras s’ouvrent chez leurs diffuseurs.','Real images are dated archives. Cameras open on their providers’ sites.','Las imágenes reales son archivos fechados. Las cámaras se abren en las páginas de sus operadores.')}</p>`);break
@@ -267,7 +267,11 @@ export function street({mount,p,go,notify,share,popup,puzzle}){
   observer.observe(host)
   jump(k)
   const doc=url.searchParams.get('doc')
-  if(!puzzle&&files.some(f=>f.id===doc))openArchive(doc)
+  if(!puzzle&&doc){
+    const legacy=alternative[p.id]
+    if(files.some(f=>f.id===doc))openArchive(doc)
+    else if(legacy&&Object.hasOwn(legacy,doc))openArchive(legacy[doc],false,true)
+  }
   return ()=>{
     dead=true
     observer.disconnect()

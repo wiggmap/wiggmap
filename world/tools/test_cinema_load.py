@@ -3,7 +3,7 @@ from shutil import which
 from playwright.sync_api import sync_playwright
 import json
 
-base='http://localhost:3000/world/?lang=fr&view=place&id=kyoto&scene=street&lite'
+base='http://localhost:3000/world/?lang=fr&view=place&id=kyoto&scene=street&stand=0&lite'
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=which('chromium'),args=['--disable-webgl'])
     for width,height,rate in [(1366,768,1),(390,844,4)]:

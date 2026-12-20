@@ -25,7 +25,7 @@ with sync_playwright() as pw:
     for lang in ['fr','es','en']:
         for city,count in [('kyoto',6),('rio-de-janeiro',4)]:
             p=browser.new_page(reduced_motion='reduce')
-            p.goto(f'http://localhost:3000/world/?lang={lang}&view=place&id={city}&scene=street&lite')
+            p.goto(f'http://localhost:3000/world/?lang={lang}&view=place&id={city}&scene=street&stand=0&lite')
             p.wait_for_selector('.cinema[data-at]')
             assert p.locator('[data-stand]').count()==count
             for w,h in sizes:

@@ -51,11 +51,11 @@ export function departure({stage,earth,go,notify,popup,search,share}){
   const focus=scenes.findIndex(s=>s[0]===url.searchParams.get('scene'))
   if(focus>=0)active=focus
   const system=$('#system'),planet=$('#planet'),pins=$('#pins')
-  const film=document.createElement('div')
-  film.className='skyline'
+  const skyline=document.createElement('div')
+  skyline.className='skyline'
   const upper=document.createElement('div')
   upper.className='haze'
-  system.prepend(film)
+  system.prepend(skyline)
   system.append(upper)
   const ring=document.createElement('div')
   ring.className='latitudes'
@@ -109,20 +109,20 @@ export function departure({stage,earth,go,notify,popup,search,share}){
        <button id="altitude" aria-pressed="false"></button></div>
     </div></section>
     <section class="atlas-streets" tabindex="-1">
-      <header><div><div class="eyebrow">${t('Scènes générées par IA · Archives photo et vidéo','AI-generated scenes · Photo and film archives','Escenas generadas por IA · Archivo de fotos y vídeos')}</div>
+      <header><div><div class="eyebrow">${t('Scènes générées par IA · Photographies d’archives','AI-generated scenes · Archive photographs','Escenas generadas por IA · Fotos de archivo')}</div>
         <h2>${t('De quel côté <em>de la rue ?</em>','Which side <em>of the street?</em>','¿A qué lado <em>de la calle?</em>')}</h2></div>
         <button class="text" data-action="random">${icon('shuffle',17)}${surprise}</button></header>
       <div class="atlas-stops">${['kyoto','rio-de-janeiro'].map((id,i)=>`<button data-street="${id}">
         <img decoding="async" alt="" src="media/cinema/${sets[id].cover}-sm.webp">
         <span>${esc(db[id].name)} · ${esc(parent(db[id]).name)}</span>
         <strong>${esc(sets[id].name)}</strong>
-        <small>${i?t('Des balcons à la plage','From the balconies to the beach','De los balcones a la playa'):t('Derrière les portes en bois','Behind the wooden doors','Tras las puertas de madera')} ${icon('arrow-up-right',19)}</small>
+        <small>${i?t('Des balcons à la plage','From the balconies to the beach','De los balcones a la playa'):t('Promenade libre · 3D ou 360°','Free walk · 3D or 360°','Paseo libre · 3D o 360°')} ${icon('arrow-up-right',19)}</small>
       </button>`).join('')}</div>
       <div class="archive-line">
         <span>${t('Les archives','The archive','El archivo')}</span>
-        <button data-archive="nishiki">${icon('play',17)} ${t('Marché de Nishiki','Nishiki Market','Mercado de Nishiki')} <small>2022</small></button>
+        <button data-archive="yasaka">${icon('image',17)} Higashiyama <small>2019</small></button>
         <button data-archive="katsura">${icon('orbit',18)} Arashiyama <small>360°</small></button>
-        <button data-archive="arpoador">${icon('play',17)} Ipanema <small>2025</small></button>
+        <button data-archive="ipanema">${icon('image',17)} Ipanema <small>2010</small></button>
       </div>
     </section>
     <div id="next-life" tabindex="-1" hidden></div>
@@ -133,7 +133,7 @@ export function departure({stage,earth,go,notify,popup,search,share}){
   const here=$('.departure')
   $$('[data-archive]',stage).forEach(btn=>btn.onclick=()=>{
     const doc=btn.dataset.archive
-    go('place',doc==='arpoador'?'rio-de-janeiro':'kyoto',false,{scene:'street',stand:doc==='nishiki'?2:0,doc})
+    go('place',doc==='ipanema'?'rio-de-janeiro':'kyoto',false,{scene:'street',stand:doc==='katsura'?5:0,doc})
   })
   $('.big-sky').append(system)
   const tools=$('#tools')
@@ -275,8 +275,8 @@ export function departure({stage,earth,go,notify,popup,search,share}){
     firstStill=null
     const install=()=>{
       if(dead||request!==token)return
-      const old=film.lastElementChild
-      film.append(img)
+      const old=skyline.lastElementChild
+      skyline.append(img)
       active=k
       here.dataset.edition=key
       if(!start){
@@ -355,7 +355,7 @@ export function departure({stage,earth,go,notify,popup,search,share}){
     dead=true;tear?.();stop?.()
     clearTimeout(timer);cancelAnimationFrame(raf);travel?.cancel()
     clearTimeout(removeStill);ready.disconnect();still.remove()
-    ring.remove();film.remove();upper.remove()
+    ring.remove();skyline.remove();upper.remove()
     pins.replaceChildren()
   }}
 }
