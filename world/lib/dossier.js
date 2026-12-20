@@ -84,7 +84,24 @@ const tabs={
   cost:archive
 }
 export function dossier({stage,current:p,go,popup,notify}){
-  let tab='overview',stopEvening
+  const scene=new URL(location.href).searchParams.get('scene')
+  if(scene==='trial'){
+    const pending=document.createElement('span')
+    pending.className='loading'
+    pending.textContent='WiggMap…'
+    stage.replaceChildren(pending)
+    let dispose
+    document.body.classList.add('in-trial')
+    import('./trial.js').then(({trial})=>{
+      if(pending.isConnected)dispose=trial({stage,current:p,go})
+    }).catch(err=>{
+      if(!pending.isConnected)return
+      console.error(err)
+      pending.innerHTML='<a href="">'+t('Réessayer','Retry','Reintentar')+'</a>'
+    })
+    return ()=>{document.body.classList.remove('in-trial');dispose?.()}
+  }
+  let tab=scene==='move-in'?'move':'overview',stopEvening
   const eveningState={}
   const near=parent(p).children.filter(k=>k!==p)
   const src=`<button class="text" data-action="about">${icon('info',15)}${estimate} · ${esc(p.updated||(!p.lead?'2026-03-17':n.source))}</button>`
@@ -120,6 +137,10 @@ export function dossier({stage,current:p,go,popup,notify}){
   })
   placeTab()
   landing(p,notify)
+  if(scene==='move-in'){
+    $('[data-tab=move]').focus({preventScroll:true})
+    $('#tabs').scrollIntoView({block:'start',behavior:'instant'})
+  }
   return ()=>{stopEvening?.();endVista()}
 
   function openTab(key){

@@ -122,13 +122,15 @@ function counter(route,idx){
   if(!route.trip)return ''
   return `<button class="chapter-name" data-nav="crossings">${icon('route',17)}<span>${routeNames[route.trip]}</span> ${two(idx+1)} / ${two(route.ids.length)}</button>`
 }
+export const defaultCity=p=>p.zone?p:db[({japan:'kyoto',brazil:'rio-de-janeiro',portugal:'lisbon',france:'paris'})[p.id]]||p.children[0]
+const tryHere=t('Une journée d’essai','Try a day here','Un día de prueba')
 export function vista(p,{go,popup,notify}){
   const node=$('#vista')
   const theme=family(p),q=parent(p)
   const route=sequence(p),idx=route.ids.indexOf(p.id),explicit=activeTrip(p)
   const next=route.ids[idx+1]||(!explicit?route.ids[0]:null)
   const info=graphic(p)
-  const child=p.zone?p:db[({japan:'kyoto',brazil:'rio-de-janeiro',portugal:'lisbon',france:'paris'})[p.id]]||p.children[0]
+  const child=defaultCity(p)
   const short=Array.from(p.name).length
   const art=p.zone?`<canvas class="view-print" aria-hidden="true"></canvas><div class="portrait-inset">${photo(p,'',true)}</div>`:photo(p,'view-landscape',true)
   node.dataset.theme=theme
@@ -146,8 +148,9 @@ export function vista(p,{go,popup,notify}){
       <div class="view-headline"><h1>${esc(p.name)}</h1>${p.zone?'':seal(p,theme)}</div>
       ${scenes[p.id]?`<p class="verse">${scenes[p.id]}</p>`:''}
       <div class="view-actions flex">
-        <button id="to-atlas" class="cta">${guide} ${icon('arrow-down',17)}</button>
-        <button class="pill" data-relief="${p.id}">${icon('mountain-snow',19)}${reliefTitle}</button>
+        <button id="to-trial" class="cta">${tryHere} ${icon('arrow-right',17)}</button>
+        <button id="to-atlas" class="pill" aria-label="${guide}"><span>${guide}</span><b>Atlas</b> ${icon('arrow-down',17)}</button>
+        <button class="pill" data-relief="${p.id}" title="${reliefTitle}" aria-label="${reliefTitle}">${icon('mountain-snow',19)}<span>${reliefTitle}</span></button>
       </div>
     </div>
     <div class="view-tail">
@@ -161,6 +164,7 @@ export function vista(p,{go,popup,notify}){
   $('#next-view').onclick=()=>next?go('place',next,false,withDay(route.params)):go('crossings')
   const fly=()=>go('relief',p.id,false,withScene(explicit?.params))
   $('[data-relief]',node).onclick=fly
+  $('#to-trial').onclick=()=>go('place',p.id,false,withDay({scene:'trial'}))
   $('#to-atlas').onclick=()=>{
     const target=$('.atlas-spread')
     target.focus({preventScroll:true})

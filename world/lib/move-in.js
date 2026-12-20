@@ -2,6 +2,7 @@ import {$,$$,t,esc,icon,names as n} from './catalog.js'
 import {money} from './facts.js'
 import {plan,budget,spending,int} from './plan.js'
 import {simulate} from './arrival.js'
+import {trialFor,estimateTrial,trialUnits} from './trial-model.js'
 
 // Drafts last only for this open document. Never persist financial data.
 const drafts=new Map()
@@ -51,6 +52,10 @@ const empty=()=>({unit:plan.currency,first:30})
 export function moveIn(node,p,go){
   let draft=drafts.get(p.id)||empty()
   const b=budget(p)
+  const visit=trialFor(p.id)
+  const useLease=visit&&estimateTrial(visit).first!==null
+  const reuse=t('Remplacer le loyer et le dépôt par ma journée d’essai','Use trial day rent and deposit instead','Sustituir el alquiler y la fianza por los del día de prueba')
+  const mismatch=t('Choisis la même devise pour reprendre le bail.','Match currencies to copy the lease.','Selecciona la misma moneda para copiar el alquiler.')
   const supplied=k=>int(plan.changes[p.id]?.[k])||int(plan[k])
   const canCopyCosts=!b.missing.length&&spending.every(supplied)
   const carries=['cash','move','rent'].some(supplied)||b.incomeKnown||canCopyCosts
@@ -58,9 +63,11 @@ export function moveIn(node,p,go){
   node.innerHTML=`<section class="arrival">
     <div class="eyebrow">${arrivalTitle} · ${esc(p.name)}</div>
     <h3>${intro}</h3>
-    <div class="spread wrap"><select id="arrival-unit" aria-label="${n.budget}">${['EUR','USD','CAD','GBP','CHF','JPY'].map(k=>`<option>${k}</option>`).join('')}</select>
+    <div class="spread wrap"><select id="arrival-unit" aria-label="${n.budget}">${trialUnits.map(k=>`<option>${k}</option>`).join('')}</select>
     ${carries?`<button id="arrival-fill" class="text">${icon('arrow-down',15)}${take}</button>`:''}
     <button id="arrival-reset" class="text">${reset}</button></div>
+    ${useLease?`<button id="trial-lease" class="text">${icon('key-round',15)}${reuse} · ${visit.unit}</button>
+      <p id="lease-mismatch" class="small" hidden>${mismatch}</p>`:''}
     <p id="arrival-hint" class="small" hidden>${copied}</p>
     <div class="arrival-fields">${form}</div>
     <p class="small">${notes}</p>
@@ -86,6 +93,10 @@ export function moveIn(node,p,go){
   function read(){
     drafts.set(p.id,draft)
     draft.unit=currency.value
+    if(useLease){
+      $('#trial-lease').disabled=visit.unit!==draft.unit
+      $('#lease-mismatch').hidden=visit.unit===draft.unit
+    }
     draft.first=+firstDay.value
     $('#pay-window output').textContent=label+' '+draft.first
     const values={}
@@ -131,6 +142,11 @@ export function moveIn(node,p,go){
     firstDay.value=draft.first
     for(const r of rows)r.value=draft[r.dataset.arrival]??''
     read()
+  }
+  if(useLease)$('#trial-lease').onclick=()=>{
+    draft.rent=visit.rent
+    draft.deposit=visit.deposit
+    fill()
   }
   $('#arrival-reset').onclick=()=>{draft=empty();fill()}
   if(carries)$('#arrival-fill').onclick=()=>{
