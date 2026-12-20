@@ -13,7 +13,7 @@ with sync_playwright() as pw:
         page.goto('http://localhost:3000/world/?view=saved')
         page.wait_for_selector('.notebook')
         page.evaluate("""async id=>{
-          const {sets,cameraAt}=await import('./lib/street-places.js')
+          const {sets,cameraAt}=await import('./lib/legacy-cameras.js')
           const {district}=await import('./lib/walk-mesh.js')
           const {camera}=await import('./lib/walk-light.js')
           const canvas=document.createElement('canvas'),rio=id!=='kyoto'

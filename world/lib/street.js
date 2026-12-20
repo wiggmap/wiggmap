@@ -4,6 +4,7 @@ import {quiet,score} from './wind.js'
 import {streetNotes} from './street-notes.js'
 import {cityWindow} from './window-city.js'
 import {sequence} from './film-journey.js'
+import {sets} from './street-places.js'
 import {documentary} from './documentary.js'
 import {gallery} from './projection.js'
 
@@ -38,7 +39,6 @@ export function street({mount,p,go,notify,share,popup,puzzle}){
   const back=puzzle?t('Répondre','Guess','Responder'):p.name
   const ctrl=key=>$('[data-st="'+key+'"]',mount)
   const gameTitle=t('Où es-tu ?','Where are you?','¿Dónde estás?')
-  const film=p.id==='kyoto'
   mount.dataset.render='cinema'
   mount.innerHTML=`<div class="cinema" data-city="${p.id}">
     <div class="cn-scape" tabindex="0" role="group" aria-label="${drag}"></div>
@@ -82,7 +82,7 @@ export function street({mount,p,go,notify,share,popup,puzzle}){
     <div class="cn-reveal">${btn('show','shrink',focus)}</div>
   </div>`
   const host=$('.cinema',mount),scape=$('.cn-scape',host),pins=$('.cn-points',host)
-  const sound=score(mount,p,film?'ink':'cove',notify)
+  const sound=score(mount,p,sets[p.id].score,notify)
   const tick=()=>{
     if(puzzle||dead)return
     $('time',host).textContent=clock(p.zone)

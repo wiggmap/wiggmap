@@ -1,5 +1,6 @@
 import {$,$$,icon,esc,lang,t,names as n} from './catalog.js'
 import {lens} from './lens.js'
+import {programs} from './documentary.js'
 const formats={photo:t('Photo','Photo','Foto'),panorama:'360°',video:t('Film','Film','Vídeo')}
 const label=t('Images d’archives','Archive footage','Imágenes de archivo')
 const art=t('Image générée par IA','AI-generated image','Imagen generada por IA')
@@ -13,15 +14,16 @@ const hint=t('Fais glisser ou utilise les flèches','Drag or use the arrow keys'
 const targetLink='target="_blank" rel="noopener noreferrer"'
 const ctr=(id,glyph,text)=>`<button class="cn-disk" data-doc-action="${id}" title="${text}" aria-label="${text}">${icon(glyph,18)}</button>`
 const unavailable=t('Lecture indisponible. Consulte l’original ci-dessous.','Playback unavailable. Open the original below.','Contenido no disponible. Abre el original abajo.')
-const reelName=t('Kyoto en cinq plans','Kyoto in five shots','Kioto en cinco planos')
-const reel=['sagano','fushimi','nishiki','sanjo','kamogawa']
-const reelLabel=t('Lire les cinq plans','Play all five','Ver los cinco planos')
+const reelLabel=t('Lire la sélection','Play selection','Ver la selección')
 
 // The gallery is summoned, never prefetched. No remote origin receives the
 // viewer's IP address until they explicitly follow a publisher's link.
 export function gallery({mount,files,scene,target,share,p,cityWindow,onDismiss,day=false,stand=0,playClip=false}){
   let scope,closed=false,wide=false,release,deepLink,running=false
-  const cuts=reel.map(id=>files.find(f=>f.id===id)).filter(Boolean)
+  const program=programs[p.id]
+  const cuts=(program?.cuts||[]).map(id=>files.find(f=>f.id===id&&f.type==='video'))
+  const projection=cuts.length>0&&cuts.every(Boolean)
+  const panorama=files.find(f=>f.type==='panorama')
   const root=document.createElement('dialog')
   root.className='cn-doc'
   root.setAttribute('aria-label',label)
@@ -33,9 +35,9 @@ export function gallery({mount,files,scene,target,share,p,cityWindow,onDismiss,d
   <div class="cn-room">
     <article>
       <div class="cn-screen"></div>
-      ${cuts.length===5?`<div class="cn-program">
-        <button data-doc-action="roll"></button>
-        <button data-doc-action="sphere">${icon('orbit',17)} Arashiyama · 360°</button>
+      ${projection||panorama?`<div class="cn-program">
+        ${projection?'<button data-doc-action="roll"></button>':''}
+        ${panorama?`<button data-doc-action="sphere">${icon('orbit',17)} ${esc(panorama.place)} · 360°</button>`:''}
       </div>`:''}
       <div class="cn-credits" aria-live="polite"></div>
     </article>
@@ -75,7 +77,7 @@ export function gallery({mount,files,scene,target,share,p,cityWindow,onDismiss,d
       if(item.ariaPressed==='true')item.scrollIntoView({block:'nearest',inline:'nearest'})
     })
     // Only compare two views of the same subject. No geometric registration.
-    const pair=(f.id==='yasaka'&&scene.key==='lane')||(f.id==='ipanema'&&scene.key==='beach')
+    const pair=f.type==='photo'&&scene.compare===f.id
     const sphere=f.type==='panorama',film=f.type==='video'
     screen.dataset.format=f.type
     screen.dataset.file=f.id
@@ -96,14 +98,14 @@ export function gallery({mount,files,scene,target,share,p,cityWindow,onDismiss,d
       media.onplay=()=>{stamp.hidden=false}
       media.onended=()=>{if(wide)zoom(false)}
     }
-    if(cuts.length===5){
+    if(panorama)acts('sphere').hidden=sphere
+    if(projection){
       const current=cuts.indexOf(f)
       const button=acts('roll')
-      button.innerHTML=play?icon('x',16)+t('Arrêter la suite','Stop sequence','Detener la serie')+' · '+(current+1)+'/5':
-        icon('play',16)+reelName+' · 43 s'
+      button.innerHTML=play?icon('x',16)+t('Arrêter la suite','Stop sequence','Detener la serie')+' · '+(current+1)+'/'+cuts.length:
+        icon('play',16)+esc(program.label[lang])+' · '+program.seconds+' s'
       button.ariaPressed=String(play)
       button.title=play?button.textContent:reelLabel
-      acts('sphere').hidden=sphere
       if(play){
         media.onended=()=>{
           if(!running||!media.isConnected)return
@@ -111,7 +113,7 @@ export function gallery({mount,files,scene,target,share,p,cityWindow,onDismiss,d
           else{
             running=false
             zoom(false)
-            button.innerHTML=icon('rotate-ccw',16)+t('Revoir les cinq plans','Replay all five','Repetir los cinco planos')
+            button.innerHTML=icon('rotate-ccw',16)+t('Revoir la sélection','Replay selection','Repetir la selección')
             button.title=button.textContent
             button.ariaPressed='false'
           }
@@ -176,7 +178,7 @@ export function gallery({mount,files,scene,target,share,p,cityWindow,onDismiss,d
         if(running)update(files.find(f=>f.id===screen.dataset.file))
         else update(cuts[0],true)
         break
-      case 'sphere':update(files.find(f=>f.id==='katsura'));break
+      case 'sphere':update(panorama);break
       case 'pair':compare();break
       case 'close':exit();break
       case 'link':

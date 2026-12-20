@@ -1,4 +1,5 @@
 import {t} from './catalog.js'
+import {sets} from './street-places.js'
 
 // Only normalized points in the artwork. A cut never implies physical adjacency.
 // The optional last key picks the nearest documentary counterpoint by subject.
@@ -49,7 +50,7 @@ const films={
 }
 export function sequence(city){
   return films[city].map(([key,title,area,time,focus,line,points,archive])=>{
-    const file='media/cinema/'+(city==='kyoto'?'kyoto':'rio')+'-'+key
-    return {key,title,area,time,focus,line,points,archive,src:file+'.webp',thumb:file+'-sm.webp'}
+    const file='media/cinema/'+sets[city].back+'-'+key
+    return {key,title,area,time,focus,line,points,archive,compare:sets[city].compare?.[key],src:file+'.webp',thumb:file+'-sm.webp'}
   })
 }

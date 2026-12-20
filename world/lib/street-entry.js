@@ -1,6 +1,6 @@
 import {$,db,parent,esc,t,icon} from './catalog.js'
 
-import {walkable as ids,hasStreet} from './street-places.js'
+import {sets,walkable as ids,hasStreet} from './street-places.js'
 export const supported=p=>hasStreet(p?.id)
 export const walk=(go,p)=>go('place',p.id,false,{scene:'street'},true)
 export const skipLabel=t('Aller dans la rue','Go to street','Ir a la calle')
@@ -25,7 +25,7 @@ export function streetEntry(container,p,popup,go,global=false){
       'Descend from space or start in the street. AI illustrations and archival material are labelled separately.',
       'Desciende desde el espacio o empieza en la calle. Las ilustraciones de IA y los archivos se identifican por separado.')}</p>
       ${choices.map(city=>`<section class="street-choice">
-        <img alt="" src="media/cinema/${city.id==='kyoto'?'kyoto-lane':'rio-beach'}.webp">
+        <img alt="" src="media/cinema/${sets[city.id].cover}.webp">
         <div><small>${esc(parent(city).name)}</small><h3>${esc(city.name)}</h3></div>
         <div class="flex">
           <button class="pill" data-flyin="${city.id}">${icon('play',16)}${t('Descente','Fly in','Descenso')}</button>

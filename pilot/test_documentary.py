@@ -3,6 +3,7 @@ import threading
 import unittest
 from http.client import HTTPConnection
 from shutil import which
+from urllib.parse import unquote
 from playwright.sync_api import sync_playwright
 from server import Handler, ROOT, Server
 
@@ -66,6 +67,9 @@ class Documentary(unittest.TestCase):
             page.route(base+'archive-test', lambda r:r.fulfill(content_type='text/html', body='<!doctype html><body>'))
             page.goto(base+'archive-test')
             docs = page.evaluate("async ()=>(await import('./lib/documentary.js')).documentary")
+            programs = page.evaluate("async ()=>(await import('./lib/documentary.js')).programs")
+            durations = {}
+            register = (ROOT / 'project-brain/documents-visuels.md').read_text()
             self.assertEqual(len(set(d['id'] for d in docs)), len(docs))
             self.assertEqual({d['type'] for d in docs}, {'video', 'photo', 'panorama'})
             for doc in docs:
@@ -74,6 +78,12 @@ class Documentary(unittest.TestCase):
                         self.assertTrue(all(doc[key][lang] for lang in ('fr','en','es')))
                     self.assertTrue(doc['url'].startswith('https://commons.wikimedia.org/wiki/File:'))
                     self.assertTrue(doc['licenseUrl'].startswith('https://creativecommons.org/'))
+                    row = next((s for s in register.splitlines()
+                                if s.startswith('| [') and unquote(doc['url']) in unquote(s)), None)
+                    self.assertIsNotNone(row, doc['url'])
+                    for field in ('author','date','license','licenseUrl'):
+                        self.assertTrue(doc[field])
+                        self.assertIn(doc[field], row)
                     width, height = page.evaluate("""async src=>{
                         const img=new Image()
                         img.src=src
@@ -107,7 +117,14 @@ class Documentary(unittest.TestCase):
                         }
                     }""", doc['src'])
                     self.assertGreater(duration, 0)
+                    durations[doc['city'],doc['id']] = duration
                     self.assertAlmostEqual(played, duration/2, places=2)
+            for city, program in programs.items():
+                with self.subTest(program=city):
+                    self.assertTrue(all(program['label'][lang] for lang in ('fr','en','es')))
+                    self.assertEqual(len(set(program['cuts'])),len(program['cuts']))
+                    length = sum(durations[city,cut] for cut in program['cuts'])
+                    self.assertEqual(round(length),program['seconds'])
             browser.close()
 
 if __name__ == '__main__':

@@ -1,5 +1,7 @@
 # WiggLife · Une journée ailleurs
 
+> Pour l’expérience narrative à Kyoto, Bangkok et Rio, voir [Une heure à toi dans le pilote cinéma](cinema.md). Cette note décrit les outils complémentaires de calendrier et de rythme de vie.
+
 Édition du 19 décembre 2026 sur `codex/atlas-connect`, dans la continuité de [Une planète. Mille vies.](profondeur.md). Le point de départ de cette édition est `5e297a8`. Les pages historiques, les tables d’origine, les comptes de production et le référencement restent inchangés.
 
 **Que veux-tu retrouver dans ta vie si tu changes de ville ?** Une promenade, la sortie d’école, du temps pour écrire, l’appel du dimanche. La comparaison part d’une semaine que l’on peut décrire. Elle permet de constater ce que deux décisions en apparence favorables changent l’une pour l’autre.

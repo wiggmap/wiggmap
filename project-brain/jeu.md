@@ -1,11 +1,13 @@
 # WiggGame, les cinq escales
 
+> Le [pilote cinéma](cinema.md) ouvre désormais [Hors champ](http://localhost:3000/world/?view=game&lang=fr). [Face à face](http://localhost:3000/world/?view=game&lang=fr&challenge=five) et les expériences historiques restent accessibles dans les autres jeux.
+
 ## Parcours à essayer
 
 Le premier parcours sur ordinateur et mobile montrait une difficulté de compréhension. On arrivait devant un globe, alors que le jeu demandait de déduire une position à partir d’une illustration et d’indices. Sur petit écran, la consigne arrivait après le globe et la scène. Les cinq comparaisons étaient cachées dans une fenêtre secondaire.
 
-- [Face à face](http://localhost:3000/world/?view=game&lang=fr) commence par une question et deux images cliquables. Après chaque réponse, lire les deux valeurs, ouvrir la méthode, continuer ou partir explorer la ville. La dernière manche permet de reprendre la date du jeu dans WiggLife. À la fin du parcours, choisir une des cinq escales pour y passer une journée.
-- [Depuis Kyoto](http://localhost:3000/world/?view=game&lang=fr&id=kyoto) ouvre une variante. L’itinéraire commence par un duel de proximité depuis le repère choisi. Pour les pays, le départ est le point de l’atlas, sans calcul aux frontières.
+- [Face à face](http://localhost:3000/world/?view=game&lang=fr&challenge=five) commence par une question et deux images cliquables. Après chaque réponse, lire les deux valeurs, ouvrir la méthode, continuer ou partir explorer la ville. La dernière manche permet de reprendre la date du jeu dans WiggLife. À la fin du parcours, choisir une des cinq escales pour y passer une journée.
+- [Depuis Kyoto](http://localhost:3000/world/?view=game&lang=fr&id=kyoto&challenge=five) ouvre une variante. L’itinéraire commence par un duel de proximité depuis le repère choisi. Pour les pays, le départ est le point de l’atlas, sans calcul aux frontières.
 - [Carte mystère](http://localhost:3000/world/?view=game&lang=fr&challenge=post) demande de retrouver la ville d’origine d’une carte partiellement masquée. Une erreur élimine la réponse et découvre une partie de l’illustration avec un indice. Les indices peuvent aussi être demandés librement. Les quatre villes sont de pays différents, sans langue nationale commune dans la classification, et séparées d’au moins quatre degrés de latitude. L’enquête peut se résoudre à partir des informations écrites.
 - [Signal](http://localhost:3000/world/?view=game&lang=fr&challenge=signal) garde le jeu sur globe et sa recherche au clavier. Le but est de s’approcher à 350 km ou moins en cinq essais. Les anciens liens directs de Signal avec la date dans `challenge` restent valables.
 

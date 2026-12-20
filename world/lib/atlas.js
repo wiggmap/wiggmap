@@ -2,7 +2,7 @@
 // displays a country-level observation, never a proxy value for a city.
 import {$,t,icon,esc,names as n,db,cities,countries,parent,saved,mark,byValue,lang} from './catalog.js'
 import {citation,latest,label,signal,ref,missing} from './facts.js'
-import {walkable,hasStreet} from './street-places.js'
+import {sets,walkable,hasStreet} from './street-places.js'
 
 const previous=t('Lieu précédent','Previous place','Lugar anterior')
 const next=t('Lieu suivant','Next place','Lugar siguiente')
@@ -18,7 +18,7 @@ const tips={
   'rio-de-janeiro':t('Quitte le sable d’Ipanema pour les rues du quartier.','Step off the sand at Ipanema and into the neighbourhood.','Deja atrás la arena de Ipanema y entra en las calles del barrio.')
 }
 const marker=(key,symbol,title)=>`<button class="round" data-atlas="${key}" title="${title}" aria-label="${title}">${icon(symbol,18)}</button>`
-const frames={kyoto:'kyoto-lane','rio-de-janeiro':'rio-beach',bangkok:'bangkok-street'}
+const frames={...Object.fromEntries(walkable.map(id=>[id,sets[id].cover])),bangkok:'bangkok-street'}
 const collage=p=>frames[p.id]?`<img alt="" class="xp-backdrop" src="media/cinema/${frames[p.id]}.webp">`:''
 const nameSize=p=>Math.max(6, ...p.name.split(/[\s-]/).map(s=>s.length))
 const priceKey=['food','travel','fun','prices']

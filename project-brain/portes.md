@@ -1,5 +1,7 @@
 # Du globe à la rue · 20 décembre 2026
 
+> Archive du prototype 3D `faa3b22`. Le [pilote cinéma](cinema.md) le remplace sur les mêmes adresses. Les anciennes commandes de déplacement et les vues 3D exportées décrites ici sont historiques.
+
 **Une planète. Mille vies. Laquelle est la tienne ?**
 
 Le test décisif est le retour des courses. En voyant la pente dans le paysage, est-ce que je pense à l’escalier qui me séparerait de chez moi avec deux sacs à porter ? À Higashiyama, le carnet propose de mesurer ce trajet sur place. À Ipanema, il propose de revenir le mardi sur le front de mer que l’on a aimé un dimanche. La promenade doit faire naître une question que le voyageur peut résoudre.

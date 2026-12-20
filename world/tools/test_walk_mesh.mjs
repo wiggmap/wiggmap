@@ -1,7 +1,7 @@
 // Static facts about the two illustrations, their cameras and their mobility.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {sets,cameraAt,shotLink,restoreShot,walkable} from '../lib/street-places.js'
+import {sets,cameraAt,shotLink,restoreShot,walkable} from '../lib/legacy-cameras.js'
 import {district,clear} from '../lib/walk-mesh.js'
 import {look} from '../lib/walk-light.js'
 

@@ -4,6 +4,7 @@ import {crossingsTitle,two} from './crossings.js'
 import {family} from './vista.js'
 import {score} from './wind.js'
 import {evening} from './evening.js'
+import {sets} from './street-places.js'
 
 const scenes=[
   ['kyoto','kyoto',20,113,'Asia/Tokyo'],
@@ -112,9 +113,9 @@ export function departure({stage,earth,go,notify,popup,search,share}){
         <h2>${t('De quel côté <em>de la rue ?</em>','Which side <em>of the street?</em>','¿A qué lado <em>de la calle?</em>')}</h2></div>
         <button class="text" data-action="random">${icon('shuffle',17)}${surprise}</button></header>
       <div class="atlas-stops">${['kyoto','rio-de-janeiro'].map((id,i)=>`<button data-street="${id}">
-        <img decoding="async" alt="" src="media/cinema/${i?'rio-beach':'kyoto-lane'}-sm.webp">
+        <img decoding="async" alt="" src="media/cinema/${sets[id].cover}-sm.webp">
         <span>${esc(db[id].name)} · ${esc(parent(db[id]).name)}</span>
-        <strong>${i?'Ipanema':'Higashiyama'}</strong>
+        <strong>${esc(sets[id].name)}</strong>
         <small>${i?t('Des balcons à la plage','From the balconies to the beach','De los balcones a la playa'):t('Derrière les portes en bois','Behind the wooden doors','Tras las puertas de madera')} ${icon('arrow-up-right',19)}</small>
       </button>`).join('')}</div>
       <div class="archive-line">

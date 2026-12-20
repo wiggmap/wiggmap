@@ -9,6 +9,15 @@ const resized=tr('Redimensionnement et conversion WebP.','Resized and converted 
 const excerpt=tr('Extrait muet en MP4 et affiche WebP.','Silent MP4 excerpt and WebP poster.','Fragmento sin sonido en MP4 y carátula WebP.')
 const cropped=tr('Extrait muet recadré en MP4 et affiche WebP.','Cropped silent MP4 excerpt and WebP poster.','Fragmento recortado sin sonido en MP4 y carátula WebP.')
 
+// Cuts are individual works. Dates and licences must remain visible.
+export const programs={
+  kyoto:{
+    cuts:['sagano','fushimi','nishiki','sanjo','kamogawa'],
+    label:tr('Kyoto en cinq plans','Kyoto in five shots','Kioto en cinco planos'),
+    seconds:43
+  }
+}
+
 export const documentary=[
   {
     id:'kamogawa',city:'kyoto',place:'Kamo',type:'video',

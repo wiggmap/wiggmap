@@ -30,11 +30,34 @@ def setup(b,width,height):
     p.on('pageerror',lambda e: errors.append(str(e)))
     return p
 
+def registry(p):
+    stops=p.evaluate("""async()=>{
+      const {sets,walkable}=await import('./lib/street-places.js')
+      const {sequence}=await import('./lib/film-journey.js')
+      const {documentary}=await import('./lib/documentary.js')
+      return walkable.map(id=>[id,sets[id],sequence(id),
+        Object.fromEntries(documentary.filter(a=>a.city===id).map(a=>[a.id,a.type]))])
+    }""")
+    root=Path(__file__).resolve().parents[1]
+    for city,info,scenes,files in stops:
+        keys={s['key'] for s in scenes}
+        assert len(keys)==len(scenes) and scenes[0]['src']=='media/cinema/'+info['cover']+'.webp'
+        for s in scenes:
+            assert s['title'] and s['line'] and s['archive'] in files,(city,s)
+            if s.get('compare'):assert files[s['compare']]=='photo'
+            for image in ('src','thumb'):
+                assert (root/s[image]).is_file(),s[image]
+            for x,y,action,label in s['points']:
+                assert 0<=x<=1 and 0<=y<=1 and label
+                assert action in keys|{'culture','living','transit','day','film'},(city,s,action)
+                if action=='film':assert files[s['archive']]=='video'
+
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=which('chromium'),args=['--disable-webgl'])
     p=setup(b,1366,768)
     p.goto(base+'?lang=fr&lite')
     p.wait_for_selector('#planet[data-engine]')
+    registry(p)
     assert not p.evaluate("performance.getEntriesByType('resource').some(r=>r.name.includes('media/documentary'))")
     p.click('#keep-going')
     p.wait_for_function("""()=>[...document.querySelectorAll('.atlas-stops img')].every(i=>
