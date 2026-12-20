@@ -149,6 +149,8 @@ class World(unittest.TestCase):
     def test_daily_and_passport(self):
         p=self.page
         p.goto(BASE+'lang=fr&view=game&lite')
+        p.wait_for_selector('[data-choice]')
+        p.click('[data-mode=signal]')
         p.wait_for_selector('#attempt')
         key=p.evaluate("""async()=>{
           const {cities}=await import('./lib/catalog.js')
@@ -165,12 +167,12 @@ class World(unittest.TestCase):
             p.click('[data-choice="0"]')
             p.wait_for_selector('#comparePair')
             p.click('#more')
-        p.keyboard.press('Escape')
+        p.wait_for_selector('.play-finish')
         p.click('#journal')
         p.wait_for_selector('#trails')
         self.assertEqual(p.locator('#trails [data-open]').count(),5)
         p.wait_for_selector('.stamp')
-        self.assertEqual(p.get_attribute('.stamp','data-open'),key)
+        self.assertIn(key,p.locator('.stamp').evaluate_all("nodes=>nodes.map(el=>el.dataset.open)"))
     def test_stories_and_work(self):
         p=self.page
         p.goto(BASE+'lang=fr&lite')
