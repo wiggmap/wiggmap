@@ -6,6 +6,7 @@ export {itinerary}
 
 const games={
   five:t('Face à face','Head to head','Cara a cara'),
+  light:t('Soleil','Sunlight','Sol'),
   post:t('Carte mystère','Mystery postcard','Postal misteriosa'),
   signal:t('Signal','Signal','Señal')
 }
@@ -33,9 +34,11 @@ function edition(){
   const q=new URLSearchParams(location.search)
   const raw=q.get('challenge')||'five'
   const [mode,id]=raw.split('.')
+  const [flight,extra]=(id||'').split('_')
   const today=dayKey(),type=Object.hasOwn(games,mode)?mode:'signal'
   // Preserve previous Signal links with a plain date or free-play seed.
   const key=type!==mode&&/^[0-9a-z-]{1,14}$/.test(raw)?raw:
+    type==='light'?(safeDate(flight)?flight+(/^r[0-9a-z]{1,7}$/.test(extra)?'_'+extra:''):today):
     safeDate(id)||/^r[0-9a-z]{1,7}$/.test(id)?id:today
   const origin=type==='five'?db[q.get('id')]:null
   return {type,key,today,origin,official:key===today&&!origin}
@@ -69,7 +72,7 @@ const book=()=>icon('ticket-check',19)+`<span>${n.passport}</span><b>${stamps().
 function nav(game){
   return `<div class="game-nav"><div class="play-name">${icon('gamepad-2',24)}WiggGame</div>
     <div class="game-links">${Object.entries(games).map(([k,name])=>`<button data-mode="${k}" ${k===game.type?'aria-current="page"':''}>
-      ${icon(({five:'arrow-left-right',post:'mail',signal:'radar'})[k],17)}${name}</button>`).join('')}</div>
+      ${icon(({five:'arrow-left-right',light:'sun',post:'mail',signal:'radar'})[k],17)}${name}</button>`).join('')}</div>
     <div class="game-tools"><button data-nav="saved" aria-label="${n.passport}" id="game-book">${book()}</button>
       <button id="challenge" aria-label="${friend}" title="${friend}">${icon('share-2',19)}</button></div></div>`
 }
@@ -85,6 +88,22 @@ export function game(api){
   if(game.type==='signal')return signal(game)
   stage.innerHTML=`<section id="play">${nav(game)}<div id="play-body"></div></section>`
   controls(game)
+  if(game.type==='light'){
+    const el=$('#play-body')
+    el.setAttribute('aria-busy','true')
+    import('./game-light.js').then(({sunGame})=>{
+      if(!el.isConnected)return
+      el.removeAttribute('aria-busy')
+      const next=()=>play('light',game.key.slice(0,10)+'_'+randomKey())
+      sunGame({el,game,api,award,book,restore:memory(game),save:save=>memory(game,save),next,playAction:playAction(game)})
+    }).catch(()=>{
+      if(!el.isConnected)return
+      el.removeAttribute('aria-busy')
+      el.innerHTML=`<button id="sky-refresh" class="pill">${t('Réessayer','Retry','Reintentar')}</button>`
+      $('#sky-refresh').onclick=()=>location.reload()
+    })
+    return
+  }
   if(game.type==='post')return postcard(game)
   duel(game)
 }
@@ -210,9 +229,11 @@ function duel(game){
       <div class="arrival-book">${stops.map(({target:p},i)=>`<button data-live="${p.id}">${photo(p)}<i>${icon(won(i)?'check':'x',17)}</i>
         <span>${esc(p.name)} ${icon('arrow-up-right',17)}</span></button>`).join('')}</div>
       <div class="wrap"><button id="again" class="cta">${icon('shuffle',18)}${another}</button>
+        <button id="play-sun" class="pill">${icon('sun',18)}${t('Un seul soleil','One sun','Un solo sol')}</button>
         <button class="pill" id="rival">${icon('share-2',18)}${friend}</button>
         <button class="text" data-nav="saved">${n.passport} ${icon('arrow-right',16)}</button></div></section>`
     $('#again').onclick=()=>play('five',randomKey())
+    $('#play-sun').onclick=()=>play('light')
     $('#rival').onclick=()=>sharePage(game)
     if(focus){$('h1',el).focus({preventScroll:true});window.scrollTo(0,0)}
   }

@@ -47,3 +47,34 @@ Le 20 décembre 2026, sur Chromium avec écrans émulés, deux passes complètes
 Après correction du tirage, les 366 éditions de 2028 couvrent 68 villes mystères et les 32 suites possibles de réponses gauche ou droite. Le test vérifie les dix villes distinctes et l’absence d’égalité pour chaque édition. Les 237 repères ont aussi été testés comme point de départ le 4 avril 2028. Les deux tests historiques sont passés après adaptation à la nouvelle navigation.
 
 Ce contrôle ne remplace ni une recette sur téléphones physiques et lecteurs d’écran ni des séances avec des joueurs. Le plaisir de jeu, la compréhension spontanée et le retour volontaire le lendemain restent à mesurer. Les droits de diffusion des illustrations du dépôt restent à confirmer avant publication.
+
+## Deux villes. Un seul soleil.
+
+[Ouvrir Soleil](http://localhost:3000/world/?view=game&lang=fr&challenge=light). Dans [l’édition du 20 décembre 2026](http://localhost:3000/world/?view=game&lang=fr&challenge=light.2026-12-20), faire reculer le soleil de 11 h à 9 h à New York. La nuit devient jour à La Canée. Les deux personnes peuvent marcher de 9 h à 9 h 30 et de 16 h à 16 h 30 le 22 décembre, selon les critères ci-dessous. Le bouton « Préparer la balade » reprend cet instant dans WiggLife. On peut alors y changer les villes, créer une invitation ou exporter la balade dans son propre calendrier.
+
+### Pourquoi ce jeu
+
+Le nouvel audit des trois modes sur Chromium à 1 440 et 390 px montre que le choix visuel et les indices écrits fonctionnent dès le premier écran. Signal demande encore de descendre sous le globe sur petit écran. La mécanique proposée ici donne une place au geste et à l’expérimentation. On déplace une seule horloge, on voit les deux mondes changer et on découvre un horaire réellement partageable.
+
+- Le curseur natif s’utilise au pointeur ou avec les flèches du clavier par pas de cinq minutes. Les deux boutons latéraux avancent ou reculent de quinze minutes. Les heures locales comprennent le jour et le mois. L’indice indique un sens de déplacement et les heures de départ possibles en plus d’une bande sur le cadran.
+- Les deux horizons sont des illustrations calculées dans le navigateur à partir des reliefs du dépôt. Les changements de lumière suivent l’élévation solaire estimée. Les couleurs, les bâtiments et les astres sont stylisés. Voir les [attributions du terrain](../world/data/terrain-credits.txt).
+- Le premier arrêt dans un créneau valide attribue les tampons des deux villes s’ils manquaient. La position du curseur de l’édition du jour est enregistrée localement dans `wm:world:game-light`. Les autres parties gardent leurs propres clés.
+- Le bouton de partage envoie le défi sans réponse. Seul le lien vers la balade porte les deux villes, la date et l’instant choisis. Ouvrir ce lien n’envoie aucun message et ne crée aucun rendez-vous.
+
+### Calcul du créneau
+
+Le [module du jeu](../world/lib/game-light.js) est chargé à la demande. Les paires sont tirées dans le catalogue trilingue par identifiants stables, dans deux pays différents, à 3 800 km ou plus à vol d’oiseau. L’image initiale montre un soleil sous l’horizon dans une ville et au-dessus dans l’autre. On exige une plage commune d’au moins une heure. Le tirage cherche d’abord des plages de 60 à 210 minutes pour qu’il reste quelque chose à trouver. La durée permet plusieurs bonnes réponses.
+
+La date de la balade correspond au surlendemain de l’édition UTC dans la première ville, dans la limite du 31 décembre 2039. [Les mêmes fonctions](../world/lib/evening.js) que dans la balade réelle recherchent six tranches consécutives de cinq minutes entièrement comprises entre 8 h et 22 h et entre le lever et le coucher estimés dans chaque ville. Le curseur parcourt la durée réelle du jour civil, qui peut différer de 24 heures. Les calculs utilisent les fuseaux IANA du navigateur et les équations solaires NOAA déjà décrites. Le relief dessiné, les nuages, les obstacles, la sécurité du trajet et la disponibilité personnelle restent hors calcul.
+
+Les résultats peuvent varier si la base de fuseaux, les règles locales ou le catalogue changent. Une ancienne édition conserve son jour d’origine et peut donc proposer une balade dans le passé. WiggLife permet dans ce cas de choisir une autre date.
+
+### Recette
+
+```sh
+AXE_JS=../sources/axe.js python3 world/tools/test_game_light.py
+```
+
+La suite parcourt les versions française, anglaise et espagnole de 320 à 1 440 px. Elle teste le clavier, le glissement au pointeur, les deux rendus, les indices, les tampons, la reprise, le partage sans réponse, une autre paire et l’arrivée à la minute près dans WiggLife. Elle vérifie aussi minute par minute le début et la fin des solutions pour chacune des 366 éditions de 2028. Toutes ont une solution, avec 294 paires distinctes couvrant 76 villes et au moins sept départs possibles dans chaque édition. Les journées de 23 h et 24 h figurent dans ce tirage. Une vérification complémentaire de l’édition du 27 octobre 2023, Madrid et Melbourne, confirme les 300 positions de cinq minutes sur le jour de 25 h à Madrid.
+
+Les deux passes dans Chromium ont chacune terminé les huit contrôles axe-core des états de départ et de réussite sans violation détectée. Un contrôle tactile émulé supplémentaire à 320 et 390 px a permis d’ajuster le bouton de la balade et les noms longs sur les écrans courts. Un essai en conditions réelles reste nécessaire pour juger de la fluidité sur des téléphones modestes.
