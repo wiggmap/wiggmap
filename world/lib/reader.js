@@ -1,4 +1,4 @@
-import {lenses,focusName,readingFiles,guideSources,marker,bindLens,navigatorBar} from './reading.js'
+import {lenses,focusName,readingFiles,guideSources,marker,bindLens,bindReview,navigatorBar} from './reading.js'
 import {corrections} from './editorial.js'
 import {$, $$, names as n, lang, t, icon, esc, button, db, parent, normalize, fetchJSON, mark, store, photo, dayKey, seed} from './catalog.js'
 import {observations,thermal,bindThermal} from './facts.js'
@@ -64,7 +64,7 @@ export async function readView({stage,go,popup},archive=false){
         </aside>
         <div class="book-flow">
           <div class="origin-note">${icon('info',17)}<small>${warning}</small></div>
-          ${review?.html||''}${p?guideSources(parent(p),sources):''}
+          <div id="reading-review"></div>${review?.html||''}${p?guideSources(parent(p),sources):''}
           ${navigatorBar()}<section id="chapter">${html}</section>
           ${p?`<section class="surface" id="context"><h2>${details}</h2>${thermal(p)}${observations(p,true)}</section>`:''}
           <button data-read="${following}" class="next-read">${photo(index[following])}<span>${esc(index[following].title)}</span>${icon('arrow-right')}</button>
@@ -73,7 +73,21 @@ export async function readView({stage,go,popup},archive=false){
       <progress id="progress" max="1" value="0" aria-label="${readOn}"></progress></article>`
     if(p)bindThermal($('#context'),p)
     const chapter=$('#chapter'),sections=$$('h2,h3',chapter)
-    review?.annotate(chapter)
+    const paid=$$('a[rel~="sponsored"]',chapter)
+    if(paid.length){
+      const label=t('Lien affilié','Affiliate link','Enlace de afiliado')
+      const disclosure=t('WiggMap peut toucher une commission via les liens affiliés. Vérifie les prix, la couverture et les conditions actuelles sur le site du prestataire.',
+        'WiggMap may earn a commission through affiliate links. Check current prices, coverage and terms with the provider.',
+        'WiggMap puede recibir una comisión por los enlaces de afiliado. Consulta los precios, la cobertura y las condiciones vigentes con el proveedor.')
+      const note=document.createElement('small')
+      note.className='partner-disclosure'
+      note.textContent=disclosure
+      chapter.before(note)
+      for(const a of paid){
+        a.setAttribute('aria-label',a.textContent.trim()+' · '+label)
+        a.dataset.paid=label
+      }
+    }
     $('#contents').hidden=!sections.length
     $('#contents').onclick=()=>{
       popup(book,sections.map((el,i)=>`<button class="result" data-chapter="${i}">${esc(el.textContent)}</button>`).join(''))
@@ -90,6 +104,8 @@ export async function readView({stage,go,popup},archive=false){
       if(pos>.02)timer=setTimeout(()=>store.write('reading',{key,lang,depth:pos,title:caption}),350)
     }
     addEventListener('scroll',track,{passive:true})
+    bindReview({chapter,key,place:p?parent(p):null,patterns:reading.patterns,sources,popup,title:caption,date:article?.date})
+    review?.annotate(chapter)
     bindLens(chapter,reading.patterns)
     dispose=()=>{clearTimeout(timer);removeEventListener('scroll',track)}
   }catch{if(host.isConnected)host.innerHTML='<a href="" class="pill">'+t('Réessayer','Retry','Reintentar')+'</a>'}

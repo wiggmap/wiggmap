@@ -19,7 +19,7 @@ Le 20 décembre 2026, contrôle hors ligne sur les copies disponibles. Les nombr
 | 4 508 champs nationaux et 1 350 champs urbains historiques | Comparaison des nombres de chaque champ `value`. Parmi 297 écarts, 283 concernent des proportions religieuses souvent arrondies. Revoir séparément le salaire des médecins au Liban, la fourchette de santé privée à New York et les 12 champs numériques manquants en anglais à Salvador de Bahia. Ces trois destinations portent un avertissement dans la section chiffrée. |
 | Résumés et anciennes fiches | Le contrôle retrouve les 145 salaires incompatibles avec les résumés SEO et le loyer antérieur à la guerre au Soudan déjà écartés. Conserver le blocage de `world/lib/review.json`. Examiner `project-brain/suivi-salaires.csv` sans substituer un montant brut annuel ou un montant en parité de pouvoir d’achat à un net mensuel. |
 | Séries nationales du 19 décembre 2026 | 10 235 valeurs et 3 525 cellules absentes sur 22 indicateurs numériques et 160 pays. Pour 1 067 couples pays-indicateur, la période commune est vide. Pour 311, la dernière observation disponible tombe sur une autre période. 34 variations de prix négatives. |
-| Sources | Les 33 empreintes SHA-256 concordent avec les fichiers locaux. La recompilation isolée reproduit le manifeste et les séries, langues et 68 climatologies locales, à date de récupération constante. Le contrôle distinct de la population utilise aussi l’export CSV de la Banque mondiale. Cela vérifie la reproductibilité, sans garantir que ces éditions soient toujours les plus récentes. |
+| Sources | Les 39 empreintes SHA-256 concordent avec les fichiers locaux. La recompilation isolée reproduit le manifeste et les séries, langues et 68 climatologies locales, à date de récupération constante. Le contrôle distinct de la population utilise aussi l’export CSV de la Banque mondiale. Cela vérifie la reproductibilité, sans garantir que ces éditions soient toujours les plus récentes. |
 
 ### Vérifications éditoriales ciblées
 
@@ -60,3 +60,33 @@ Les trois traductions de [la chronique de Kyoto](/world/?lang=fr&view=reader&sto
 2. La [fiche du prix Nobel](https://www.nobelprize.org/prizes/chemistry/2002/tanaka/facts/) confirme le prix de chimie de 2002 et l’affiliation à Shimadzu à Kyoto. La chronique attribue la fondation de la société à Koichi Tanaka. [Son autobiographie](https://www.nobelprize.org/prizes/chemistry/2002/tanaka/biographical/) indique qu’il a rejoint la société en 1983 et qu’elle menait déjà des recherches avant son arrivée.
 
 Les quatre pages primaires ont été téléchargées et lues le 20 décembre 2026. La date de publication reste vide quand elle ne peut pas être établie. Les empreintes et liens figurent dans `world/data/reading-sources.json`. Le contrôle `--cache` recherche neuf extraits de preuve et vérifie que les passages concernés existent encore dans les trois traductions. Le recalcul des séries et les 33 empreintes passent ensemble. Le contrôle Chromium ciblé à 360 px en français, anglais et espagnol a confirmé les deux renvois, les quatre liens, la date et le retour du focus vers la note du forfait, sans débordement horizontal. Les autres affirmations de la chronique restent à vérifier.
+
+## Avant de décider · contrôle complémentaire du 20 décembre 2026
+
+### Parcours
+
+Dans [le guide du Portugal](/world/?lang=fr&view=reader&story=portugal), ouvrir le repère du paragraphe mentionnant le D7. Les informations sont présentées sur deux niveaux.
+
+- Un repère ambre signale un passage à confirmer. Le classement automatique recherche des termes relatifs aux permis, à la fiscalité, aux montants et aux taux. Les mentions de logement, emploi ou santé précisent la question à poser. Le système peut manquer une formulation ou retenir une mention sans risque. Une absence de balise ne prouve rien.
+- Un livre vert signale une précision sourcée à propos d’une affirmation particulière. La date de consultation est distincte de celle de publication du guide. Les rectificatifs existants restent visibles dans les chroniques.
+
+La case « Repères dans le texte » permet de suspendre les signaux pendant la lecture sans perdre la liste. La liste permet de relire le passage, de le retrouver dans l’article et d’enregistrer un mémo texte composé des extraits choisis, des questions et des sources concernées. L’application garde les choix en mémoire le temps de l’article. Le téléchargement local est volontaire. Le mémo contient des extraits non vérifiés, signalés comme tels, et mérite les mêmes précautions que le texte original.
+
+### Six nouvelles pages officielles
+
+- [Guide britannique](/world/?lang=fr&view=reader&story=united-kingdom). [GOV.UK, Skilled Worker](https://www.gov.uk/skilled-worker-visa/your-job) donne normalement le plus élevé de 41 700 £ annuels et du tarif de la profession. Le guide affiche encore 26 200 £. Lire les [exceptions](https://www.gov.uk/skilled-worker-visa/when-you-can-be-paid-less). Pour le [Graduate visa](https://www.gov.uk/graduate-visa), hors doctorat, la durée annoncée passe de deux ans à 18 mois pour les demandes déposées à compter du 1er janvier 2027. La voie doctorale dure trois ans. Les conditions de [voyage avec ETA](https://www.gov.uk/eta) dépendent du motif et de la nationalité.
+- [Your Europe, conditions des ressortissants hors UE](https://europa.eu/youreurope/citizens/travel/entry-exit/non-eu-nationals/index_en.htm), vérification indiquée sur la page du 19 août 2026. La possibilité d’un court séjour ne dispense pas automatiquement de visa. La règle générale couvre les 29 États Schengen, les règles irlandaises et chypriotes sont distinctes.
+- [Commission européenne, calculateur des courts séjours](https://home-affairs.ec.europa.eu/policies/schengen/border-crossing/short-stay-calculator_en). Le lecteur donne accès à la simulation dans 29 guides nationaux et 20 récits de ville, en français, anglais et espagnol. La détermination d’un statut individuel, les visas de durée inférieure, les titres de séjour et les régimes dérogatoires sont exclus. Un lien renvoie vers l’outil officiel.
+- Au Portugal, réutilisation de la source PORDATA déjà contrôlée pour écarter les 760 € du guide. Le salaire minimum général de 920 € en 2026 ne suffit pas à établir les exigences du D7. Les pages de l’AIMA et des affaires étrangères portugaises ont renvoyé HTTP 503. Le seuil individuel reste à confirmer au consulat.
+
+### Calcul des jours
+
+Chaque séjour est un intervalle civil fermé, dates d’entrée et de sortie incluses. Le formulaire emploie les dates du calendrier à minuit UTC et ignore les variations de durée des journées liées à l’heure d’été. Il rejette les séjours inversés, vides ou superposés. Les séjours sont triés, puis chaque journée de présence D est comptée dans la fenêtre [D − 179, D]. Le résultat affiche le maximum, la fenêtre finale ou le premier jour où le cumul dépasse 90. Une période continue de plus de 90 jours suffit à constater le dépassement. Aucun calcul de date d’admission ou d’autorisation de travailler.
+
+Les dates ne quittent pas la page et ne sont pas incluses dans les liens ou les téléchargements. Un régime d’entrée ou une décision de l’administration peut toujours être plus restrictif que le résultat numérique.
+
+### Reproduction
+
+Le contrôle `--cache` vérifie désormais 39 empreintes distinctes, les extraits documentaires de Kyoto et 14 extraits supplémentaires pour le Royaume-Uni et l’Union européenne. Les dates de publication inconnues restent nulles. En complément des commandes précédentes, exécuter `python world/tools/test_review.py ../sources/axe.js` avec le pilote local. Le test compare les résultats à un second calcul exhaustif sur 1 860 combinaisons de dates et traite séparément une journée isolée, un long intervalle, une inversion et un chevauchement.
+
+Les 795 routes ont de nouveau été parcourues dans Chromium. Les 1 860 comparaisons concordent. Les trois parcours ciblés du Portugal, du Royaume-Uni et de Kyoto ont réussi en français à 1 366 px, en espagnol à 360 px et en anglais à 768 px. Le contrôle inclut l’export réel du mémo et le retour au passage. Les six états du calculateur et de la note britannique n’ont déclenché aucune alerte axe-core WCAG A/AA sur la version contrôlée. Ces tests vérifient le calcul défini ici, sans constituer une comparaison des décisions individuelles des consulats.

@@ -18,6 +18,7 @@ with sync_playwright() as pw:
            const editorial=await fetchJSON('./data/editorial.json')
            const keys=[...Object.keys(index),...countries.map(c=>c.id)]
            const issues=[]
+           let links=0,monetized=0
            for(const key of keys){
              history.replaceState({},'','?lang='+lang+'&view=reader&story='+key)
              dispatchEvent(new PopStateEvent('popstate'))
@@ -33,6 +34,15 @@ with sync_playwright() as pw:
              const article=document.querySelector('#chapter')
              if(!ready||!article||!article.innerText.trim())issues.push([key,'empty'])
              if(document.body.scrollWidth>innerWidth)issues.push([key,document.body.scrollWidth])
+             const paid=article?.querySelectorAll('a[data-paid]')||[]
+             links+=paid.length
+             if(paid.length)monetized++
+             if(!!paid.length!==!!document.querySelector('.partner-disclosure'))issues.push([key,'disclosure'])
+             for(const a of paid){
+               if(!a.relList.contains('sponsored')||!a.getClientRects().length||
+                   !a.ariaLabel?.includes(a.dataset.paid)||!getComputedStyle(a,'::after').content.includes(a.dataset.paid))
+                 issues.push([key,'affiliate label'])
+             }
              if(document.querySelectorAll('.press-note').length!==(editorial.articles[key]?.length||0))issues.push([key,'note'])
              if(editorial.articles[key]&&!document.querySelector('.erratum'))issues.push([key,'inline'])
              for(const b of document.querySelectorAll('#stage button')){
@@ -40,10 +50,11 @@ with sync_playwright() as pw:
                if(b.dataset.read&&!index[b.dataset.read])issues.push([key,b.dataset.read])
              }
            }
-           return [keys.length,issues]
+           return [keys.length,issues,links,monetized]
         }""")
         print(lang,w,result[0],len(result[1]),result[1][:10],flush=True)
-        if result[1] or result[0]!=265:errors.append((lang,result[1][:12]))
+        print('sponsored links, documents',*result[2:],flush=True)
+        if result[1] or result[0]!=265 or result[2:]!=[17,6]:errors.append((lang,result[1][:12],result[2:]))
         page.close()
     browser.close()
 if errors:raise AssertionError(errors[:16])

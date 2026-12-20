@@ -65,7 +65,7 @@ def report(path, name, columns, rows):
             csvfile.writerow(["'" + str(v) if str(v).lstrip().startswith(('=', '+', '-', '@')) else v for v in row])
 
 
-def check_kyoto(cache):
+def check_notes(cache):
     # Require explicit source witnesses when replacing cached pages. A fresh
     # hash alone must not silently endorse a changed price or validity period.
     witnesses = {
@@ -73,6 +73,15 @@ def check_kyoto(cache):
         'kyoto-cards': ('Adult Version 1,100 yen', 'It is only usable on the day that it is activated.'),
         'kyoto-prize': ('Nobel Prize in Chemistry 2002', 'Shimadzu Corp., Kyoto, Japan'),
         'shim-bio': ('I joined Shimadzu Corporation in 1983', 'Even before I joined the company, Shimadzu'),
+        'uk-skilled': ('£41,700 per year', 'whichever is higher'),
+        'uk-exceptions': ('less than the standard salary requirement of £41,700',),
+        'uk-graduate': ('2 years if you apply on or before 31 December 2026',
+                        '18 months if you apply on or after 1 January 2027', 'it will last for 3 years'),
+        'uk-eta': ('Most visitors need an ETA or a visa', 'There are some people who do not need an ETA'),
+        'ec-visa3': ('90 days in any 180-day period', 'Depending on your nationality you may need a visa',
+                     'EU visa rules do not apply in Cyprus and Ireland'),
+        'ec-calculator': ('You must count back 180 days from each day of your stay',
+                          'If it is shorter than 90 days', 'If you hold an EU residence permit or long-stay visa'),
     }
     for filename, passages in witnesses.items():
         doc = lh.parse(cache / filename, lh.HTMLParser(encoding='UTF-8'))
@@ -82,6 +91,10 @@ def check_kyoto(cache):
     for lang in LANGS:
         body = load(f'world/library/kyoto-{lang}.json')
         assert 'Koichi Tanaka' in body and '¥700' in body, f'Reassess the Kyoto notes in {lang}'
+        folder = Path('data/details' + ('' if lang == 'en' else '-' + lang))
+        guide = load(folder / 'united-kingdom.json')['article']
+        assert '26,200' in guide and 'Graduate' in guide, f'Reassess UK notes in {lang}'
+        assert '760' in load(folder / 'portugal.json')['article'], f'Reassess D7 note in {lang}'
 
 
 def scan_sources(options):
@@ -116,7 +129,7 @@ def scan_sources(options):
             **load('world/data/reading-sources.json')['docs']}
     for filename, meta in docs.items():
         assert hashlib.sha256((cache / filename).read_bytes()).hexdigest() == meta['sha256'], filename
-    check_kyoto(cache)
+    check_notes(cache)
     with tempfile.TemporaryDirectory() as tmp:
         target = Path(tmp) / 'world/lib'
         target.mkdir(parents=True)

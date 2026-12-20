@@ -1,6 +1,7 @@
 """Compile the 315 historic chronicles to inert, semantic reading fragments.
 Preserve the public pages and their canonical URLs. No raw publisher markup,
-style, affiliate, tracking script or inline listener is passed through."""
+style, tracking script or inline listener is passed through. Exclude generic
+partner blocks, but preserve explicit sponsorship of links in the prose."""
 import json,re,html
 from pathlib import Path
 from urllib.parse import urljoin,urlsplit
@@ -36,6 +37,8 @@ def emit(node,path):
     if not isinstance(tag,str) or tag in skip or tag=='h1':return ''
     cls=set((node.get('class') or '').split())
     if cls&hidden:return ''
+    if 'aff-note' in cls and text(node) in ('Lien affilié.', 'Affiliate link.', 'Enlace de afiliado.'):
+        return '<small>'+{'fr':'Lien affilié.', 'en':'Affiliate link.', 'es':'Enlace de afiliado.'}[lang]+'</small>'
     content=html.escape(node.text or '')+''.join(emit(c,path)+html.escape(c.tail or '') for c in node)
     if not content.strip() and tag not in ['br','hr']:return ''
     if tag=='a':
@@ -46,7 +49,9 @@ def emit(node,path):
                 return f'<a href="?lang={lang}&amp;view=reader&amp;story={routes[url.path]}">{content}</a>'
             if slug in geo:return f'<a href="?lang={lang}&amp;view=place&amp;id={slug}">{content}</a>'
         elif url.scheme=='https' and url.hostname:
-            return f'<a target="_blank" rel="noopener noreferrer nofollow" href="{html.escape(url.geturl())}">{content}</a>'
+            rel='noopener noreferrer nofollow'
+            if 'sponsored' in node.get('rel','').split():rel+=' sponsored'
+            return f'<a target="_blank" rel="{rel}" href="{html.escape(url.geturl())}">{content}</a>'
         return content
     kind=tag if tag in semantic else 'div' if tag in ('section','div','aside','header','article','main') else 'span'
     if 'pq' in cls:kind='blockquote'
