@@ -4,7 +4,7 @@ import {kyotoSound} from './kyoto-sound.js'
 import {closestPlate,lightLens,lift} from './kyoto-light.js'
 import {air} from './kyoto-air.js'
 import {cast} from './kyoto-cast.js'
-import {production,places} from './kyoto-set.js'
+import {production,places,onSet} from './kyoto-set.js'
 
 const clamp=(v,l,h)=>Math.max(l,Math.min(v,h))
 const ease=v=>v*v*(3-2*v)
@@ -36,7 +36,7 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
   let raf,prev=0,tween,loading=0,generation=0,dirty=true,quality=1,frames=[],stepTime=0,retry
   const hardware=engine!=='360'&&capable()
   let is3d=engine==='3d',gpu=cinema&&(hardware||engine==='gl')
-  let light,shift,preload,weather,actors,heldFrame=false
+  let light,shift,preload,weather,actors,continuity,heldFrame=false
   const set=production()
   const saving=navigator.connection?.saveData
   const details=new Map()
@@ -66,16 +66,17 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
       return image
     }
     const high=sharper&&hd.has(p.id)
-    const film=()=>!saving&&places.includes(p.id)?get('presence/sphere').catch(()=>get('light')):get('light')
+    const film=()=>onSet(p.id)?get('crossing/sphere').catch(()=>get('light')):get('light')
     const ready=(cinema?film():high?get('hd').catch(()=>get('stills')):get('stills')).catch(()=>{cache.delete(p.id);return null})
     cache.set(p.id,ready)
     if(cache.size>(cinema||sharper?2:4))cache.delete(cache.keys().next().value)
     return ready
   }
-  function detail(plate){
+  function detail(plate,cachedOnly=false){
     if(!cinema||!plate||saving)return null
     const {key}=plate
     if(details.has(key))return details.get(key)
+    if(cachedOnly)return null
     const record={tile:null}
     record.ready=set.view(plate,record).then(tile=>record.tile=tile).catch(()=>null)
     details.set(key,record)
@@ -130,7 +131,7 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
       if(!here||token!==generation)return
       if(!img){retry=load;onError(true);return}
       if(cinema){
-        if(!saving)actors=cast(surface,lite(),motion,audio)
+        if(!saving)actors=cast(surface,lite(),motion,audio,continuity)
         try{light=lightLens(canvas,gpu,lite(),detail,actors)}
         catch{
           actors?.stop()
@@ -158,6 +159,7 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
   }
   function recover(){
     if(!here||!gpu)return
+    continuity=actors?.checkpoint()
     gpu=false;light?.stop();light=null;weather?.stop();weather=null;reset()
     onError(false,'software')
     load()
@@ -189,12 +191,20 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
   function look(delta,tilt=0){
     if(!ready||loading)return
     pose.heading=norm(pose.heading+delta);pose.pitch=clamp(pose.pitch+tilt,cinema?-.88:-1.05,1.18)
-    if(tween?.arrive)tween=null
+    if(tween?.arrive){
+      if(tween.base)tween.arrive=null
+      else tween=null
+    }
     if(tween)tween.free=true
     dirty=true;wake()
   }
   function turn(delta,pitch=pose.pitch){
+    if(tween?.street&&Math.abs(delta)===Math.PI){
+      tween.arrive=()=>turn(delta,pitch)
+      return
+    }
     if(!ready||loading||tween||Math.abs(delta)+Math.abs(pitch-pose.pitch)<.002)return
+    if(light&&Math.abs(delta)>.75)detail(closestPlate(at.id,pose.heading+delta))
     if(motion.matches){look(delta,pitch-pose.pitch);return}
     tween={from:{...pose},delta,tilt:pitch-pose.pitch,elapsed:0,duration:clamp(Math.abs(delta)*.3,.32,.82)}
     wake()
@@ -232,7 +242,9 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
     if(!here||token!==generation)return
     loading=0
     const pivot=clamp(Math.abs(delta)*.32,0,.79)
-    tween={to,base,from:{...pose},delta,elapsed:0,pivot,duration:pivot+.64,h:bearing(at,to)}
+    const street=places.includes(at.id)&&places.includes(to.id)
+    tween={to,base,from:{...pose},delta,elapsed:0,pivot,duration:pivot+(street?.84:.64),
+      street,dolly:street?distance(at,to):.84,h:bearing(at,to)}
     surface.classList.add('k-shifting')
     wake()
   }
@@ -291,12 +303,12 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
       pose.x=a.x+(b.x-a.x)*f;pose.z=a.z+(b.z-a.z)*f
       pose.y=1.56+.019*Math.sin(u*6*Math.PI)*Math.sin(u*Math.PI)
       if(tr.base){
-        // Short physical dolly on each side of an optical cut. The middle
-        // metres are not observed. Do not interpolate two people's faces.
+        // Change source at the midpoint. For the common set, both sides
+        // describe the same eye position, even when crossing a pedestrian.
         if(u>=.5&&!tr.changed){expose(tr.to,tr.base);tr.changed=true}
-        shift={h:tr.h,d:(u<.5?u:u-1)*.84}
+        shift={h:tr.h,d:(u<.5?u:u-1)*tr.dolly}
         const shutter=Math.max(0,1-Math.abs(2*u-1)*1.8)
-        surface.style.filter=shutter?`blur(${shutter*5}px) brightness(${1-shutter*.14})`:''
+        surface.style.filter=shutter?`blur(${shutter*(tr.street?2.4:5)}px) brightness(${1-shutter*(tr.street?.035:.14)})`:''
       }
     }
     if(q===1){
@@ -449,7 +461,7 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
       return canvas
     },
     hold(v){heldFrame=v;actors?.hold(v);weather?.pause(paused||v)},
-    replay(){actors?.replay()},
+    replay(heading){actors?.replay(heading)},
     pause(v){paused=v;keys.clear();weather?.pause(v||heldFrame);actors?.pause(v);prev=0;setSound(false);if(!v)wake()},
     dispose(){
       here=false;generation++;events.abort();cache.clear();obs.disconnect()

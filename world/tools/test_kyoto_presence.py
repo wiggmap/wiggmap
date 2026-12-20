@@ -40,7 +40,7 @@ def lane(browser,w,h,engine,lang,case):
       window.marks=[]
       const clear=CanvasRenderingContext2D.prototype.clearRect
       CanvasRenderingContext2D.prototype.clearRect=function(...args){
-        if(args[2]===746&&args[3]===556)marks.push(performance.now())
+        if(this.canvas.dataset?.performer==='walker')marks.push(performance.now())
         return clear.apply(this,args)
       }
     }""")
@@ -72,7 +72,7 @@ def lane(browser,w,h,engine,lang,case):
     live(group,p)
     p.keyboard.press('ArrowUp')
     reached(p,'lantern')
-    live(performer(p,'walker'),p)
+    live(performer(p,'pack'),p)
     check(p,case+'-lantern')
     p.keyboard.press('ArrowDown')
     reached(p,'start')
@@ -94,6 +94,63 @@ def lane(browser,w,h,engine,lang,case):
     live(performer(p,'potter'),p)
     check(p,case+'-potter')
     assert not errors,errors
+    p.close()
+
+def overtake(browser,w,h,engine,case):
+    p=page(browser,w,h,'no-preference')
+    p.set_default_timeout(30000)
+    start(p,street+'fr&engine='+engine)
+    roles=['walker','pack','coat']
+    performer(p,'walker')
+    p.keyboard.press('p')
+    for role in roles:
+        assert performer(p,role).get_attribute('data-side')=='back'
+    for stop in ['lantern','curtain','lattice','paper']:
+        p.keyboard.press('ArrowUp')
+        reached(p,stop)
+    if w<800:k(p,'reverse').tap()
+    else:p.keyboard.press('r')
+    p.locator('.k-bearing',has_text='180°').wait_for()
+    p.wait_for_selector('[data-detail~="paper-south"]')
+    for role in roles:
+        person=performer(p,role)
+        assert person.get_attribute('data-side')=='front'
+        ink(person)
+    check(p,case+'-reverse')
+    if engine=='gl':
+        # A re-created camera at this stop would otherwise put the cast
+        # back at their default marks and lose the held stride.
+        p.evaluate("""()=>document.querySelector('.k-scene canvas').getContext('webgl2')
+            .getExtension('WEBGL_lose_context').loseContext()""")
+        p.wait_for_selector('[data-projector=canvas][data-detail]')
+        for role in roles:
+            assert performer(p,role).get_attribute('data-side')=='front'
+        fixed=ink(performer(p,'coat'))
+        p.wait_for_timeout(300)
+        assert ink(performer(p,'coat'))==fixed
+        check(p,case+'-reverse-software')
+    p.keyboard.press('p')
+    live(performer(p,'coat'),p)
+    live(performer(p,'walker'),p)
+    p.close()
+
+def thresholds(browser):
+    p=page(browser,1100,720)
+    for stop,target,angle in [('door','curtain',90),('sill','kiln',-90)]:
+        start(p,street+'fr&engine=light&at='+stop+'&look='+str(angle))
+        actor=performer(p,'pack')
+        ink(actor)
+        assert actor.evaluate("c=>c.parentElement.style.clipPath.startsWith('polygon(')")
+        check(p,stop+'-street')
+        p.keyboard.press('r')
+        p.wait_for_selector('[data-detail~="'+stop+'"]')
+        assert p.locator('.k-actor[data-actor=pack]:not([hidden])').count()==0
+        p.keyboard.press('r')
+        ink(performer(p,'pack'))
+        go(p,target)
+        p.keyboard.press('r')
+        p.wait_for_selector('[data-detail~="'+target+'"]')
+        check(p,stop+'-return')
     p.close()
 
 def rewind(browser):
@@ -154,6 +211,9 @@ if __name__=='__main__':
         browser=pw.chromium.launch(executable_path=which('chromium'),args=['--enable-unsafe-swiftshader'])
         reduced(browser)
         rewind(browser)
+        thresholds(browser)
+        overtake(browser,1360,844,'light','desktop')
+        overtake(browser,390,844,'gl','mobile')
         lane(browser,1440,900,'light','fr','desktop')
         lane(browser,390,844,'gl','es','mobile')
         browser.close()
@@ -161,6 +221,7 @@ if __name__=='__main__':
             if '--'+name not in sys.argv:continue
             runner=getattr(pw,name)
             browser=runner.launch(executable_path=runner.executable_path)
+            overtake(browser,980,700,'light',case)
             lane(browser,980,700,'light','en',case)
             browser.close()
         assert not errors,errors

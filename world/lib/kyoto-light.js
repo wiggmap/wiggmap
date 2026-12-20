@@ -1,3 +1,4 @@
+import {places} from './kyoto-set.js'
 // A 360° environment and an optional rectilinear high frequency plate. Angles
 // describe the *capture*, independent of viewport, device and viewing direction.
 // No image generation, tracking or server-side renderer at runtime.
@@ -23,7 +24,7 @@ const secondary={
   north:[0,1],south:[180,0],east:[90,0],west:[-90,0],potter:[0,-12]
 }
 export const plates=Object.fromEntries(pilot.map(id=>{
-  const sides=extra[id]||(id.startsWith('garden')?['east']:id.startsWith('water')?['west']:['south'])
+  const sides=extra[id]||(places.includes(id)?['west','east','south']:id.startsWith('garden')?['east']:id.startsWith('water')?['west']:['south'])
   const all=[{key:id,axis:axes[id]},...sides.map(side=>({
     key:side==='potter'?side:id+'-'+side,
     axis:side==='south'&&['tea','door','shop'].includes(id)?[180,-12]:
@@ -95,7 +96,7 @@ function software(canvas){
         let rx=ch*x+sh*z,rz=ch*z-sh*x
         if(ox||oz){
           const side=rx*dz-rz*dx,front=rx*dx+rz*dz
-          const inv=Math.max(-y/1.56,Math.abs(side)/3.4,Math.abs(front)/24)
+          const inv=Math.max(-y/1.56,Math.abs(side)/3.25,Math.abs(front)/48)
           rx+=ox*inv;rz+=oz*inv
         }
         const u1=base.w*.5+Math.atan2(rx,rz)*U-.5
@@ -154,8 +155,8 @@ void main(){
   vec2 s=uv*size;
   float y=eye.w+s.y*eye.z,z=eye.z-s.y*eye.w;
   vec2 r=vec2(eye.x*s.x+eye.y*z,eye.x*z-eye.y*s.x);
-  float near=max(max(abs(dot(r,vec2(offset.z,-offset.w)))/3.4,
-                     abs(dot(r,offset.wz))/24.),-y/1.56);
+  float near=max(max(abs(dot(r,vec2(offset.z,-offset.w)))/3.25,
+                     abs(dot(r,offset.wz))/48.),-y/1.56);
   r+=offset.xy*near;
   vec2 sphere=vec2(atan(r.x,r.y)*0.15915494309,-atan(y,length(r))*0.31830988618)+.5;
   color=texture(pano,sphere);
@@ -223,7 +224,7 @@ export function lightLens(canvas,gpu,lite,fetchTile,actors){
     antialias:false,preserveDrawingBuffer:true,powerPreference:'low-power'})
   const driver=gl?hardware(canvas,gl):software(canvas)
   canvas.dataset.projector=gl?'webgl2':'canvas'
-  let frame,settle,point,loading,refineTimer,neighbourTimer
+  let frame,settle,point,loading,refineTimer
   const plate=[basis(0,0),basis(0,0)],slots=[]
   function refine(tile,img,record){
     if(!img||slots.includes(tile)||!point)return
@@ -248,22 +249,6 @@ export function lightLens(canvas,gpu,lite,fetchTile,actors){
       if(img&&point&&tile===closestPlate(point,frame?.yaw||0)){
         refine(tile,img,record);redraw(false)
       }
-    })
-  }
-  // A cold link near the seam can frame the shopkeeper while its closest
-  // plate is the one facing west. Keep the north plate present as well.
-  function neighbour(){
-    if(!actors||!point||!frame||loading)return
-    const yaw=frame.yaw
-    if(Math.cos(yaw)<.25)return
-    const north=plates[point]?.find(p=>p.h===0)
-    if(!north||slots.includes(north))return
-    const record=fetchTile(north)
-    if(!record)return
-    const id=point
-    record.ready.then(img=>{
-      if(!img||point!==id||Math.cos(frame.yaw)<.25||slots.includes(north))return
-      refine(north,img,record);redraw(false)
     })
   }
   function redraw(fast){
@@ -291,10 +276,11 @@ export function lightLens(canvas,gpu,lite,fetchTile,actors){
       frame.yaw=pose.heading
       const tile=closestPlate(point,pose.heading)
       clearTimeout(refineTimer)
-      if(tile&&!slots.includes(tile)&&loading!==tile)
-        refineTimer=setTimeout(()=>{select(tile);if(slots.includes(tile))redraw(false)},65)
-      clearTimeout(neighbourTimer)
-      if(tile&&tile.h!==0)neighbourTimer=setTimeout(neighbour,210)
+      if(tile&&!slots.includes(tile)&&loading!==tile){
+        const record=fetchTile(tile,true)
+        if(record?.tile)refine(tile,record.tile,record)
+        else refineTimer=setTimeout(()=>{select(tile);if(slots.includes(tile))redraw(false)},65)
+      }
       clearTimeout(settle)
       redraw(!gl&&!still)
       if(!gl&&!still)settle=setTimeout(()=>redraw(false),105)
@@ -308,7 +294,7 @@ export function lightLens(canvas,gpu,lite,fetchTile,actors){
       photos.forEach((p,i)=>{if(p)driver.upload(p.tile,i)})
     },
     stop(){
-      clearTimeout(settle);clearTimeout(refineTimer);clearTimeout(neighbourTimer)
+      clearTimeout(settle);clearTimeout(refineTimer)
       point=null;actors?.stop();driver.stop()
     }
   }

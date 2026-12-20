@@ -9,7 +9,7 @@
 .k-walk :is(button,a):hover:not(:disabled){color:var(--accent)}
 .k-walk button{min-height:44px}
 .k-scene,.k-grade,.k-signs{position:absolute;inset:0}
-.k-scene{touch-action:none;cursor:grab;transition:opacity .15s ease-in-out;overflow:hidden}
+.k-scene{touch-action:none;cursor:grab;transition:opacity .15s ease-in-out;overflow:hidden;isolation:isolate}
 .k-actor{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}
 .k-scene:active{cursor:grabbing}
 .k-scene:focus-visible{outline-offset:-4px}
@@ -45,6 +45,9 @@
 .k-float{position:absolute;top:max(env(safe-area-inset-top),clamp(21px,4vh,58px));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;max-width:39vw}
 .k-direct{font-size:14px;color:var(--accent);padding:0 15px}
 .k-direct[data-k=duo]{color:#ffb5ab}
+.k-direct[data-k=reverse]{font-size:13px;color:var(--paper);background:#1613109c}
+.k-direct[data-k=reverse]:hover{border-color:var(--accent);color:var(--accent)}
+.k-direct[data-k=duo]:not([hidden]) + .k-direct{display:none}
 .k-duo input{display:block;width:100%;margin-bottom:14px;font-size:15px;background:#1f3036;border:var(--line);border-radius:8px;color:#fffbef;padding:14px}
 .k-online{display:block;color:#ffb5ab;margin:18px 0}
 .k-duo .k-ok{margin-bottom:16px}

@@ -187,13 +187,14 @@ function arm(ctx,tex,project,l,lean,roll,base){
     bone(ctx,tex.right,[514,540],[520,593],a,b,a[2])
   }
 }
-export function pack(ctx,img,t,d,depth,axis=793,horizon=507,vanishing=793){
+export function pack(ctx,img,t,d,depth,axis=793,horizon=507,vanishing=793,angle=PI){
   const tex=partsFor(img)
   // The opening plate bends to the left. Project depth along the actual
   // road axis so each planted foot sticks to its paving stone there too.
+  const c=cos(angle),s=sin(angle)
   const point=(x,y,z=0)=>{
-    const r=depth/(depth+z)
-    return [waist+U*(x+z*(vanishing-axis)/F)*r,line+U*(ground-y)*r,r]
+    const r=depth/Math.max(.35,depth-z*c-x*s)
+    return [waist+U*(z*s-x*c+z*(vanishing-axis)/F)*r,line+U*(ground-y)*r,r]
   }
   const phase=2*PI*(d/stride+.07)
   const base=.899-.018*cos(phase*2-.5),sway=-.024*sin(phase-.23)

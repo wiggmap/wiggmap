@@ -1,8 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync, readdirSync} from 'node:fs'
-import {angles,lane,places} from '../lib/kyoto-set.js'
-import {screenMatrix,progress,laneCentre,catchUp} from '../lib/kyoto-cast.js'
+import {angles,lane,places,thresholds} from '../lib/kyoto-set.js'
+import {screenMatrix,aperture} from '../lib/kyoto-cast.js'
+import {pedestrians,relative,startOfWalk,tangentMatrix} from '../lib/kyoto-procession.js'
 import {unproject} from '../lib/kyoto-project.js'
 import {step} from '../lib/kyoto-stride.js'
 import {plates} from '../lib/kyoto-light.js'
@@ -10,8 +11,12 @@ import {projection} from '../lib/kyoto-air.js'
 import {byId} from '../lib/kyoto-plan.js'
 
 test('Prepared views, moving cast and their original centres are in register',()=>{
-  const base=new URL('../media/kyoto/presence/',import.meta.url)
-  for(const [folder,keys,w,h] of [['views',angles,1586,992],['sphere',places,1774,887]]){
+  const base=new URL('../media/kyoto/crossing/',import.meta.url)
+  const shots=places.flatMap(id=>plates[id].map(p=>p.key))
+  assert.equal(places.length,11)
+  assert.equal(new Set(shots).size,44)
+  shots.push(...Object.values(thresholds).flat())
+  for(const [folder,keys,w,h] of [['views',shots,1586,992],['sphere',[...places,...Object.keys(thresholds)],2048,1024]]){
     assert.deepEqual(readdirSync(new URL(folder,base)).sort(),keys.map(k=>k+'.webp').sort())
     for(const key of keys){
       const file=readFileSync(new URL(folder+'/'+key+'.webp',base))
@@ -20,13 +25,15 @@ test('Prepared views, moving cast and their original centres are in register',()
       assert.equal(file.readUInt16LE(28),h)
     }
   }
-  for(const [i,key] of lane.entries()){
+  for(const [i,key] of [...lane,"tower"].entries()){
     const id=places[i]
     assert.equal(byId[id].x,0)
     assert.equal(byId[id].z,20-4*i)
     assert.ok(plates[id].some(p=>p.key===key&&p.h===0))
   }
-  assert.ok(readFileSync(new URL('figures.webp',base)).byteLength<512000)
+  for(const key of ['../presence/figures','friends','rider'])
+    assert.ok(readFileSync(new URL(key+'.webp',base)).byteLength<512000)
+  for(const key of angles)assert.ok(readFileSync(new URL('../presence/views/'+key+'.webp',base)))
 })
 
 test('All performer planes share the environment rays, including pitch and zoom',()=>{
@@ -58,31 +65,59 @@ test('The software path round-trips the merchant at grazing angles, with tilt an
   }
 })
 
-test('A detour does not restart the walk or double-count motion along the street',()=>{
-  const original=progress(null,0,0)
-  let visible=original
-  for(let i=0;i<200;i++)visible=progress(visible,0,.05)
-  const back=catchUp(original,2,10)
-  assert.ok(Math.abs(back.distance-visible.distance)<1e-8)
-  assert.ok(Math.abs(back.depth+8-visible.depth)<1e-8)
-  assert.ok(Math.abs(back.companions-visible.companions)<1e-8)
-  const gone=catchUp(original,0,86400)
-  assert.ok(gone.distance>42&&gone.companions>39&&gone.seconds<46)
+test('Passing someone changes the bearing without pushing them or skipping a stride',()=>{
+  const origin=startOfWalk(0,0)
+  assert.equal(origin,0)
+  for(const person of pedestrians(origin,1)){
+    const behind=relative(person,0),ahead=relative(person,16)
+    assert.ok(Math.abs(behind.angle)>2.24)
+    assert.ok(Math.abs(ahead.angle)<.87)
+    assert.equal(behind.x,ahead.x)
+    assert.equal(ahead.ds,behind.ds-16)
+    for(const direction of [0,Math.PI]){
+      const sign=Math.cos(direction)
+      for(let i=0;i<10;i++){
+        const s=i*4
+        const enter=relative(person,s,{h:direction,d:2})
+        const exit=relative(person,s+4*sign,{h:direction,d:-2})
+        for(const key of ['x','ds','angle','depth','yaw'])assert.ok(Math.abs(enter[key]-exit[key])<1e-10)
+      }
+    }
+  }
+  for(const p of pedestrians(origin,48))assert.ok(p.s>45)
+  for(const p of pedestrians(startOfWalk(16,Math.PI),0))assert.ok(p.s<16)
 })
 
-test('Moving back restores world distance. Advancing through a cut preserves the gait phase',()=>{
-  let s=progress(null,0,0)
-  for(let i=0;i<60;i++)s=progress(s,0,1/30)
-  const moved=progress(s,1,0),back=progress(moved,0,0)
-  assert.ok(Math.abs((moved.distance-s.distance)/1.12-Math.round((moved.distance-s.distance)/1.12))<1e-9)
-  assert.equal(back.distance,moved.distance)
-  assert.equal(back.companions,moved.companions)
-  assert.ok(Math.abs(back.depth-moved.depth-4)<1e-9)
-  assert.ok(laneCentre(0,20)<laneCentre(0,3))
-  for(let i=0;i<10;i++){
-    s=progress(s,i,.016)
-    assert.ok(s.depth>2.89)
-    assert.ok(s.origin+s.companions-4*i>=-3)
+test('All three ground anchors stay on the projected street through a half-turn',()=>{
+  const figure={scale:304,box:[0,0,924,1021],ground:590}
+  for(const p of pedestrians(0,1.3)){
+    for(let i=0;i<=200;i++){
+      const v=relative(p,i*.08)
+      for(const [w,h,fov] of [[1440,900,54],[390,844,79]]){
+        const pose={fov,heading:v.yaw+.12,pitch:-Math.atan2(1.56,v.depth)+.117}
+        const m=tangentMatrix(w,h,pose,v,figure)
+        const f=k=>m[k]*462+m[k+4]*590+m[k+12]
+        const anchor=projection(pose,w,h)(v.yaw,-Math.atan2(1.56,v.depth))
+        assert.ok(Math.abs(f(0)/f(3)-anchor.x)<1e-7)
+        assert.ok(Math.abs(f(1)/f(3)-anchor.y)<1e-7)
+      }
+    }
+  }
+})
+
+test('Both outgoing views see the same people through the aperture, never inside',()=>{
+  for(const id of Object.keys(thresholds)){
+    const {x,z}=byId[id],s=20-z
+    for(let i=-180;i<=180;i++){
+      const clip=aperture(390,844,{heading:i*Math.PI/180,pitch:.1,fov:78},x)
+      assert.doesNotMatch(clip,/NaN|Infinity/)
+      if(Math.abs(i)===90)assert.equal(clip==='inset(100%)',x*i>0)
+    }
+    for(const p of pedestrians(s-8,.4)){
+      const v=relative(p,s,null,x)
+      assert.ok(Math.abs(v.x+x-p.x)<1e-8)
+      assert.equal(v.ds,relative(p,s).ds)
+    }
   }
 })
 

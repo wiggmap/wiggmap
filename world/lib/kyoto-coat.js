@@ -158,13 +158,13 @@ function pool(c,pt,w,h,alpha,tilt=0){
   c.fillRect(-1,-1,2,2)
   c.restore()
 }
-export function coat(ctx,img,t,d,depth,axis=793,horizon=507,vanishing=793){
+export function coat(ctx,img,t,d,depth,axis=793,horizon=507,vanishing=793,angle=PI){
   const origin=(axis-vanishing)*depth/F
-  const p=(x,y,z=0)=>({
-    x:vanishing+F*(origin+x)/(depth+z),
-    y:horizon+F*(1.56-y)/(depth+z),
-    s:base/(depth+z)
-  })
+  const c=cos(angle),s=sin(angle)
+  const p=(x,y,z=0)=>{
+    const distance=max(.35,depth-z*c-x*s)
+    return {x:vanishing+F*(origin+z*s-x*c)/distance,y:horizon+F*(1.56-y)/distance,s:base/distance}
+  }
   const phase=TAU*(d/1.28+.24)
   const hips=.852-.016*cos(phase*2-.32)
   const sway=-.026*sin(phase-.31)

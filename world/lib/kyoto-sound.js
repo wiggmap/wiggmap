@@ -165,7 +165,7 @@ function build(ctx,listener){
   }
   function passer(d,depth,right,speed){
     if(ctx.state!=='running'||document.hidden||listener.area!=='street'||
-       !Number.isFinite(d+depth+right+speed)||d<0||speed<=0||depth<=0)return hush()
+       !Number.isFinite(d+depth+right+speed)||d<0||speed<=0)return hush()
     const time=ctx.currentTime,previous=prior,elapsed=time-lastSeen
     prior=d;lastSeen=time
     if(previous<0||elapsed>.18||d<=previous||d-previous>.28)return

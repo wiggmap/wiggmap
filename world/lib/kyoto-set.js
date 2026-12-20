@@ -1,9 +1,10 @@
-// The prepared sphere and perspective pairs have the same camera centres
-// as the original plates. Keep the low-data edition free of cast assets.
+// The same physical set supplies the four lenses and sphere at each stop.
+export const places=['start','lantern','curtain','lattice','paper','cross','knot','cotton','kiln','bell','tower']
+export const thresholds={door:['door-east','door-south'],sill:['sill-west']}
+export const onSet=id=>places.includes(id)||Object.hasOwn(thresholds,id)
+// Keep the previous edition's offline generator reproducible.
 export const lane=['start','lantern','curtain-north','lattice','paper','cross','knot','cotton','kiln-north','bell']
-export const places=lane.map(name=>name.replace('-north',''))
 export const angles=[...lane,'lattice-south','bell-south']
-
 export function production(){
   let cast
   function source(name,folder){
@@ -11,19 +12,22 @@ export function production(){
     img.src='media/kyoto/'+folder+'/'+name+'.webp'
     return img.decode().then(()=>img,()=>null)
   }
+  function actors(){
+    return cast??=Promise.all([source('figures','presence'),source('rider','crossing'),source('friends','crossing')])
+      .then(([original,rider,friends])=>{
+        if(original&&rider&&friends)return {original,rider,friends}
+        cast=null
+        return null
+      })
+  }
   return {
     async view(plate,record){
       const {key}=plate
-      const prepared=angles.includes(key)
-      if(lane.includes(key))cast??=source('figures','presence')
-      const [img,atlas]=await Promise.all([source(key,prepared?'presence/views':'detail'),lane.includes(key)?cast:null])
-      if(!img||lane.includes(key)&&!atlas){
-        if(!atlas&&lane.includes(key))cast=null
-        record.original=prepared?await source(key,'detail'):null
-        return record.original
-      }
-      record.original=atlas||img
-      if(atlas)record.rider=atlas
+      const id=key.split('-')[0]
+      const lane=places.includes(id)||thresholds[id]?.includes(key)
+      const [img,atlas]=await Promise.all([source(key,lane?'crossing/views':'detail'),lane?actors():null])
+      record.original=img
+      record.cast=atlas
       return img
     },
     clear(){cast=null}

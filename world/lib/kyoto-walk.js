@@ -13,7 +13,7 @@ import {title as detail,goals,filmGoals,introduction,aim,print} from './kyoto-fo
 const pi=Math.PI,deg=180/pi
 const modelAngle=p=>({tea:-2.21,door:-pi/2,garden:-2.08,shop:pi/2,sill:pi/2,water:.57,bridge:2.55,bank:.6,tower:0,cedar:pi,gate:0})[p.id]??0
 const modes={
-  light:[t('Cinéma','Cinema','Cine'),t('51 vues IA à 360°. Les détails haute définition se chargent en chemin.','51 AI views in 360°. High-definition details load along the way.','51 vistas de IA a 360°. Los detalles de alta definición se cargan durante el paseo.')],
+  light:[t('Cinéma','Cinema','Cine'),t('51 vues à 360°. La rue des lanternes et ses passants partagent le même décor. Images générées par IA.','51 views in 360°. Lantern Street and its pedestrians share one set. AI-generated imagery.','51 vistas de 360°. La calle de los faroles y sus peatones comparten un mismo escenario. Imágenes generadas por IA.')],
   '3d':[t('Marche 3D','3D walk','Paseo 3D'),t('Déplacement continu dans la maquette. WebGL 2 requis.','Continuous movement through the model. Requires WebGL 2.','Movimiento continuo por la maqueta. Requiere WebGL 2.')],
   '360':[t('Maquette légère','Light model','Maqueta ligera'),t('51 panoramas fixes du modèle en 3D.','51 still panoramas of the 3D model.','51 panoramas estáticos del modelo en 3D.')]
 }
@@ -108,8 +108,8 @@ const glimpses={
 // The routes are orthogonal. The archways in the illustrations can be
 // slightly off-axis. These optical corrections only affect where we point.
 const sightlines={
-  start:{lantern:-8,gate3:-10,bank3:5},curtain:{door:-2},
-  door:{tea:3,curtain:6},tea:{door:0},kiln:{sill:6},sill:{shop:1},shop:{sill:-14},
+  start:{lantern:0,gate3:0,bank3:0},curtain:{door:0},
+  door:{tea:3,curtain:0},tea:{door:0},kiln:{sill:0},sill:{shop:1},shop:{sill:-14},
   cross:{garden3:-3,water3:0},garden1:{garden:-8},bank:{bank1:-30,bank4:-14}
 }
 const topic=p=>p.topic||({tea:'tea',shop:'craft',water:'water',garden:'garden'})[p.area]||
@@ -150,7 +150,8 @@ export function street({mount,go,notify,share}){
       <div class="k-sky">${btn('sound','audio-lines',audioTitle,'aria-pressed="false"')}${btn('wide','expand',t('Masquer l’interface','Hide interface','Ocultar interfaz'))}${btn('menu','menu','Menu')}</div>
     </div>
     <div class="k-float"><button class="k-direct" data-k="map" hidden></button>
-      <button class="k-direct" data-k="duo" hidden></button></div>
+      <button class="k-direct" data-k="duo" hidden></button>
+      <button class="k-direct" data-k="reverse" aria-keyshortcuts="R" hidden>${icon('rotate-ccw',16)}${t('Demi-tour','Turn around','Dar la vuelta')}</button></div>
     <div class="k-signs"></div>
     <button class="k-peek" data-k="peek" hidden></button>
     <div class="k-camera" hidden>
@@ -250,6 +251,7 @@ export function street({mount,go,notify,share}){
     target=byId[path[0]]
     travelTo=target?route(at,target,detailed)[0]:null
     get('.k-direct').hidden=!target
+    key('reverse').hidden=!!target||!film()||castLocations.indexOf(at.id)<1
     if(target)get('.k-direct').innerHTML=icon('route',16)+esc(name(target))+' '+icon('chevron-right',14)
     layout='';updateMarks()
   }
@@ -380,9 +382,12 @@ export function street({mount,go,notify,share}){
     }else if(k==='m')show('map')
     else if(k==='h')ui.classList.toggle('k-hidden')
     else if(k==='p'&&canPlay())freeze()
-    else if(k==='r')camera.turn(pi)
+    else if(k==='r')reverse()
     else return false
     return true
+  }
+  function reverse(){
+    camera.turn(pi,film()&&castLocations.includes(at.id)?0:undefined)
   }
   function toggle(){
     const index=marks.indexOf(at.id)
@@ -479,9 +484,9 @@ export function street({mount,go,notify,share}){
          const active=id===(spatial?'3d':film()?'light':'360')
          return row('quality',active?'circle-check':'layers',text+'<small>'+hint+'</small>',`data-engine="${id}" aria-pressed="${active}"`)
        }).join('')}
-       ${film()?`<p>${t('Vers la pagode, suis la passante au vélo. À gauche, le marchand ajuste son store. Entre dans le salon pour voir le thé couler, puis cherche le potier au travail. Ces gestes sont animés dans un décor généré. Des silhouettes restent fixes et certains détails changent entre deux pas.',
-         'Walk towards the pagoda behind the woman with a bicycle. On your left, a shopkeeper adjusts his blind. Step inside for tea, then find the potter at work. These movements are animated in a generated setting. Some figures remain still and some details change between steps.',
-         'Sigue a la mujer con la bicicleta hacia la pagoda. A tu izquierda, un comerciante ajusta su persiana. Entra a tomar un té y busca al alfarero. Son gestos animados en un entorno generado. Algunas figuras permanecen inmóviles y ciertos detalles cambian entre pasos.')}</p>
+       ${film()?`<p>${t('Remonte la rue vers la pagode. Dépasse la passante au vélo et les deux amis, puis fais demi-tour pour les voir arriver. Tu peux aussi regarder le marchand ajuster son store, entrer prendre le thé et retrouver le potier. Certains personnages du décor restent fixes.',
+         'Walk towards the pagoda. Pass the woman with the bicycle and the two friends, then turn around to watch them approach. Look for the shopkeeper adjusting his blind, step inside for tea and find the potter. Some background figures remain still.',
+         'Camina hacia la pagoda. Adelanta a la mujer de la bicicleta y a los dos amigos, luego date la vuelta para verlos acercarse. Busca al comerciante que ajusta su persiana, entra a tomar un té y encuentra al alfarero. Algunas figuras del fondo permanecen inmóviles.')}</p>
         ${!canPlay()?`<p>${t('Animation désactivée par le réglage de mouvement réduit ou d’économie de données de cet appareil.','Animation is disabled by the reduced motion or data saver setting on this device.','Las animaciones están desactivadas por los ajustes de movimiento reducido o ahorro de datos.')}</p>`:''}`:''}
        <p>${t('Un quartier de fiction inspiré de Kyoto. Rues, enseignes, silhouettes et sons sont imaginés. Plusieurs matières, arbres et arrière-plans proviennent d’images générées par IA. Les noms et les positions du plan sont propres au décor.','A fictional district inspired by Kyoto. The streets, shops, figures and sounds are imagined. Several textures, trees and backgrounds use AI-generated images. Names and positions refer to the set.','Un barrio ficticio inspirado en Kioto. Las calles, tiendas, figuras y sonidos son imaginarios. Algunas texturas, árboles y fondos usan imágenes generadas por IA. Los nombres y posiciones pertenecen a la escena.')}</p>
        ${row('real','images',info+' · 360°')}
@@ -547,12 +552,14 @@ export function street({mount,go,notify,share}){
     if(!k)return
     if(k in goTo){resume();close();go(...goTo[k]);return}
     switch(k){
+      case 'reverse':reverse();break
       case 'freeze':close();freeze();break
       case 'replay':{
         close()
         if(frozen)freeze()
-        camera.replay()
-        const [yaw,pitch]=at.id==='tea'||at.id==='shop'?glimpses[at.id]:[0,1]
+        const south=castLocations.indexOf(at.id)>=3&&Math.cos(heading)<-.4
+        const [yaw,pitch]=at.id==='tea'||at.id==='shop'?glimpses[at.id]:[south?180:0,1]
+        camera.replay(yaw/deg)
         camera.turn(norm(yaw/deg-heading),pitch/deg)
         break
       }
@@ -601,7 +608,7 @@ export function street({mount,go,notify,share}){
         const p=id?byId[id]:pending
         close();camera.jump(p,angle(p));break
       }
-      case 'turn':close();camera.turn(pi);break
+      case 'turn':close();reverse();break
       case 'share':case 'itinerary':copy(k==='itinerary');break
       case 'quality':switchTo(b.dataset.engine);break
       case 'retry':get('.k-fail').hidden=true
