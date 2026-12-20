@@ -65,6 +65,25 @@ def report(path, name, columns, rows):
             csvfile.writerow(["'" + str(v) if str(v).lstrip().startswith(('=', '+', '-', '@')) else v for v in row])
 
 
+def check_kyoto(cache):
+    # Require explicit source witnesses when replacing cached pages. A fresh
+    # hash alone must not silently endorse a changed price or validity period.
+    witnesses = {
+        'kyoto-passjp': ('令和5年9月30日', '令和6年3月31日', '大人券700円'),
+        'kyoto-cards': ('Adult Version 1,100 yen', 'It is only usable on the day that it is activated.'),
+        'kyoto-prize': ('Nobel Prize in Chemistry 2002', 'Shimadzu Corp., Kyoto, Japan'),
+        'shim-bio': ('I joined Shimadzu Corporation in 1983', 'Even before I joined the company, Shimadzu'),
+    }
+    for filename, passages in witnesses.items():
+        doc = lh.parse(cache / filename, lh.HTMLParser(encoding='UTF-8'))
+        text = ' '.join(' '.join(doc.xpath('//body//text()[not(ancestor::style or ancestor::script)]')).split())
+        for passage in passages:
+            assert passage in text, (filename, passage)
+    for lang in LANGS:
+        body = load(f'world/library/kyoto-{lang}.json')
+        assert 'Koichi Tanaka' in body and '¥700' in body, f'Reassess the Kyoto notes in {lang}'
+
+
 def scan_sources(options):
     data = load('world/data/evidence.json')
     sources = data['sources']
@@ -97,6 +116,7 @@ def scan_sources(options):
             **load('world/data/reading-sources.json')['docs']}
     for filename, meta in docs.items():
         assert hashlib.sha256((cache / filename).read_bytes()).hexdigest() == meta['sha256'], filename
+    check_kyoto(cache)
     with tempfile.TemporaryDirectory() as tmp:
         target = Path(tmp) / 'world/lib'
         target.mkdir(parents=True)

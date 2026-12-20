@@ -16,6 +16,34 @@ export const readingFiles=()=>files??=Promise.all([
 ]).catch(error=>{files=undefined;throw error})
 
 const union=new Set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE'.split(' '))
+const kyotoNotes=[
+  {
+    id:'pass',pattern:/¥\s*700\b/,
+    title:t('Kyoto · Le pass à 700 ¥ a expiré','Kyoto · The ¥700 pass has expired','Kioto · El pase de 700 ¥ ya no es válido'),
+    text:t('La ville a cessé de vendre le forfait de bus à 700 ¥ le 30 septembre 2023. Il a expiré le 31 mars 2024. Le guide municipal affiche 1 100 ¥ par adulte pour un autre titre, le pass métro et bus. Il couvre les lignes éligibles le jour de son activation et expire à la fin de cette journée.',
+      'Kyoto stopped selling the ¥700 bus pass on 30 September 2023. It expired on 31 March 2024. The city lists a separate Subway & Bus 1-Day Pass at ¥1,100 per adult. It covers eligible routes on the day of activation and expires at the end of that day.',
+      'Kioto dejó de vender el pase de autobús de 700 ¥ el 30 de septiembre de 2023. Caducó el 31 de marzo de 2024. La ciudad indica 1 100 ¥ por adulto para otro título, el pase de metro y autobús. Cubre las líneas incluidas el día de activación y caduca al final de ese día.'),
+    docs:['kyoto-passjp','kyoto-cards']
+  },
+  {
+    id:'tanaka',pattern:/Koichi Tanaka/i,
+    title:t('Shimadzu · Le parcours de Koichi Tanaka','Shimadzu · Koichi Tanaka’s career','Shimadzu · La trayectoria de Koichi Tanaka'),
+    text:t('La chronique attribue à tort à Koichi Tanaka la fondation de Shimadzu. Dans son autobiographie, il raconte avoir rejoint l’entreprise en 1983. Il y travaillait à Kyoto lorsqu’il a partagé le prix Nobel de chimie en 2002.',
+      'The story incorrectly identifies Koichi Tanaka as Shimadzu’s founder. In his autobiography he describes joining the company in 1983. He worked there in Kyoto when he shared the 2002 Nobel Prize in Chemistry.',
+      'La crónica atribuye por error la fundación de Shimadzu a Koichi Tanaka. En su autobiografía cuenta que se incorporó a la empresa en 1983. Trabajaba allí, en Kioto, cuando compartió el Premio Nobel de Química en 2002.'),
+    docs:['kyoto-prize','shim-bio']
+  }
+]
+function kyotoEvidence(sources){
+  if(new URL(location.href).searchParams.get('story')!=='kyoto')return ''
+  return kyotoNotes.map(note=>`<section class="official-guide" id="kyoto-${note.id}" tabindex="-1">
+    <h3>${note.title}</h3><p>${note.text}</p>
+    ${note.docs.map(key=>{
+      const doc=sources.docs[key]
+      return `<a href="${esc(doc.href)}" target="_blank" rel="noopener noreferrer">${esc(doc.title)}${doc.date?' · '+doc.date:''} ↗</a>`
+    }).join('')}
+    <small>${t('Sources consultées le','Sources checked on','Fuentes consultadas el')} ${sources.checked}</small></section>`).join('')
+}
 export function guideSources(country,sources){
   let keys,text
   if(country.iso==='JP'){
@@ -29,7 +57,7 @@ export function guideSources(country,sources){
       'EU citizens can work as employees or be self-employed in another EU country without a work permit. Check residence formalities, recognition of qualifications and any rules for your profession separately.',
       'La ciudadanía de la UE permite trabajar por cuenta propia o ajena en otro país de la UE sin permiso de trabajo. Consulta aparte los trámites de residencia, el reconocimiento de títulos y las normas de tu profesión.')
   }else return ''
-  return `<details class="official-guide"><summary>${icon('book-open',16)}${country.iso==='JP'?t('Japon · Quelle durée de séjour ?','Japan · How long can you stay?','Japón · ¿Cuánto tiempo puedes quedarte?'):t('UE · Qui peut travailler sans permis ?','EU · Who can work without a permit?','UE · ¿Quién puede trabajar sin permiso?')} ${icon('chevron-down',16)}</summary>
+  return kyotoEvidence(sources)+`<details class="official-guide"><summary>${icon('book-open',16)}${country.iso==='JP'?t('Japon · Quelle durée de séjour ?','Japan · How long can you stay?','Japón · ¿Cuánto tiempo puedes quedarte?'):t('UE · Qui peut travailler sans permis ?','EU · Who can work without a permit?','UE · ¿Quién puede trabajar sin permiso?')} ${icon('chevron-down',16)}</summary>
     <p>${text}</p>${keys.map(k=>{
       const doc=sources.docs[k]
       return `<a href="${esc(doc.href)}" target="_blank" rel="noopener noreferrer">${esc(doc.title)} · ${doc.date} ↗</a>`
@@ -55,6 +83,17 @@ export function bindLens(chapter,patterns){
   while(walker.nextNode()){
     const item=walker.currentNode
     if(item.data.trim()&&!item.parentElement.closest('button'))candidates.push(item)
+  }
+  for(const note of kyotoNotes){
+    const target=document.getElementById('kyoto-'+note.id)
+    if(!target)continue
+    const text=candidates.find(node=>note.pattern.test(node.data)&&!node.parentElement.closest('a,button'))
+    if(!text)continue
+    const link=document.createElement('button')
+    link.className='erratum'
+    link.textContent='↥ '+note.title
+    link.onclick=()=>target.focus()
+    text.after(link)
   }
   let marks=[],restorations=[],pos=0
   function reset(){
