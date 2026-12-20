@@ -86,16 +86,26 @@ const tabs={
 }
 export function dossier({stage,current:p,go,popup,notify}){
   const scene=new URL(location.href).searchParams.get('scene')
-  if(scene==='trial'){
+  if(scene==='trial'||scene==='calculator'){
     const pending=document.createElement('span')
     pending.className='loading'
     pending.textContent='WiggMap…'
     stage.replaceChildren(pending)
     let dispose
     document.body.classList.add('in-trial')
-    import('./trial.js').then(({trial})=>{
+    const show=async()=>{
+      if(scene==='trial'){
+        const {hasDay,lived}=await import('./lived.js')
+        if(!pending.isConnected)return
+        if(hasDay(p)){
+          dispose=lived({mount:stage,p,go,notify,popup})
+          return
+        }
+      }
+      const {trial}=await import('./trial.js')
       if(pending.isConnected)dispose=trial({stage,current:p,go})
-    }).catch(err=>{
+    }
+    show().catch(err=>{
       if(!pending.isConnected)return
       console.error(err)
       pending.innerHTML='<a href="">'+t('Réessayer','Retry','Reintentar')+'</a>'
@@ -111,7 +121,7 @@ export function dossier({stage,current:p,go,popup,notify}){
     <header id="vista" tabindex="-1"></header>
     <section class="atlas-spread" data-atlas="${family(p)}" tabindex="-1">
       <div class="atlas-intro"><header id="atlas-head"></header><div class="atlas-gates">
-        ${hasStreet(p.id)?`<button class="pill street-entry" data-street="${p.id}">${icon('navigation',17)} ${t('Marcher dans','Walk through','Pasear por')} ${sets[p.id].name} · 3D</button>`:''}
+        ${hasStreet(p.id)?`<button class="pill street-entry" data-street="${p.id}">${icon('navigation',17)} ${t('Entrer dans','Step into','Entrar en')} ${sets[p.id].name}</button>`:''}
         <div class="flex pair"><button class="cta" data-nav="compare">${icon('scale',18)}${n.compare}</button>
         <button class="pill" data-nav="community">${icon('users-round',18)}Connect</button></div>
         <div class="spread"><div id="atlas-day"></div>

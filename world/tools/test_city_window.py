@@ -28,26 +28,19 @@ def main():
             page.on('request', lambda r: errors.append(r.url) if r.url.startswith('http') and not r.url.startswith('http://localhost:3000/') else None)
             page.set_default_timeout(20000)
             page.clock.set_fixed_time(instant)
-            page.goto(base+'?lite&lang='+lang+'&view=archive', wait_until='domcontentloaded')
-            page.wait_for_selector('.shelf button')
-            if not page.locator('link[href$="window-city.css"]').count():
-                page.add_style_tag(url=base+'window-city.css')
             if args.axe:
                 page.route(base+'axe-test.js', lambda r: r.fulfill(content_type='application/javascript', body=args.axe.read_text()))
-                page.add_script_tag(url=base+'axe-test.js')
             for slug, zone in cities.items():
-                # Exercise the exported module against the application's actual db and modal.
-                awaitable = page.evaluate("""async slug=>{
-                  const {cityWindow}=await import('./lib/window-city.js')
-                  const {db,button,names,esc}=await import('./lib/catalog.js')
-                  return cityWindow(db[slug],(title,html)=>{
-                    const modal=document.getElementById('modal')
-                    modal.innerHTML='<div class="spread"><h2 id="modal-title">'+esc(title)+'</h2>'+button('close','x',names.close)+'</div>'+html
-                    modal.showModal()
-                    modal.scrollTop=0
-                  })
-                }""", slug)
-                assert awaitable
+                page.goto(base+'?lite&lang='+lang+'&view=place&scene=street&id='+slug, wait_until='domcontentloaded')
+                page.wait_for_selector('#street[data-render=cinema] .cinema[data-at]')
+                if args.axe:
+                    page.add_script_tag(url=base+'axe-test.js')
+                assert page.inner_text('.cn-origin time') == instant.astimezone(ZoneInfo(zone)).strftime('%H:%M')
+                if slug == 'kyoto':
+                    page.click('[data-st=window]')
+                else:
+                    page.click('[data-st=real]')
+                    page.click('.cn-doc header [data-doc-action=now]')
                 page.wait_for_selector('.cw-picture img')
                 page.eval_on_selector('.cw-picture img', 'img=>img.decode()')
                 page.evaluate('document.fonts.ready')
@@ -55,7 +48,7 @@ def main():
                 assert page.locator('.city-window a').count() == 5
                 assert page.locator('.city-window iframe,.city-window video').count() == 0
                 assert page.eval_on_selector_all('.city-window a', """links=>links.every(a=>a.protocol==='https:'&&
-                    a.relList.contains('noopener')&&a.relList.contains('noreferrer')&&a.target==='_blank')""")
+                    a.referrerPolicy==='no-referrer'&&a.relList.contains('noopener')&&a.relList.contains('noreferrer')&&a.target==='_blank')""")
                 assert page.eval_on_selector('#modal', 'd=>d.scrollWidth<=d.clientWidth+1'), (width, slug)
                 if args.shots:
                     page.screenshot(path=args.shots/f'{lang}-{slug}.jpg', quality=89)
@@ -88,6 +81,11 @@ def main():
                     page.screenshot(path=args.shots/f'{lang}-{slug}-event.jpg', quality=89)
                 page.keyboard.press('Escape')
                 assert not page.locator('#modal').is_visible()
+                if slug != 'kyoto':
+                    page.wait_for_selector('.cn-doc[open]')
+                    page.click('[data-doc-action=close]')
+                    assert 'doc=' not in page.url
+                assert page.is_visible('.cinema[data-at]')
                 print(lang, width, slug, 'OK', flush=True)
             page.close()
         browser.close()

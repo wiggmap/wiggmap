@@ -12,6 +12,11 @@ axe = Path(sys.argv[1]).read_text() if len(sys.argv) > 1 else None
 
 
 def inspect(p, name):
+    # The route can already exist under an outgoing View Transition snapshot.
+    p.wait_for_function("()=>!document.documentElement.hasAttribute('data-cut')")
+    if name.startswith('rio-'):
+        expected='night' if name=='rio-summary' else 'home'
+        p.wait_for_selector(f'.ld-film img[data-image="{expected}"]:only-child')
     assert p.evaluate('document.body.scrollWidth <= innerWidth'), name
     assert 'undefined' not in p.inner_text('body')
     if shots:
@@ -62,7 +67,29 @@ with sync_playwright() as pw:
         p.wait_for_timeout(1150)
         inspect(p, 'beach')
         p.click('#taste')
-        p.wait_for_selector('#trial')
+        p.wait_for_selector('#lived[data-step="0"] .ld-film img')
+        inspect(p, 'rio-day')
+        p.select_option('.ld-profile select','1')
+        p.click('[data-path="0"]')
+        p.wait_for_selector('#lived[data-step="1"]')
+        assert '45' in p.inner_text('.ld-free')
+        p.click('.ld-prev')
+        assert p.input_value('.ld-profile select')=='1'
+        for choice in [0,1,1,0,1]:
+            p.click(f'[data-path="{choice}"]')
+        p.wait_for_selector('#lived[data-step="5"] .ld-summary')
+        assert p.inner_text('.ld-totals').count('30 min')==2
+        inspect(p, 'rio-summary')
+        p.click('.ld-summary summary')
+        assert p.locator('[data-revisit]').count()==5
+        p.click('[data-revisit="3"]')
+        p.wait_for_selector('#lived[data-step="3"]')
+        p.click('[data-path="1"]')
+        p.click('[data-path="0"]')
+        assert '45 min' in p.inner_text('.ld-totals span')
+        p.click('.ld-proof')
+        p.wait_for_selector('#modal[open] .ld-info a')
+        p.keyboard.press('Escape')
         assert 'id=rio-de-janeiro' in p.url and 'scene=trial' in p.url
         p.go_back()
         p.wait_for_selector('[data-edition=rio]')

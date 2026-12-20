@@ -7,6 +7,7 @@ from community import Community, Denied, check
 import collections
 import http.cookies
 import json
+import os
 import re
 import secrets
 import threading
@@ -152,12 +153,63 @@ class Handler(SimpleHTTPRequestHandler):
 
     def send_head(self):
         path=Path(self.translate_path(self.path)).resolve()
+        if (path.parent==ROOT/'world/media/documentary'
+                and re.fullmatch(r'[a-z0-9][a-z0-9-]*\.mp4',path.name) and path.is_file()):
+            self._send_clip(path)
+            return None
         if path.is_dir():path=(path/'index.html').resolve()
         if (not path.is_relative_to(ROOT) or any(p.startswith('.') for p in path.relative_to(ROOT).parts)
                 or path.suffix.lower() not in {'.html','.js','.css','.woff2','.woff','.png','.webp','.jpg','.jpeg','.ico','.svg','.webmanifest','.json','.geojson','.rle','.xml','.txt','.pdf'}):
             self.send_error(404)
             return None
         return super().send_head()
+
+    def _send_clip(self,path):
+        """Serve the browser's single byte range without buffering the whole film."""
+        try:
+            stream=path.open('rb')
+        except OSError:
+            self.send_error(404)
+            return
+        with stream:
+            stat=os.fstat(stream.fileno())
+            size=stat.st_size
+            start,end=0,size-1
+            # Ignore unsupported ranges and validators, returning the full resource.
+            requested=self.headers.get('Range','') if self.command=='GET' and 'If-Range' not in self.headers else ''
+            span=re.fullmatch(r'bytes=([0-9]{0,20})-([0-9]{0,20})',requested.strip(),re.I)
+            partial=span and any(span.groups())
+            if partial:
+                first,last=span.groups()
+                if first:
+                    start=int(first)
+                    if last:end=min(end,int(last))
+                else:
+                    start=max(0,size-int(last))
+                if start>end:
+                    self.send_response(416)
+                    self.send_header('Content-Range',f'bytes */{size}')
+                    self.send_header('Content-Length','0')
+                    self.end_headers()
+                    return
+            count=end-start+1
+            self.send_response(206 if partial else 200)
+            self.send_header('Content-Type','video/mp4')
+            self.send_header('Accept-Ranges','bytes')
+            self.send_header('Last-Modified',self.date_time_string(stat.st_mtime))
+            self.send_header('Content-Length',str(count))
+            if partial:self.send_header('Content-Range',f'bytes {start}-{end}/{size}')
+            self.end_headers()
+            if self.command=='HEAD':return
+            stream.seek(start)
+            try:
+                while count:
+                    block=stream.read(min(count,65536))
+                    if not block:break
+                    self.wfile.write(block)
+                    count-=len(block)
+            except (BrokenPipeError,ConnectionResetError):
+                pass  # Seeking or closing a film cancels a previous request.
 
     def list_directory(self,path):
         self.send_error(404)
