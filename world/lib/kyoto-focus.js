@@ -9,21 +9,30 @@ export const goals={
   shop:[25,-8,t('Le vase vert avec une branche','The green vase with a branch','El jarrón verde con una rama')],
   bank:[130,-9,t('La rambarde rouge','The red railing','La barandilla roja')]
 }
+// Measured in the master panoramas. A different target is necessary where
+// the illustrated scene does not contain the prop used by the 3D model.
+export const filmGoals={
+  tea:[-7,-19,t('Le bol sous la théière','The bowl under the teapot','El cuenco bajo la tetera')],
+  garden:[-137,4.6,t('La lanterne de pierre','The stone lantern','La linterna de piedra')],
+  tower:[0,49.1,goals.tower[2]],
+  shop:[2.2,-20.4,t('Le bol du potier','The potter’s bowl','El cuenco del alfarero')],
+  bank:[128.5,-7.4,goals.bank[2]]
+}
 export const found=()=>{
   const keys=store.read('kyoto-focus',[])
   return Array.isArray(keys)?[...new Set(keys.filter(k=>typeof k==='string'&&Object.hasOwn(goals,k)))]:[]
 }
-export function introduction(){
+export function introduction(subjects=goals){
   const done=found()
   return `<p>${t('Choisis un détail et suis les flèches dorées. Sur place, glisse pour le cadrer au centre. Déclenche quand le cercle s’allume.',
     'Choose a detail and follow the golden arrows. When you arrive, drag to frame it in the centre. Take the shot when the ring lights up.',
     'Elige un detalle y sigue las flechas doradas. Al llegar, arrastra para centrarlo. Pulsa el disparador cuando se ilumine el círculo.')}</p>
     <small>${t('Clichés dans ce décor','Shots in this set','Tomas en este escenario')} · ${done.length} / 5</small>
-    ${Object.entries(goals).map(([id,[,,item]])=>`<button class="k-row" data-k="hunt" data-goal="${id}">
+    ${Object.entries(subjects).map(([id,[,,item]])=>`<button class="k-row" data-k="hunt" data-goal="${id}">
       ${icon(done.includes(id)?'circle-check':'focus')}<span>${item}</span>${icon('chevron-right',17)}</button>`).join('')}`
 }
-export function aim(id,view){
-  const [h,v]=goals[id]
+export function aim(id,view,subjects=goals){
+  const [h,v]=subjects[id]
   const x=norm(h*Math.PI/180-view.heading),y=v*Math.PI/180-view.pitch
   if(Math.abs(x)<.052&&Math.abs(y)<.05)return ''
   if(Math.abs(x)>Math.abs(y))return x>0?t('À droite','Right','Derecha'):t('À gauche','Left','Izquierda')
@@ -31,7 +40,7 @@ export function aim(id,view){
 }
 // Export only the rendered set and its provenance. Never copy controls,
 // browser content, the other participant, ID, invitation or private notes.
-export function print(id,source){
+export function print(id,source,subjects=goals){
   const img=document.createElement('canvas'),ctx=img.getContext('2d')
   const w=img.width=source.width,h=source.height
   const pad=Math.ceil(w*.032),fs=Math.round(w*(h>w?.072:.049)),foot=Math.round(fs*2.35)
@@ -40,12 +49,12 @@ export function print(id,source){
   ctx.drawImage(source,pad,pad)
   ctx.fillStyle='#202326'
   ctx.font='italic '+fs+'px Instrument, serif'
-  ctx.fillText(goals[id][2],pad,h+pad+fs*1.35,w*.75)
+  ctx.fillText(subjects[id][2],pad,h+pad+fs*1.35,w*.75)
   ctx.textAlign='right'
   ctx.fillText('Kyoto',w+pad,h+pad+fs*1.35,w*.23)
   ctx.textAlign='left'
   ctx.font='500 '+Math.floor(fs*.36)+'px DM, sans-serif'
-  ctx.fillText('WiggMap   /   '+t('Décor imaginaire 3D · textures IA','Imagined 3D set · AI textures','Escenario 3D imaginario · texturas IA'),pad,h+pad+fs*2.16,w*.88)
+  ctx.fillText('WiggMap   /   '+t('Décor imaginaire · IA','Imagined scene · AI','Escena imaginaria · IA'),pad,h+pad+fs*2.16,w*.88)
   ctx.textAlign='right'
   ctx.fillText('0'+(Object.keys(goals).indexOf(id)+1)+' / 05',w+pad,h+pad+fs*2.16)
   const data=img.toDataURL('image/jpeg',.92)

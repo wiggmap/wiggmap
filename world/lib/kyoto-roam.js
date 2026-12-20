@@ -1,6 +1,8 @@
 import {nearest,norm,bearing,distance,towards,allowed} from './kyoto-plan.js'
 import {lens} from './lens.js'
 import {kyotoSound} from './kyoto-sound.js'
+import {closestPlate,lightLens,lift} from './kyoto-light.js'
+import {air} from './kyoto-air.js'
 
 const clamp=(v,l,h)=>Math.max(l,Math.min(v,h))
 const ease=v=>v*v*(3-2*v)
@@ -24,12 +26,17 @@ function capable(){
 export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad,onKey}){
   const audio=kyotoSound(),events=new AbortController(),bind=(target,type,fn,opts={})=>
     target.addEventListener(type,fn,{signal:events.signal,...opts})
-  const pose={x:start.x,z:start.z,heading,pitch:elevation(start),fov:60,t:2,y:1.56}
+  let cinema=engine==='light'||engine==='gl'
+  const height=p=>cinema?lift(p):elevation(p)
+  const pose={x:start.x,z:start.z,heading,pitch:height(start),fov:60,t:2,y:1.56}
   const keys=new Set(),cache=new Map()
   let at=start,canvas,render,projector,paused=false,here=true,muted=true,ready=false
   let raf,prev=0,tween,loading=0,generation=0,dirty=true,quality=1,frames=[],stepTime=0,retry
   const hardware=engine!=='360'&&capable()
-  let is3d=engine==='3d'||(hardware&&!navigator.connection?.saveData&&navigator.deviceMemory!==1)
+  let is3d=engine==='3d',gpu=cinema&&(hardware||engine==='gl')
+  let light,shift,preload,weather
+  const saving=navigator.connection?.saveData
+  const details=new Map()
   const sharper=!lite()&&surface.clientWidth>=860
   const pressed=new Map()
   let zoom=0,drag,pinch,turnKey=0,locked=false
@@ -56,20 +63,44 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
       return image
     }
     const high=sharper&&hd.has(p.id)
-    const ready=(high?get('hd').catch(()=>get('stills')):get('stills')).catch(()=>{cache.delete(p.id);return null})
+    const ready=(cinema?get('light'):high?get('hd').catch(()=>get('stills')):get('stills')).catch(()=>{cache.delete(p.id);return null})
     cache.set(p.id,ready)
-    if(cache.size>(sharper?2:4))cache.delete(cache.keys().next().value)
+    if(cache.size>(cinema||sharper?2:4))cache.delete(cache.keys().next().value)
     return ready
+  }
+  function detail(plate){
+    if(!cinema||!plate||saving)return null
+    const {key}=plate
+    if(details.has(key))return details.get(key)
+    const tile=new Image()
+    tile.src='media/kyoto/detail/'+key+'.webp'
+    const record={tile:null}
+    record.ready=tile.decode().then(()=>record.tile=tile,()=>null)
+    details.set(key,record)
+    if(details.size>2)details.delete(details.keys().next().value)
+    return record
+  }
+  function expose(p,img){
+    light.install(p.id,img,pose.heading)
   }
   function visit(point){
     at=point;dirty=true
     onVisit(point)
-    if(!is3d&&!sharper&&!navigator.connection?.saveData){
+    if(cinema&&!saving){
+      clearTimeout(preload)
+      preload=setTimeout(()=>{
+        const next=towards(at,pose.heading)
+        if(next&&!loading&&!tween&&!document.hidden)fetchView(next)
+      },650)
+    }else if(!is3d&&!sharper&&!saving){
       const next=towards(at,pose.heading)
       if(next)fetchView(next)
     }
   }
-  const stamp=()=>onView(at,pose,is3d)
+  function stamp(){
+    weather?.move(at,pose,!!shift)
+    onView(at,pose,is3d)
+  }
   function showStill(img){
     projector?.stop()
     projector=lens(canvas,img,true)
@@ -89,25 +120,47 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
         const world=await createView(canvas,{low:!hardware||lite()||matchMedia('(pointer:coarse)').matches,progress:onLoad})
         if(!here||token!==generation){world.dispose();return}
         render=world;render.render(pose)
-        bind(canvas,'webglcontextlost',fallback)
-      }catch{fallback();return}
+        bind(canvas,'webglcontextlost',()=>fallback('context'))
+      }catch{if(token===generation)fallback('startup');return}
     }else{
+      detail(closestPlate(at.id,pose.heading))
       const img=await fetchView(at)
       if(!here||token!==generation)return
       if(!img){retry=load;onError(true);return}
-      showStill(img)
+      if(cinema){
+        try{light=lightLens(canvas,gpu,lite(),detail)}
+        catch{
+          if(gpu){recover();return}
+          retry=load;onError(true);return
+        }
+        if(gpu)bind(canvas,'webglcontextlost',()=>{if(token===generation)recover()})
+        expose(at,img)
+        light.aim(pose,null,true)
+        if(!saving)weather=air(surface,lite(),motion)
+      }else showStill(img)
     }
     ready=true
     visit(at);stamp();setSound(false)
     dirty=false
-    surface.dataset.mode=is3d?'3d':'360'
+    surface.dataset.mode=is3d?'3d':cinema?'light':'360'
     wake()
   }
-  function fallback(){
+  function reset(){
+    tween=null;shift=null;loading=0;keys.clear();pose.x=at.x;pose.z=at.z
+    surface.removeAttribute('style')
+    surface.classList.remove('k-cut','k-shifting')
+  }
+  function recover(){
+    if(!here||!gpu)return
+    gpu=false;light?.stop();light=null;weather?.stop();weather=null;reset()
+    onError(false,'software')
+    load()
+  }
+  function fallback(reason){
     if(!here||!is3d)return
-    render?.dispose();render=null;is3d=false
-    tween=null;keys.clear();pose.x=at.x;pose.z=at.z
-    if(engine==='3d')onError(false)
+    render?.dispose();render=null;is3d=false;cinema=true;gpu=false
+    reset()
+    onError(false,reason)
     load()
   }
   function setSound(moving){
@@ -121,6 +174,7 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
   }
   function paint(){
     if(render)render.render(pose)
+    else if(light)light.aim(pose,shift,motion.matches)
     else projector?.aim(pose.heading,pose.pitch,pose.fov)
   }
   function wake(){
@@ -128,41 +182,68 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
   }
   function look(delta,tilt=0){
     if(!ready||loading)return
-    pose.heading=norm(pose.heading+delta);pose.pitch=clamp(pose.pitch+tilt,-1.05,1.18)
+    pose.heading=norm(pose.heading+delta);pose.pitch=clamp(pose.pitch+tilt,cinema?-.88:-1.05,1.18)
     if(tween?.arrive)tween=null
     if(tween)tween.free=true
     dirty=true;wake()
   }
-  function turn(delta){
-    if(!ready||loading||tween||Math.abs(delta)<.002)return
-    if(motion.matches){look(delta);return}
-    tween={from:{...pose},delta,elapsed:0,duration:.32}
+  function turn(delta,pitch=pose.pitch){
+    if(!ready||loading||tween||Math.abs(delta)+Math.abs(pitch-pose.pitch)<.002)return
+    if(motion.matches){look(delta,pitch-pose.pitch);return}
+    tween={from:{...pose},delta,tilt:pitch-pose.pitch,elapsed:0,duration:clamp(Math.abs(delta)*.3,.32,.82)}
     wake()
   }
   async function jump(to,angle,immediate=false){
     if(!here||loading||!ready||!to)return
+    if(tween?.base||shift)reset()
     loading=1;tween=null;keys.clear()
+    detail(closestPlate(to.id,angle))
+    const token=generation
     const img=is3d?null:await fetchView(to)
-    if(!here)return
+    if(!here||token!==generation)return
     if(!img&&!is3d){loading=0;retry=()=>jump(to,angle,immediate);onError(true);return}
     const cut=!immediate&&!motion.matches
     if(cut){
       surface.classList.add('k-cut')
       await delay(145)
     }
-    if(!here)return
-    Object.assign(pose,{x:to.x,z:to.z,y:1.56,heading:norm(angle),pitch:elevation(to)})
-    if(render)paint();else showStill(img)
+    if(!here||token!==generation)return
+    Object.assign(pose,{x:to.x,z:to.z,y:1.56,heading:norm(angle),pitch:height(to)})
+    if(light){expose(to,img);light.aim(pose,null,true)}
+    else if(render)paint();else showStill(img)
     visit(to);stamp();dirty=false;setSound(false)
     surface.classList.remove('k-cut')
     loading=0;wake()
+  }
+  async function track(to,delta,back){
+    loading=1
+    const token=generation
+    const tile=detail(closestPlate(to.id,pose.heading+delta))
+    const base=await fetchView(to)
+    if(!here||token!==generation)return
+    if(!base){loading=0;retry=()=>walk(to,back);onError(true);return}
+    if(tile&&!tile.tile)await Promise.race([tile.ready,delay(95)])
+    if(!here||token!==generation)return
+    loading=0
+    const pivot=clamp(Math.abs(delta)*.32,0,.79)
+    tween={to,base,from:{...pose},delta,elapsed:0,pivot,duration:pivot+.64,h:bearing(at,to)}
+    surface.classList.add('k-shifting')
+    wake()
   }
   function walk(to,back=false){
     if(!ready||loading||!to||tween?.to||tween?.arrive||!at.links.includes(to))return
     tween=null
     const h=bearing(at,to)+(back?Math.PI:0)
-    const reveal=to.id==='tea'&&!back?-.64:0
+    const reveal=!cinema&&to.id==='tea'&&!back?-.64:0
     const delta=norm(h-pose.heading),dist=distance(pose,to)
+    if(cinema){
+      // Keep the gaze on the same side of the street. Explicit branches turn
+      // before advancing. A backward step never forces a half-turn.
+      const swing=Math.abs(delta)<.7854?0:delta
+      if(motion.matches)jump(to,pose.heading+swing,true)
+      else track(to,swing,back)
+      return
+    }
     if(!is3d||motion.matches){
       // Reveal the chosen direction from here before crossing the threshold.
       // Rotate the spherical camera only. Never stretch the old view into the new one.
@@ -186,7 +267,11 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
     if(!tr.free){
       pose.heading=norm(tr.from.heading+tr.delta*ease(Math.min(1,tr.elapsed/(tr.pivot||tr.duration)))+
         (tr.reveal||0)*ease(Math.max(0,2*q-1)))
-      if(tr.to)pose.pitch=tr.from.pitch+(elevation(tr.to)-tr.from.pitch)*ease(q)
+      if(tr.tilt)pose.pitch=tr.from.pitch+tr.tilt*ease(q)
+      if(tr.to){
+        const toPitch=tr.base&&Math.abs(tr.from.pitch-height(at))>.08?tr.from.pitch:height(tr.to)
+        pose.pitch=tr.from.pitch+(toPitch-tr.from.pitch)*ease(q)
+      }
     }
     if(tr.to){
       let a=tr.via||tr.from,b=tr.to
@@ -198,9 +283,18 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
       }
       pose.x=a.x+(b.x-a.x)*f;pose.z=a.z+(b.z-a.z)*f
       pose.y=1.56+.019*Math.sin(u*6*Math.PI)*Math.sin(u*Math.PI)
+      if(tr.base){
+        // Short physical dolly on each side of an optical cut. The middle
+        // metres are not observed. Do not interpolate two people's faces.
+        if(u>=.5&&!tr.changed){expose(tr.to,tr.base);tr.changed=true}
+        shift={h:tr.h,d:(u<.5?u:u-1)*.84}
+        const shutter=Math.max(0,1-Math.abs(2*u-1)*1.8)
+        surface.style.filter=shutter?`blur(${shutter*5}px) brightness(${1-shutter*.14})`:''
+      }
     }
     if(q===1){
       tween=null
+      if(tr.base){shift=null;surface.classList.remove('k-shifting')}
       if(tr.to)visit(tr.to)
       tr.arrive?.()
     }
@@ -233,7 +327,7 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
       if(frames.length===55){
         const average=frames.reduce((a,b)=>a+b)/frames.length
         frames=[]
-        if(average>90&&engine!=='3d'&&quality<.9){fallback();return}
+        // A slow frame budget may lower resolution, never the chosen mode.
         if(average>42){quality*=.8;resize()}
       }
     }
@@ -270,7 +364,7 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
       if(k.includes('page'))look(0,k==='pageup'?.16:-.16)
       else look(['arrowleft','a','q'].includes(k)?-.26:.26)
     }else if(move||direction){
-      if(tween){tween=null;visit(nearest(pose))}
+      if(tween&&!tween.base){tween=null;visit(nearest(pose))}
       if(!e.repeat)pressed.set(k,e.timeStamp)
       keys.add(k);wake()
     }
@@ -301,7 +395,7 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
     if(!locked&&drag?.id===e.pointerId&&drag.travel<7){
       const rect=surface.getBoundingClientRect()
       const a=Math.atan((e.clientX-rect.left-rect.width/2)*2/rect.height*Math.tan(pose.fov*tau/720))
-      const next=towards(at,pose.heading+a*1.38)
+      const next=towards(at,pose.heading+a)
       if(next)walk(next)
       else turn(a||Math.PI)
     }
@@ -325,7 +419,7 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
     pressed.delete(k)
   })
   bind(window,'blur',()=>keys.clear())
-  bind(document,'visibilitychange',()=>{prev=0;keys.clear();wake()})
+  bind(document,'visibilitychange',()=>{prev=0;keys.clear();weather?.pause(paused||document.hidden);wake()})
   bind(motion,'change',()=>{dirty=true;wake()})
   load()
   return {
@@ -337,11 +431,15 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
         zoom=0;resize()
       }
     },
-    print(){if(render)paint();else projector?.aim(pose.heading,pose.pitch,pose.fov,true);return canvas},
-    pause(v){paused=v;keys.clear();prev=0;setSound(false);if(!v)wake()},
+    print(){if(render)paint();else if(light)light.aim(pose,null,true);else projector?.aim(pose.heading,pose.pitch,pose.fov,true);return canvas},
+    pause(v){paused=v;keys.clear();weather?.pause(v);prev=0;setSound(false);if(!v)wake()},
     dispose(){
       here=false;generation++;events.abort();cache.clear();obs.disconnect()
-      cancelAnimationFrame(raf);projector?.stop();render?.dispose();audio.dispose()
+      weather?.stop()
+      surface.classList.remove('k-cut','k-shifting')
+      surface.style.filter=''
+      clearTimeout(preload);details.clear()
+      cancelAnimationFrame(raf);projector?.stop();light?.stop();render?.dispose();audio.dispose()
     }
   }
 }

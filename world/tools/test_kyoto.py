@@ -5,7 +5,7 @@ python world/tools/test_kyoto.py --webgl     # force the GPU path even in softwa
 python world/tools/test_kyoto.py --pair      # two isolated private contexts
 python world/tools/test_kyoto.py --details   # solve the viewfinder game
 python world/tools/test_kyoto.py --motion    # normal motion and CPU throttling
-WIGG_AXE=/path/to/axe.js WIGG_SHOTS=/tmp python world/tools/test_kyoto.py
+WIGG_ENGINE=light WIGG_AXE=/path/to/axe.js WIGG_SHOTS=/tmp python world/tools/test_kyoto.py
 """
 import os
 import sys
@@ -19,6 +19,7 @@ base='http://127.0.0.1:'+os.getenv('WIGG_PORT','3000')+'/world/'
 street=base+'?view=place&id=kyoto&scene=street&lang='
 axe=os.getenv('WIGG_AXE')
 shots=os.getenv('WIGG_SHOTS')
+engine='&engine='+os.getenv('WIGG_ENGINE','360')
 errors=[]
 
 def check(p,key):
@@ -63,7 +64,7 @@ def journey(browser):
     for w,h,l in [(390,844,'fr'),(1060,770,'es'),(320,580,'en')]:
         p=page(browser,w,h)
         p.context.grant_permissions(['clipboard-read','clipboard-write'])
-        start(p,street+l+'&engine=360')
+        start(p,street+l+engine)
         check(p,l+'-start')
         k(p,'keep').click()
         p.keyboard.press('ArrowUp')
@@ -88,7 +89,7 @@ def journey(browser):
         href=p.evaluate('navigator.clipboard.readText()')
         q=parse_qs(urlparse(href).query)
         assert sorted(q)==['at','id','lang','look','scene','via','view'] and q['via']==['tea'],q
-        start(p,href+'&engine=360')
+        start(p,href+engine)
         for stop in ['lantern','curtain','door','tea']:
             p.locator('.k-guide').click()
             reached(p,stop)
@@ -133,15 +134,18 @@ def three(browser):
     check(p,'gl-tea')
     # Resume in spherical mode after real loss of this WebGL context.
     p.evaluate("""()=>document.querySelector('.k-scene canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()""")
-    p.wait_for_selector('.k-scene[data-mode="360"] canvas[data-ready]')
+    p.wait_for_selector('.k-scene[data-mode="light"] canvas[data-projector="canvas"][data-ready]')
     reached(p,'tea')
+    k(p,'about').click()
+    assert 'WebGL' in p.locator('.k-about [role=status]').inner_text()
+    k(p,'close').click()
     check(p,'gl-resume')
     p.close()
 
 def pairing(browser):
     a=page(browser,390,780)
     b=page(browser,780,700)
-    start(a,street+'fr&engine=360')
+    start(a,street+'fr'+engine)
     k(a,'menu').click()
     k(a,'duo').click()
     k(a,'openduo').click()
@@ -175,7 +179,7 @@ def pairing(browser):
 
 def details(browser):
     p=page(browser,390,844)
-    start(p,street+'fr&engine=360&challenge=kyoto')
+    start(p,street+'fr'+engine+'&challenge=kyoto')
     check(p,'goals')
     for goal in ['tea','garden','tower','shop','bank']:
         p.locator('[data-goal="'+goal+'"]').click()
@@ -215,7 +219,7 @@ def motion(browser):
         p.set_default_timeout(30000)
         if w==360:
             p.context.new_cdp_session(p).send('Emulation.setCPUThrottlingRate',{'rate':4})
-        start(p,street+lang+'&engine=360')
+        start(p,street+lang+engine)
         print(w,'bytes at first view',p.evaluate("""performance.getEntriesByType('resource')
           .reduce((sum,resource)=>sum+resource.transferSize,0)"""))
         p.click('.k-mini')

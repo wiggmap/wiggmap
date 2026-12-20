@@ -37,15 +37,21 @@ export function towards(point,angle){
   }
   return result
 }
-export function route(from,to){
+export function route(from,to,preferred){
   const costs=new Map([[from,0]]),via=new Map(),rest=new Set(points)
+  const detours=new Map([[from,0]])
   while(rest.size){
     const a=Array.from(rest).reduce((u,v)=>(costs.get(u)??Infinity)<(costs.get(v)??Infinity)?u:v)
     if(a===to)break
     rest.delete(a)
     for(const b of a.links){
       const cost=costs.get(a)+distance(a,b)
-      if(cost<(costs.get(b)??Infinity)){costs.set(b,cost);via.set(b,a)}
+      const count=detours.get(a)+(preferred&&!preferred(b.id)?1:0)
+      const previous=costs.get(b)??Infinity
+      // Same walking distance along two sides of a block: keep the detailed street.
+      if(cost<previous-1e-8||Math.abs(cost-previous)<1e-8&&count<detours.get(b)){
+        costs.set(b,cost);via.set(b,a);detours.set(b,count)
+      }
     }
   }
   const itinerary=[]

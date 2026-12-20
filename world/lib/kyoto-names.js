@@ -12,6 +12,8 @@ export const areas={
   cedar:t('Le chemin du bois','The woodland path','El camino del bosque'),
   cross:t('La croisée','The crossing','El cruce'),
   curtain:t('Devant le salon','The tea house door','Ante la casa de té'),
+  door:t('Sous le rideau','Under the curtain','Bajo la cortina'),
+  sill:t('Sur le seuil','On the threshold','En el umbral'),
   kiln:t('Les vitrines','The shopfronts','Los escaparates'),
   bank:t('La passerelle','The footbridge','La pasarela'),
   bridge:t('En amont','Upstream','Río arriba'),

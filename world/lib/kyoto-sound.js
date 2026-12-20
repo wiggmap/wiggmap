@@ -43,10 +43,13 @@ function build(ctx,listener){
     const room=indoor(area),outside=room?.2:1
     const canal=area==='water'?1:distance(24-x,0,6)
     const garden=area==='garden'?1:distance(-20-x,-z,9)
-    water.mix(time,canal*outside,.76*pan(24-x,0))
+    // The tiny courtyard cascade is behind the tea counter, west of the
+    // listener. Muffle it at the curtain. The canal stays on the east side.
+    const cascade=area==='tea'?distance(-10-x,12-z,3)*.65:0
+    water.mix(time,canal*outside+cascade,.76*(cascade?pan(-10-x,12-z):pan(24-x,0)))
     leaves.mix(time,(.18+garden*.82)*outside,.55*pan(-20-x,-z))
     road.mix(time,(area==='street'?1:.3)*outside,.48*pan(-x,-z))
-    inside.mix(time,room?1:0,area==='tea'?.55*pan(-3.5-x,12-z):.55*pan(3.5-x,-12-z))
+    inside.mix(time,room?1:0,area==='tea'?.55*pan(-7.9-x,10-z):.55*pan(7.9-x,-14-z))
     air.mix(time,room?.25:1,0)
   }
 
