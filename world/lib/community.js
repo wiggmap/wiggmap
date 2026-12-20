@@ -1,30 +1,12 @@
-import {$,$$,t,lang,esc,icon,parent,db,names as n,photo,clock,seed,dayKey,mark,fetchJSON} from './catalog.js'
+import {$,$$,t,lang,esc,icon,parent,db,names as n,fetchJSON} from './catalog.js'
+import {letterhead,copyPhrase,getTags,tradeTemplate,tradeCopy,credit} from './correspondence.js'
 
 export const title=t('Les communautés','Communities','Comunidades')
-const mirrors=t('Trajets miroirs','Mirror routes','Rutas espejo')
-const questions={
-  transport:t('Pour gagner du temps sur les trajets, où chercherais-tu un logement et quelle correspondance éviterais-tu ?','To keep commutes short, where would you look for a home and which transfer would you avoid?','Para ahorrar tiempo en el trayecto, ¿dónde buscarías vivienda y qué transbordo evitarías?'),
-  night:t('Quand on finit tard, comment rentre-t-on chez soi et où peut-on encore dîner ?','If you finish late, how do you get home and where can you still eat?','Si sales tarde del trabajo, ¿cómo vuelves a casa y dónde puedes cenar todavía?'),
-  walk:t('Si tu avais deux heures de jour devant toi, quelle promenade ferais-tu dans ton quartier ?','With two hours of daylight left, where would you go for a walk in your neighbourhood?','Si te quedaran dos horas de luz, ¿por dónde pasearías en tu barrio?'),
-  hours:t('Où vas-tu quand tu as juste une demi-heure à toi dans la journée ?','Where do you go when you have just half an hour to yourself?','¿Adónde vas cuando solo tienes media hora para ti?')
-}
 const categories={
  ask:t('Question','Question','Pregunta'),journal:t('Journal de vie','Life journal','Diario de vida'),
  skill:t('Échange de savoirs','Skill exchange','Intercambio de saberes'),
  meet:t('Sortie en groupe','Group outing','Salida en grupo'),tip:t('Conseil local','Local tip','Consejo local')
 }
-const prompts=[
- t('Où passerais-tu un dimanche sans dépenser un centime ?','Where would you spend a Sunday without spending a cent?','¿Dónde pasarías un domingo sin gastar un céntimo?'),
- t('Quel trajet quotidien t’émerveille encore ?','Which everyday journey still amazes you?','¿Qué trayecto cotidiano aún te sorprende?'),
- t('Quel bruit te fait penser à cette ville ?','What sound reminds you of this city?','¿Qué sonido te recuerda a esta ciudad?'),
- t('Quel petit commerce te manquerait si tu partais demain ?','Which small business would you miss if you left tomorrow?','¿Qué pequeño comercio echarías de menos si te fueras mañana?'),
- t('Que montrerais-tu à quelqu’un qui vient de s’installer ?','What would you show someone who just moved here?','¿Qué le enseñarías a alguien que acaba de llegar?')
-]
-const national=[
- t('Quelle démarche aurais-tu aimé anticiper avant ton départ ?','What paperwork do you wish you had started before you left?','¿Qué trámite te habría gustado empezar antes de irte?'),
- t('Quelle habitude as-tu adoptée ici sans t’en rendre compte ?','What habit did you pick up here without noticing?','¿Qué costumbre adquiriste aquí sin darte cuenta?'),
- t('Quel mot t’a ouvert des portes dès les premiers jours ?','Which word opened doors for you in the first few days?','¿Qué palabra te abrió puertas los primeros días?')
-]
 const login=t('Se connecter','Sign in','Iniciar sesión')
 const signup=t('Créer un compte','Create account','Crear cuenta')
 const logout=t('Déconnexion','Sign out','Cerrar sesión')
@@ -57,40 +39,144 @@ const errors={
 const btn=(op,id,text,cls='text')=>`<button type="button" class="${cls}" data-op="${op}" data-key="${id||0}">${text}</button>`
 const hiddenForm=(op,id,label)=>`<form class="stack" data-act="${op}" data-key="${id}"><label>${label}<textarea maxlength="600" required rows="3" name="text"></textarea></label><button class="pill">${send}</button></form>`
 const password=(signup=false)=>`<label>${pass} · 12–128<input type="password" name="password" required minlength="12" maxlength="128" autocomplete="${signup?'new':'current'}-password"></label>`
+const lenses={
+  all:n.all,waiting:t('Questions ouvertes','Open questions','Preguntas abiertas'),
+  journal:categories.journal,exchange:categories.skill,mine:t('Mes publications','My posts','Mis publicaciones'),
+  pair:t('Aide réciproque','Mutual help','Ayuda mutua'),same:t('Même projet','Same plan','Mismo proyecto')
+}
+const privacyDraft=t('Brouillon privé dans cet onglet. Il disparaît si tu quittes cette page.','Private draft in this tab. It disappears when you leave this page.','Borrador privado en esta pestaña. Se pierde al salir de esta página.')
+const replace=t('Remplacer ton brouillon actuel ?','Replace your current draft?','¿Sustituir el borrador actual?')
+const write=t('Écrire un message','Write a post','Escribir un mensaje')
+const message=t('Ton message','Your post','Tu mensaje')
+const offerTitle=t('Ta proposition','Your offer','Tu propuesta')
+const offerConsent=t('J’accepte de montrer ces choix aux membres avec mon message.','I agree to show these choices to members with my post.','Acepto mostrar estas opciones a los miembros junto con mi mensaje.')
+const filtersInfo=t('Aide réciproque croise les besoins et les savoirs dans les deux sens. Même projet recherche un besoin et une situation identiques. Même lieu et même langue dans les deux cas. Tes recherches utilisent ces choix sur le serveur sans les publier.',
+  'Mutual help pairs what you need with what others offer, both ways. Same plan finds the same need and situation. Both require the same place and language. Searches send your criteria to the server without publishing them.',
+  'Ayuda mutua cruza lo que buscas y ofreces en ambos sentidos. Mismo proyecto busca la misma necesidad y situación. Ambas búsquedas requieren el mismo lugar e idioma. Las búsquedas envían tus criterios al servidor sin publicarlos.')
+const askFirst=t('Un accord des deux personnes est nécessaire pour discuter en privé.','Both people must agree before chatting privately.','Se requiere el consentimiento de ambas personas para hablar en privado.')
+const newPost=t('Nouvelle publication','New post','Nueva publicación')
+const loggedOut=t('Connecte-toi pour publier auprès des membres. Le brouillon restera à relire avant envoi.','Sign in to post to members. You can review your draft before sending it.','Inicia sesión para publicar. Podrás revisar el borrador antes de enviarlo.')
+const firstPost=t('Une communauté autour d’un lieu','A community around a place','Una comunidad en torno a un lugar')
+const inviteText=t('Tu peux préparer ton message sans compte. Les publications et les réponses sont réservées aux membres du pilote privé.','Prepare a post without an account. Posts and replies are only visible to private pilot members.','Prepara tu mensaje sin cuenta. Las publicaciones y respuestas se reservan a los miembros del piloto privado.')
+const submitNotice=t('Ton pseudonyme et ce texte seront visibles des membres.','Members will see your alias and this text.','Los miembros verán tu seudónimo y este texto.')
+const limit=t('Lecture limitée aux 12 dernières publications de cette page de résultats.','Showing up to 12 posts per page of results.','Se muestran hasta 12 publicaciones por página de resultados.')
+const more=t('Publications précédentes','Older posts','Publicaciones anteriores')
+const fromStart=t('Retour aux plus récentes','Back to newest','Volver a las recientes')
+const localTitle=t('La table locale','The local table','La mesa local')
 export function community({stage,current,search,go,notify}){
   const p=current||db.lisbon,area=parent(p)
   const host=document.createElement('section')
+  host.className='correspondence'
   stage.replaceChildren(host)
-  const choices=p.parent?prompts:national
-  const topic=new URLSearchParams(location.search).get('topic')
-  let pending=p.zone&&Object.hasOwn(questions,topic)?questions[topic]:null
-  const prompt=pending||choices[seed(p.id+dayKey())%choices.length]
-  const draftTitle=t('Ta question · brouillon privé','Your question · private draft','Tu pregunta · borrador privado')
-  host.innerHTML=`<section class="page-heading spread">
-    <div><div class="eyebrow">WiggMap Connect</div><h1>${t('La vie <em>sur place.</em>','Life <em>on the ground.</em>','La vida <em>local.</em>')}</h1></div>
-    <div class="wrap"><button class="pill" data-nav="connect">${icon('arrow-left-right',17)}${mirrors}</button>
-    <button class="cta" id="pick-hub">${icon('search',17)}${n.search}</button></div>
-    </section>
-    <div class="wrap hub-tabs">${[area,...area.children].map(c=>`<button class="chip" data-hub="${c.id}" aria-pressed="${p===c}">${esc(c.name)}</button>`).join('')}</div>
-    <div class="hub-grid"><div class="stack">
-    <section class="local-cover">${photo(p)}<div class="spread">${mark(p)}<span>${p.zone?clock(p.zone)+' · '+esc(area.name):esc(p.iso)}</span></div>
-    <div><button class="local-name" data-open="${p.id}">${esc(p.name)} ↗</button>
-    <div id="prompt-title" class="eyebrow">${pending?draftTitle:t('La question de Wigg','Wigg’s question','La pregunta de Wigg')+' · '+dayKey()}</div>
-    <h2>${prompt}</h2></div></section>
-    <div class="spread wrap"><h2>${p.parent?t('Vie quotidienne','Daily life','Vida cotidiana'):t('S’installer','Settling in','Instalarse')}</h2><button class="text" id="refresh">${icon('rotate-ccw',16)}${t('Actualiser','Refresh','Actualizar')}</button></div>
-    <div id="feed" class="stack" aria-live="polite"></div><div class="wrap"><div id="local-read" class="wrap"></div>
-    ${p.zone?`<button class="text" data-live="${p.id}">${icon('sunrise',17)}${n.live} ↗</button>`:''}</div></div>
-    <aside class="surface stack" id="member"></aside></div>`
-  $('#pick-hub').onclick=()=>search(item=>go('community',item.id))
-  $$('[data-hub]').forEach(b=>b.onclick=()=>go('community',b.dataset.hub))
-  const feed=$('#feed'),side=$('#member')
+  let busy=false,state={},register=false,roomId=0
+  let lens='all',filter=null,before=null,proposal=null
+  const heading=letterhead(host,p,search,go,notify,prepareDraft)
+  let pending=heading.pending
+  host.insertAdjacentHTML('beforeend',`<section class="letters-body">
+    <div class="dispatch-main">
+      <section id="town-hall" tabindex="-1">
+        <div class="spread wrap"><h2>${localTitle}</h2><button class="text" id="refresh">${icon('rotate-ccw',16)}${t('Actualiser','Refresh','Actualizar')}</button></div>
+        <div id="feed-status"></div>
+        <div id="feed" aria-live="polite"></div>
+      </section>
+      ${tradeTemplate(heading.topic)}
+    </div>
+    <aside id="member"></aside>
+  </section>`)
+  const feed=$('#feed',host),side=$('#member',host),desk=$('.trade-desk',host)
   const guide=p.parent?p:area.children[0]
   if(guide)fetchJSON('./library/'+lang+'.json').then(index=>{
-    if(host.isConnected&&index[guide.id])$('#local-read').innerHTML=`<button class="pill" data-read="${guide.id}">${icon('book-open',17)}${esc(guide.name)} · ${n.read}</button>`
+    if(host.isConnected&&index[guide.id])$('#local-read',host).innerHTML=`<button class="text" data-read="${guide.id}">${icon('book-open',17)}${esc(guide.name)} · ${n.read}</button>`
   }).catch(()=>{})
-  let busy=false,state={},register=false,roomId=0
+  function updateTrade(){
+    $('#trade-copy',host).textContent=tradeCopy(p,getTags(host))
+  }
+  $('#exchange-fields',host).onchange=updateTrade
+  updateTrade()
+  $('#trade-copy-btn',host).onclick=()=>copyPhrase(desk,tradeCopy(p,getTags(host)),notify)
+  $('#trade-use',host).onclick=()=>prepareDraft(tradeCopy(p,getTags(host)),getTags(host))
+  function focusOn(el){
+    el.scrollIntoView({block:'center',behavior:'instant'})
+    el.focus({preventScroll:true})
+  }
+  function prepareDraft(text='',metadata=null){
+    if(busy){notify(t('Chargement en cours','Loading','Cargando'));return}
+    const field=$('[data-act=publish] textarea',host)
+    if(!field)return
+    if(field.value&&field.value!==text&&text&&!window.confirm(replace))return
+    if(text){
+      field.value=text
+      $('[data-act=publish] select',host).value=metadata?'skill':'ask'
+      proposal=metadata
+      showProposal()
+    }
+    $('[data-act=publish]',host).hidden=false
+    focusOn(field)
+  }
+  function showProposal(){
+    const box=$('#proposal',host)
+    const active=proposal&&$('[data-act=publish] select',host).value==='skill'
+    box.replaceChildren()
+    if(!active)return
+    const consent=state.me&&state.exchange
+    box.innerHTML=`<strong>${offerTitle}</strong>${credit(proposal)}
+      ${consent?`<label class="flex"><input type="checkbox" name="exchangeConsent" required>${offerConsent}</label>`:''}
+      <button class="text" type="button" id="drop-tags">${t('Retirer les critères','Remove criteria','Quitar criterios')}</button>`
+    $('#drop-tags',host).onclick=()=>{proposal=null;showProposal()}
+  }
+  function composer(){
+    return `<form id="${state.me?'compose':'guest-compose'}" class="stack" data-act="publish" ${state.me||pending?'':'hidden'}>
+       <div class="eyebrow">${state.me?newPost:t('Brouillon','Draft','Borrador')}</div>
+       <label>${esc(p.name)}<select name="kind">${Object.entries(categories).map(([v,k])=>`<option value="${v}">${k}</option>`).join('')}</select></label>
+       <label>${message}<textarea name="text" autocomplete="off" rows="5" maxlength="600" required></textarea></label>
+       <div id="proposal" class="stack"></div>
+       <small>${state.me?submitNotice:privacyDraft} ${rules}</small>
+       ${state.me?`<button class="cta">${publish}</button>`:`<button type="button" id="copy-private" class="pill">${icon('copy',16)}${t('Copier mon brouillon','Copy draft','Copiar borrador')}</button><small>${state.enabled?loggedOut:disconnect}</small>`}
+    </form>`
+  }
+  function bindDraft(){
+    $('[data-act=publish] select',host).onchange=()=>{proposal=null;showProposal()}
+    const copy=$('#copy-private',host)
+    if(copy)copy.onclick=()=>{
+      const area=$('[data-act=publish] textarea',host)
+      if(area.reportValidity())copyPhrase($('[data-act=publish]',host),area.value,notify)
+    }
+  }
+  function renderFilters(){
+    const bar=$('#feed-status',host)
+    const filters=$('#trade-search',host)
+    const active=state.me&&state.exchange
+    const chip=id=>`<button class="chip" data-lens="${id}" aria-pressed="${id===lens}">${lenses[id]}</button>`
+    bar.innerHTML=active?`<div class="wrap">${['all','waiting','journal','exchange','mine'].map(chip).join('')}</div>
+      ${lens==='waiting'?`<small>${t('Questions sans aide confirmée par la personne qui les a posées.','Questions with no help confirmed by the author.','Preguntas sin ayuda confirmada por su autor.')}</small>`:''}
+      ${filter?`<div class="result-caption"><strong>${lenses[lens]}</strong>${credit(filter)}</div>`:''}
+      ${before?btn('latest',0,fromStart):''}`:''
+    filters.innerHTML=active?`<p>${filtersInfo}</p><div class="wrap">${chip('pair')}${chip('same')}</div>`:''
+    $$('[data-lens]',host).forEach(button=>button.onclick=()=>{
+      const pick=button.dataset.lens
+      run({op:'read',lens:pick,filter:['pair','same'].includes(pick)?getTags(host):null})
+    })
+  }
+  function guest(){
+    feed.innerHTML=`<section class="visitor"><h3>${firstPost}</h3>
+      <p>${inviteText}</p>
+      <div class="wrap"><button id="guest-note" class="pill">${icon('square-pen',16)}${write}</button>
+      ${state.enabled?`<button class="text" id="go-auth">${login} ${icon('arrow-down',16)}</button>`:''}</div>
+    </section>`
+    $('#guest-note',host).onclick=()=>prepareDraft()
+    side.innerHTML=composer()+'<section id="access" class="stack"></section>'
+    bindDraft()
+    if(pending&&!state.enabled){
+      $('#guest-compose textarea',host).value=pending
+      pending=null
+    }
+    if(state.enabled){
+      auth()
+      $('#go-auth',host).onclick=()=>focusOn($('#auth [name=alias]',host))
+    }else $('#access',host).innerHTML=`<p>${disconnect}</p>`
+  }
   function auth(){
-    side.innerHTML=`<div class="eyebrow">${t('Accès privé','Private access','Acceso privado')}</div>
+    $('#access',host).innerHTML=`<div class="eyebrow">${t('Accès privé','Private access','Acceso privado')}</div>
     <h2>${register?signup:login}</h2>
     <form class="stack" id="auth" data-act="${register?'register':'login'}">
       <label>${alias}<input name="alias" minlength="3" maxlength="24" autocomplete="username" required pattern="[A-Za-z][A-Za-z0-9_]{2,23}"></label>
@@ -108,6 +194,7 @@ export function community({stage,current,search,go,notify}){
     return `<article class="local-post ${own?'self':''}">
      <div class="spread wrap"><b>${esc(row.alias)}</b> <small>${new Date(row.stamp*1000).toLocaleString(lang,{dateStyle:'short',timeStyle:'short'})}</small></div>
      ${!dm&&row.bio?`<small>${esc(row.bio)}</small>`:''}
+     ${row.exchange?credit(row.exchange):""}
      <p>${esc(row.body)}</p>
      <div class="wrap">${row.helpful?`<b class="accent">✓ ${thanks}</b>`:root?.author===state.me.id&&!own?btn('help',row.id,help,'chip'):''}
      ${own?btn('remove',row.id,remove):`${canInvite?btn('invite',row.id,t('Inviter en privé','Invite to chat','Invitar en privado'),'chip'):''}
@@ -122,72 +209,106 @@ export function community({stage,current,search,go,notify}){
       ${btn('decline',r.id,t('Effacer l’échange','Erase exchange','Borrar intercambio'))}${btn('block',r.peer,block)}</div>
       </details>`).join('')
   }
-function render(){
+  function render(){
     const me=state.me
-    if(!me){
-      feed.innerHTML=`<section class="surface stack"><h3>${t('Que raconterais-tu ?','What would you share?','¿Qué contarías?')}</h3>
-      <p>${t('Les échanges sont réservés aux membres du pilote. Découvre le lieu et prépare ta première contribution.','Conversations are for pilot members. Explore this place and think about your first contribution.','Solo los miembros del piloto pueden ver los intercambios. Descubre este lugar y prepara tu primera aportación.')}</p>
-      <div class="wrap"><button data-open="${p.id}" class="chip">${n.open} · ${esc(p.name)}</button><button data-nav="compare" class="chip">WiggLife ↗</button></div></section>`
-      if(state.enabled)auth()
-      else side.innerHTML=`<p>${disconnect}</p>`
-      return
-    }
+    renderFilters()
+    if(!me){guest();return}
     side.innerHTML=`<div class="spread wrap"><h3>${esc(me.alias)}</h3>${btn('logout',0,logout)}</div>
       <details id="profile"><summary>${t('Mon profil','My profile','Mi perfil')}</summary>
       <form class="stack" data-act="profile"><label>${t('Je peux aider avec…','I can help with…','Puedo ayudar con…')}<input maxlength="140" name="bio" value="${esc(me.bio)}"></label><button class="pill">${t('Enregistrer','Save','Guardar')}</button></form>
       ${state.muted.map(m=>btn('unblock',m.id,unblock+' · '+esc(m.alias))).join('')}
       <details><summary>${erase}</summary><form class="stack" data-act="delete">${password()}<button class="pill">${erase}</button></form></details></details>
-      <div class="stack" id="rooms"><h3>${inbox} · ${state.rooms.length}</h3>
+      <div class="stack" id="rooms"><h3>${inbox} · ${state.rooms.length}</h3><small>${askFirst}</small>
       ${rooms()||`<small>${t('Une invitation sur un message local permet de discuter après accord mutuel.','Invite a member from a local post. Both of you must agree to chat.','Invita desde una publicación local. Ambos debéis aceptar para conversar.')}</small>`}</div>
-      <form id="compose" class="stack" data-act="publish">
-       <label>${publish} · ${esc(p.name)}<select name="kind">${Object.entries(categories).map(([v,k])=>`<option value="${v}">${k}</option>`).join('')}</select></label>
-       <label>${t('Ton message','Your post','Tu mensaje')}<textarea name="text" rows="5" maxlength="600" required></textarea></label>
-       <small>${rules}</small><button class="cta">${publish}</button></form>`
-    feed.innerHTML=state.notes.map(item=>`<section class="surface stack"><div class="eyebrow">${categories[item.kind]}</div>${note(item)}
+      ${composer()}`
+    bindDraft()
+    feed.innerHTML=state.notes.map(item=>`<section class="local-thread"><div class="eyebrow">${categories[item.kind]}</div>${note(item)}
       ${item.replies.map(r=>note(r,item)).join('')}<details><summary>${reply}</summary>${hiddenForm('reply',item.id,reply)}</details></section>`).join('')||
-      `<section class="surface stack"><h3>${t('La première page est à toi.','The first page is yours.','La primera página es tuya.')}</h3><p>${t('Aucune contribution visible ici. Lance la discussion avec la question du jour.','No visible posts here. Start with today’s question.','Aún no hay publicaciones visibles. Empieza con la pregunta del día.')}</p></section>`
-    if(state.more)feed.insertAdjacentHTML('beforeend',btn('older',state.notes.at(-1).id,t('Avant','Older posts','Anteriores'),'pill'))
-    for(const node of $$('.private-chat'))node.scrollTop=node.scrollHeight
+      `<section class="visitor"><p>${lens==='all'&&!before?t('Aucune contribution visible ici. Lance la discussion avec la question du jour.','No visible posts here. Start with today’s question.','Aún no hay publicaciones visibles. Empieza con la pregunta del día.'):t('Aucun message visible avec ces critères.','No visible posts match these criteria.','No hay mensajes visibles con estos criterios.')}</p>
+        <button id="empty-compose" class="pill">${write}</button></section>`
+    if($('#empty-compose',host))$('#empty-compose',host).onclick=()=>prepareDraft()
+    if(state.more)feed.insertAdjacentHTML('beforeend',`<small>${limit}</small>`+btn('older',state.notes.at(-1).id,more,'pill'))
+    for(const node of $$('.private-chat',host))node.scrollTop=node.scrollHeight
+  }
+  function forget(){
+    state={enabled:true}
+    roomId=0;proposal=pending=filter=before=null;lens='all'
+    for(const el of $$('[data-tag]',host))el.value=$('option[selected]',el).value
+    updateTrade()
   }
   async function run(body){
     if(busy)return
     busy=true
-    const draft=$('#compose textarea')?.value,kind=$('#compose select')?.value
+    const action=body.op
+    const browsing=action==='read'
+    const authAction=action==='register'||action==='login'
+    const nextLens=body.lens||(action==='publish'?'all':lens)
+    const nextFilter=body.lens||action==='publish'?body.filter||null:filter
+    const page=browsing?body.before||null:action==='publish'?null:before
+    const payload={...body,place:p.id,lens:nextLens,before:page}
+    if(nextFilter)payload.filter=nextFilter
+    if(state.me)payload.actor=state.me.id
+    const post=data=>fetch('./api/community',{method:'POST',headers:{'Content-Type':'application/json','X-Wigg-Request':'community'},body:JSON.stringify(data),cache:'no-store',mode:'same-origin'})
+    host.ariaBusy='true'
     try{
-      const answer=await fetch('./api/community',{method:'POST',headers:{'Content-Type':'application/json','X-Wigg-Request':'community'},body:JSON.stringify({...body,place:p.id}),cache:'no-store',mode:'same-origin'})
+      const answer=await post(payload)
       if(!host.isConnected)return
       if(!answer.ok){
-        if(!state.enabled&&body.op==='read')render()
-        if(answer.status===401&&state.me){state={enabled:true};render()}
+        if(!state.enabled&&browsing)render()
+        if(answer.status===401&&state.me){forget();render()}
         notify(errors[answer.status]||disconnect)
         return
       }
-      const result=await answer.json()
+      let result=await answer.json()
+      if(authAction){
+        const verify=await post({op:'read',place:p.id})
+        const check=await verify.json()
+        if(!check.me||check.me.id!==result.me?.id){
+          if(host.isConnected)notify(t('Session indisponible. Vérifie les cookies sécurisés.','Session unavailable. Check secure cookies.','Sesión no disponible. Revisa las cookies seguras.'))
+          return
+        }
+        result=check
+      }
       if(!host.isConnected)return
       const same=result.me&&result.me.id===state.me?.id
+      const draft=$('[data-act=publish] textarea',host)?.value,kind=$('[data-act=publish] select',host)?.value
+      const restore=(same||authAction||(!state.me&&!result.me))&&action!=='publish'
+      if(!restore)proposal=null
+      if(state.me&&!result.me)forget()
+      if(result.me){lens=nextLens;filter=nextFilter;before=page}
       state=result
       register=false
-      if(body.op==='invite')roomId=state.rooms[0]?.id
-      if(['send','accept'].includes(body.op))roomId=body.id
+      if(action==='invite')roomId=state.rooms[0]?.id
+      if(['send','accept'].includes(action))roomId=body.id
       render()
-      if(result.me&&pending){
-        $('#compose textarea').value=pending
-        $('#compose select').value='ask'
+      if((restore&&draft)||pending){
+        $('[data-act=publish]',host).hidden=false
+        $('[data-act=publish] textarea',host).value=pending||draft
+        $('[data-act=publish] select',host).value=pending?'ask':kind
+        showProposal()
         pending=null
-        $('#compose').scrollIntoView({block:'center'})
+        if(authAction)focusOn($('[data-act=publish] textarea',host))
       }
-      if(body.op==='publish')$('#prompt-title').textContent=t('La question de Wigg','Wigg’s question','La pregunta de Wigg')
-      if(same&&draft&&body.op!=='publish'){$('#compose textarea').value=draft;$('#compose select').value=kind}
-      if(['invite','accept','send'].includes(body.op))$('#rooms').scrollIntoView({block:'nearest'})
-      if(['publish','reply','read'].includes(body.op)&&same)feed.scrollIntoView({block:'nearest'})
+      if(['invite','accept','send'].includes(action))$('#rooms',host).scrollIntoView({block:'nearest'})
+      if(['publish','reply','read'].includes(action)&&same)$('#town-hall',host).focus()
+      if(action==='publish'){
+        heading.clearDraft()
+        notify(t('Message publié auprès des membres.','Post shared with members.','Mensaje publicado para los miembros.'))
+      }
     }catch{if(host.isConnected){if(!state.enabled)render();notify(disconnect)}}
-    finally{busy=false}
+    finally{busy=false;host.ariaBusy='false'}
   }
   const warning=t('Cette action peut effacer un échange et ses réponses pour tous les participants. Continuer ?','This action can erase a conversation and its replies for everyone. Continue?','Esta acción puede eliminar una conversación y sus respuestas para todos. ¿Continuar?')
   host.onsubmit=e=>{
     e.preventDefault()
     const {act:op,key}=e.target.dataset
     const data=Object.fromEntries(new FormData(e.target))
+    if(op==='publish'&&!state.me)return
+    if(op==='publish'&&proposal&&state.exchange){
+      if(data.exchangeConsent!=='on')return
+      data.exchange={...proposal,consent:true}
+      delete data.exchangeConsent
+    }
     if(op==='delete'&&!window.confirm(erase+' ? '+warning))return
     run({...data,op,id:Number(key),consent:data.consent==='on'})
   }
@@ -196,11 +317,12 @@ function render(){
     if(!action)return
     const {op,key}=action.dataset
     if(['remove','decline','report','flagProfile','block'].includes(op)&&!window.confirm(warning))return
+    if(op==='latest'){run({op:'read'});return}
     run(op==='older'?{op:'read',before:+key}:{op,id:+key})
   }
   host.addEventListener('toggle',e=>{
     if(e.target.dataset.room)roomId=e.target.open?+e.target.dataset.room:0
   },true)
-  $('#refresh').onclick=()=>run({op:'read'})
+  $('#refresh',host).onclick=()=>run({op:'read'})
   run({op:'read'})
 }

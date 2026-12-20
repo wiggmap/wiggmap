@@ -1,5 +1,6 @@
 import { $, $$, names as n, t, icon, esc, button, db, parent, photo, lang, clock } from './catalog.js'
 import {distance} from './planet.js'
+import {segments, localMinute, minuteLabel, atDate} from './rhythm.js'
 const topics={
   paper:t('Visas et démarches','Visas & paperwork','Visados y trámites'),
   home:t('Logement','Housing','Vivienda'),
@@ -22,7 +23,7 @@ const sector=t('Secteur facultatif','Optional industry','Sector opcional')
 const empty=t('Aucun trajet inverse pour le moment.','No reverse routes yet.','Todavía no hay rutas inversas.')
 const joined=t('Trajet actif dans ce navigateur','Active route in this browser','Ruta activa en este navegador')
 const closed=t('Pilote indisponible. Tes informations ne sont pas publiées depuis ce formulaire.','Pilot unavailable. This form cannot publish your information.','Piloto no disponible. El formulario no puede publicar tus datos.')
-const notice=t('Pilote privé · Pour essayer un échange, ouvre l’aperçu avec deux profils de navigateur autorisés et crée deux trajets inverses.','Private pilot · Try two opposite routes in separate authorized browser profiles.','Piloto privado · Prueba dos rutas inversas en dos perfiles de navegador autorizados.')
+const notice=t('Pilote privé · Les trajets sont distincts du compte communautaire. Reviens ici et actualise pour lire les réponses.', 'Private pilot · Routes are separate from community accounts. Return here and refresh for replies.', 'Piloto privado · Las rutas son independientes de la cuenta comunitaria. Vuelve y actualiza para leer respuestas.')
 const deletion=t('Cette action supprime la conversation des deux côtés.','This deletes the conversation for both sides.','Esta acción borra la conversación de ambos lados.')
 const privacy=t('Seuls les trajets inverses voient ta carte. Les messages sont lisibles par le serveur pilote. Aucune coordonnée ni donnée sensible. Suppression sous 24 h ou au redémarrage.','Only reverse routes can see your card. The pilot server can read messages. Do not share contact or sensitive details. Deleted within 24h or on restart.','Solo las rutas inversas ven tu tarjeta. El servidor piloto puede leer los mensajes. No compartas datos sensibles o de contacto. Se borran en 24 h o al reiniciar.')
 const labels={
@@ -45,6 +46,55 @@ function fit(a,b){
   const same=a.sector&&a.sector===b.sector&&!['other'].includes(a.sector)
   const hits=[a.from===b.to,a.to===b.from,a.offer===b.ask,a.ask===b.offer,!!common.length,!!same]
   return {hits,common,rank:hits.filter(Boolean).length}
+}
+// Each column represents 30 elapsed minutes. A clock change therefore
+// shortens or lengthens the strip, keeping local times paired correctly.
+function sharedClock(host,a,b,go){
+  if(a.id===b.id){host.replaceChildren();return}
+  const allowed=a.zone&&b.zone
+  const hint=t('Une demi-heure pour se parler','Half an hour to talk','Media hora para hablar')
+  const guide=t('Demain à','Tomorrow in','Mañana en')
+  const desc=t('En vert, les créneaux entre 8 h et 21 h dans les deux villes. Disponibilités à confirmer ensemble.', 'Green marks slots between 08:00 and 21:00 in both cities. Agree on availability together.', 'En verde, horarios entre las 8 y las 21 en ambas ciudades. Confirmad juntos la disponibilidad.')
+  host.innerHTML=`${allowed?`<section class="pair-clock">
+    <h3>${hint}</h3>
+    <p class="small">${guide} ${esc(a.name)}. ${desc}</p>
+    <div class="spread pair-label"><span>${esc(a.name)}</span><b></b></div>
+    <div class="pair-track" aria-hidden="true"></div>
+    <input type="range" min="0" aria-label="${hint}" step="1">
+    <div class="pair-track" aria-hidden="true"></div>
+    <div class="spread pair-label"><span>${esc(b.name)}</span><b></b></div>
+    <button class="text accent">${icon('clock-3',17)}${t('Comparer nos journées','Compare our days','Comparar los días')}</button>
+  </section>`:''}
+  <button class="text accent pair-hub">${icon('messages-square',17)}${t('Parler de','Discuss','Hablar de')} ${esc(b.name)}</button>`
+  $('.pair-hub',host).onclick=()=>go('community',b.id)
+  if(!allowed)return
+  const tom=Math.floor(localMinute(Math.floor(Date.now()/60000),a.zone)/1440)+1
+  const spans=segments(tom,a.zone,b.zone)
+  const starts=spans[0].start,ends=spans.at(-1).end
+  const fmt=new Intl.DateTimeFormat(lang,{timeZone:'UTC',day:'numeric',month:'short'})
+  const slots=[]
+  const civil=m=>fmt.format(new Date(atDate(Math.floor(m/1440))))+' · '+minuteLabel(m)
+  for(let m=starts;m+30<=ends;m+=30){
+    const times=[a,b].map(p=>localMinute(m,p.zone))
+    const light=times.map(h=>h%1440>=480&&h%1440+30<=1260)
+    slots.push({hours:times.map(civil),light,both:light.every(Boolean)})
+  }
+  const range=$('input',host),clocks=$$('.pair-label b',host),bars=$$('.pair-track',host)
+  range.max=slots.length-1
+  const overlap=slots.flatMap((s,i)=>s.both?[i]:[])
+  range.value=overlap[Math.floor(overlap.length/2)]??Math.floor(slots.length/2)
+  bars.forEach((bar,i)=>bar.innerHTML=slots.map(s=>`<i class="${s.both?'both':s.light[i]?'one':''}"></i>`).join(''))
+  const sync=()=>{
+    const choice=slots[range.valueAsNumber]
+    range.setAttribute('aria-valuetext',[a,b].map((p,i)=>p.name+' '+choice.hours[i]).join(' · '))
+    clocks.forEach((el,i)=>{
+      el.textContent=choice.hours[i]
+      for(const [j,key] of Array.from(bars[i].children).entries())key.classList.toggle('picked',j===range.valueAsNumber)
+    })
+  }
+  sync()
+  range.oninput=sync
+  $('.pair-clock button',host).onclick=()=>go('parallel',a.id,false,{to:b.id})
 }
 export function connect({stage,current,search,notify,popup,go}){
   let to=current?.id||'kyoto',from=parent(db[to]).id==='france'?'tokyo':'paris'
@@ -90,10 +140,10 @@ export function connect({stage,current,search,notify,popup,go}){
       $('#route-copy').textContent=from===to?t('Choisis deux lieux différents.','Choose two different places.','Elige dos lugares distintos.'):
         db[to].name+' → '+db[from].name+' · '+topics[prefs.ask]+' ⇄ '+topics[prefs.offer]
       const match=$('#meet-time')
-      if(db[from].zone&&db[to].zone&&from!==to){
-        match.innerHTML=`<button class="text accent">${icon('clock-3',17)}${t('Quand se parler ?','When can we talk?','¿Cuándo hablar?')}</button>`
-        $('button',match).onclick=()=>go('parallel',from,false,{to})
-      }else match.replaceChildren()
+      if(match.dataset.pair!==from+'/'+to){
+        match.dataset.pair=from+'/'+to
+        sharedClock(match,db[from],db[to],go)
+      }
     }
     function bind(){
       $$('[data-stop]',area).forEach(b=>b.onclick=()=>search(p=>{
@@ -124,7 +174,7 @@ export function connect({stage,current,search,notify,popup,go}){
     area.innerHTML=`${picture()}<div class="spread wrap connection-heading">
       <div><h3>${joined}</h3><p class="small">${topics[me.offer]} ⇄ ${topics[me.ask]} · ${me.langs.join(', ').toUpperCase()} · ${new Date(me.expires*1000).toLocaleString(lang)}</p></div>
       <button class="pill" data-op="read">${icon('refresh-cw',16)}${refresh}</button></div>
-      <div class="stack">${!sorted.length?`<div class="surface stack"><h3>${empty}</h3><p>${notice}</p></div>`:sorted.map(p=>{
+      <div class="stack">${!sorted.length?`<div class="surface stack"><h3>${empty}</h3><p>${notice}</p><div id="meet-time"></div></div>`:sorted.map(p=>{
         const {hits,common}=fit(me,p)
         const tags=[...(hits[0]?[db[from].name]:[]),...(hits[1]?[db[to].name]:[]),...(hits[2]?[topics[p.ask]]:[]),...(hits[3]?[topics[p.offer]]:[]),...common,...(hits[5]?[sectors[p.sector]]:[])]
         const act=(op,label=labels[op],cls='chip')=>`<button class="${cls}" data-op="${op}" data-id="${p.id}">${label}</button>`
@@ -140,6 +190,7 @@ export function connect({stage,current,search,notify,popup,go}){
         </article>`
       }).join('')}
       <p class="small">${privacy}</p><div class="wrap"><button class="text negative" data-op="erase">${icon('trash-2',17)}${remove}</button></div></div>`
+    if(!sorted.length)sharedClock($('#meet-time',area),db[from],db[to],go)
     $$('.chat').forEach(el=>el.scrollTop=el.scrollHeight)
     $$('[data-op]').forEach(el=>el.onclick=()=>{
       const op=el.dataset.op

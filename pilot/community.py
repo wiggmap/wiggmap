@@ -16,6 +16,9 @@ ROOT=Path(__file__).resolve().parents[1]
 GEO=json.loads((ROOT/'world/lib/locations.json').read_text())
 TTL=86400
 KINDS={'ask','journal','skill','meet','tip'}
+TOPICS={'housing','work','school','transport','culture','care','paper','budget','language'}
+LANGUAGES={'en','es','fr','pt','ja','de','it','ar','zh','ko','tr','hi','ru'}
+RELATIONS={'here','moving','curious'}
 SCHEMA="""
 CREATE TABLE IF NOT EXISTS member(
  id INTEGER PRIMARY KEY AUTOINCREMENT, alias TEXT UNIQUE COLLATE NOCASE NOT NULL,
@@ -38,6 +41,9 @@ CREATE TABLE IF NOT EXISTS note(
 CREATE INDEX IF NOT EXISTS local ON note(place,channel,parent,id);
 CREATE INDEX IF NOT EXISTS replies ON note(parent);
 CREATE INDEX IF NOT EXISTS conversations ON note(channel,id);
+CREATE TABLE IF NOT EXISTS exchange_note(
+ note INTEGER PRIMARY KEY REFERENCES note ON DELETE CASCADE,
+ offer TEXT NOT NULL, need TEXT NOT NULL, relation TEXT NOT NULL, language TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS report(
  note INTEGER REFERENCES note ON DELETE CASCADE, by_user INTEGER REFERENCES member ON DELETE CASCADE,
  stamp INTEGER NOT NULL, UNIQUE(note,by_user));
@@ -110,6 +116,10 @@ class Community:
         q('DELETE FROM ticket WHERE expires<=?',(now,))
         member=q('SELECT m.* FROM ticket t JOIN member m ON m.id=t.user WHERE digest=? AND disabled=0',(sid,)).fetchone()
         me=member['id'] if member else None
+        # A draft prepared before another tab changes accounts must not be
+        # silently posted by the new account.
+        if 'actor' in b:
+            check(type(b['actor']) is int and me==b['actor'],401)
         cookie=None
         if op in ('register','login'):
             check(not me,409)
@@ -146,7 +156,11 @@ class Community:
             elif op=='publish':
                 kind=b.get('kind')
                 check(type(kind) is str and kind in KINDS)
-                q('INSERT INTO note(author,place,kind,body,stamp) VALUES(?,?,?,?,?)',(me,place,kind,clean(b.get('text')),now))
+                note=q('INSERT INTO note(author,place,kind,body,stamp) VALUES(?,?,?,?,?)',(me,place,kind,clean(b.get('text')),now)).lastrowid
+                if 'exchange' in b:
+                    check(kind=='skill')
+                    e=exchange(b['exchange'],posting=True)
+                    q('INSERT INTO exchange_note VALUES(?,?,?,?,?)',(note,e['offer'],e['need'],e['relation'],e['language']))
             elif op in ('accept','send','decline'):
                 channel=key(b)
                 room=q('SELECT * FROM channel WHERE id=? AND ? IN (user,other)',(channel,me)).fetchone()
@@ -207,7 +221,14 @@ class Community:
                             check(q('SELECT count(*) FROM channel WHERE user=?',(me,)).fetchone()[0]<12,429)
                             q('INSERT INTO channel(user,other,place) VALUES(?,?,?)',(me,other,place))
                         else:raise Denied(400)
-        return snapshot(q,me,place,b.get('before')),cookie
+        return snapshot(q,me,place,b.get('before'),b.get('lens','all'),b.get('filter')),cookie
+
+def exchange(e,posting=False):
+    check(type(e) is dict)
+    if posting:check(e.get('consent') is True,403)
+    for key,options in [('offer',TOPICS),('need',TOPICS),('relation',RELATIONS),('language',LANGUAGES)]:
+        check(type(e.get(key)) is str and e[key] in options)
+    return e
 
 def key(b):
     value=b.get('id')
@@ -223,20 +244,50 @@ def block(q,a,b):
     for room in q('SELECT id FROM channel WHERE user IN (?,?) AND other IN (?,?)',(a,b,a,b)).fetchall():
         q("UPDATE note SET channel=NULL,hidden=1 WHERE channel=? AND id IN (SELECT note FROM report)",(room[0],))
         q('DELETE FROM channel WHERE id=?',(room[0],))
-def snapshot(q,me,place,before):
+def snapshot(q,me,place,before,lens='all',filters=None):
     result={'enabled':True}
     if not me:return result
     check(before is None or (type(before) is int and 0<before<2**63))
     result['me']=dict(q('SELECT id,alias,bio FROM member WHERE id=?',(me,)).fetchone())
+    result['exchange']=True
     result['muted']=[dict(r) for r in q('SELECT id,alias FROM member JOIN muted ON id=other WHERE user=?',(me,))]
     visible="""SELECT n.id,n.author,n.body,n.kind,n.stamp,n.helpful,m.alias,m.bio
         FROM note n JOIN member m ON m.id=n.author WHERE n.hidden=0 AND m.disabled=0
         AND NOT EXISTS (SELECT 1 FROM muted WHERE (user=? AND other=m.id) OR (other=? AND user=m.id)) """
+    check(type(lens) is str and lens in ('all','waiting','journal','exchange','pair','same','mine'))
+    extra=''
+    args=[me,me,place,before or 2**63-1]
+    if lens=='waiting':
+        extra="""AND n.kind='ask' AND NOT EXISTS (SELECT 1 FROM note a
+                 JOIN member author ON author.id=a.author AND author.disabled=0
+                 WHERE a.parent=n.id AND a.helpful=1 AND a.hidden=0
+                 AND NOT EXISTS (SELECT 1 FROM muted WHERE (user=? AND other=a.author)
+                                  OR (other=? AND user=a.author)))"""
+        args.extend([me,me])
+    elif lens=='journal':
+        extra="AND n.kind='journal'"
+    elif lens=='mine':
+        extra="AND n.author=?"
+        args.append(me)
+    elif lens=='exchange':
+        extra="AND n.kind='skill'"
+    elif lens in ('pair','same'):
+        e=exchange(filters)
+        if lens=='pair':
+            extra="""AND n.author<>? AND EXISTS (SELECT 1 FROM exchange_note x
+                     WHERE x.note=n.id AND x.language=? AND x.offer=? AND x.need=?)"""
+            args.extend([me,e['language'],e['need'],e['offer']])
+        else:
+            extra="""AND n.author<>? AND EXISTS (SELECT 1 FROM exchange_note x
+                     WHERE x.note=n.id AND x.language=? AND x.need=? AND x.relation=?)"""
+            args.extend([me,e['language'],e['need'],e['relation']])
     rows=[dict(r) for r in q(visible+"""AND place=? AND n.parent IS NULL AND n.channel IS NULL AND n.kind!='dm'
-            AND n.id<? ORDER BY n.id DESC LIMIT 13""",(me,me,place,before or 2**63-1))]
+            AND n.id<? """+extra+' ORDER BY n.id DESC LIMIT 13',args)]
     result['notes']=rows[:12]
     result['more']=len(rows)>12
     for note in result['notes']:
+        pairing=q('SELECT offer,need,language,relation FROM exchange_note WHERE note=?',(note['id'],)).fetchone()
+        if pairing:note['exchange']=dict(pairing)
         note['replies']=[dict(r) for r in q(visible+'AND n.parent=? ORDER BY n.id',(me,me,note['id']))]
     result['rooms']=[]
     for row in q("""SELECT c.id,c.accepted,c.user,c.place,m.id peer,m.alias,m.bio FROM channel c
