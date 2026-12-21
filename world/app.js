@@ -1,7 +1,8 @@
+import {photoJournal} from './lib/reality-journal.js'
 import {departure} from './lib/departure.js'
 import {studies,studioURL} from './lib/cinema-catalog.js'
 import {photoFlights} from './lib/street-entry.js'
-import {realCities} from './lib/reality-cities.js'
+import {realCities,tracks,realityURL} from './lib/reality-cities.js'
 import {souvenir} from './lib/kyoto-names.js'
 import {sets,walkable,hasStreet} from './lib/street-places.js'
 import {crossings,crossingsTitle,reliefTitle,withDay} from './lib/crossings.js'
@@ -63,17 +64,36 @@ modal.addEventListener('click',e=>{
   const b=modal.getBoundingClientRect()
   if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)modal.close()
 })
+function walkResult({id}){
+  const r=tracks[id]
+  const detail=r.forks.length?t('Avec embranchement','Branching route','Con bifurcación'):r.loop?t('Boucle','Loop','Circuito'):t('Parcours linéaire','Linear route','Ruta lineal')
+  return `<article class="result-walk">
+    <a class="result" href="${esc(realityURL(r.city,lang,id))}" data-walk="${esc(id)}">
+      <img alt="" loading="lazy" src="media/reality/${esc(id)}/cover.webp?v=${esc(r.cover)}" width="92" height="62">
+      <span><b>${esc(r[lang])}</b>${esc(r.area)}<small>${detail} · ${r.count} ${t('vues','views','vistas')}</small></span>${icon('arrow-up-right',18)}
+    </a>
+    <div><a target="_blank" rel="noopener noreferrer" href="${esc(r.source)}">© ${esc(r.credit)} · ${t('recadrage','crop','recorte')}</a> · <a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></div>
+  </article>`
+}
 function search(callback,options={}){
   const pool=options.pool||places
+  const walks=!callback&&!options.pool&&view==='home'?Object.entries(tracks).map(([id,r])=>({
+    id,search:normalize([r[lang],r.city,r.fr,r.en,r.es,r.area,r.country,db[r.country]?.name].join(' '))
+  })):[]
+  const filters=[['',n.all,places.length],['country',n.country,countries.length],['city',n.cities,cities.length]]
+  if(walks.length)filters.push(['photos','Reality 360°',walks.length])
   let type=''
   onPick=callback||null
-  popup(options.title||n.trip,`<div class="stack"><input type="search" id="search" placeholder="${n.find}" aria-label="${n.find}" autocomplete="off">${options.pool?'':`<div class="wrap">${[['',n.all],['country',n.country],['city',n.cities]].map(([k,v])=>`<button class="chip" data-type="${k}" aria-pressed="${!k}">${v} · ${k==='country'?countries.length:k==='city'?cities.length:pool.length}</button>`).join('')}</div>`}</div><div id="results"></div>`)
+  popup(options.title||n.trip,`<div class="stack"><input type="search" id="search" placeholder="${n.find}" aria-label="${n.find}" autocomplete="off">${options.pool?'':`<div class="wrap">${filters.map(([k,v,count])=>`<button class="chip" data-type="${k}" aria-pressed="${!k}">${v} · ${count}</button>`).join('')}</div>`}</div><div id="results"></div>`)
   const input=$('#search')
   const update=()=>{
     const str=normalize(input.value)
-    const result=pool.filter(p=>(!type||Boolean(p.parent)===(type==='city'))&&p.search.includes(str))
+    const photos=type==='photos'
+    input.placeholder=photos?t('Ville, pays ou quartier','City, country or district','Ciudad, país o barrio'):n.find
+    input.setAttribute('aria-label',input.placeholder)
+    const result=photos?walks.filter(r=>r.search.includes(str)):pool.filter(p=>(!type||Boolean(p.parent)===(type==='city'))&&p.search.includes(str))
     if(str)result.sort((a,b)=>a.search.indexOf(str)-b.search.indexOf(str))
-    else if(!options.pool)result.sort((a,b)=>Number(saved.has(b.id))-Number(saved.has(a.id)))
+    else if(!options.pool&&!photos)result.sort((a,b)=>Number(saved.has(b.id))-Number(saved.has(a.id)))
     const list=$('#results')
     list.replaceChildren()
     list.scrollTop=0
@@ -84,13 +104,13 @@ function search(callback,options={}){
     let start=0
     function page(){
       const end=Math.min(start+18,result.length)
-      list.insertAdjacentHTML('beforeend',result.slice(start,end).map(row).join(''))
+      list.insertAdjacentHTML('beforeend',result.slice(start,end).map(photos?walkResult:row).join(''))
       if(end<result.length){
         list.insertAdjacentHTML('beforeend',`<button class="result more-results">${icon('plus',18)}${t('Voir la suite','Show more','Ver más')} · ${end} / ${result.length}</button>`)
         list.lastElementChild.onclick=e=>{
           e.currentTarget.remove()
           page()
-          list.children[end].focus()
+          $$('.result',list)[end].focus()
         }
       }
       start=end
@@ -107,13 +127,17 @@ function search(callback,options={}){
     if(e.key==='Escape'){e.preventDefault();e.stopPropagation();modal.close();return}
     if(e.key==='Enter'||e.key==='ArrowDown'){
       e.preventDefault()
-      const first=$('#results button')
+      const first=$('#results .result')
       if(e.key==='Enter')first?.click();else first?.focus()
     }
   }
   $('#results').onkeydown=e=>{
-    if(e.key==='ArrowDown'){e.preventDefault();e.target.nextElementSibling?.focus()}
-    if(e.key==='ArrowUp'){e.preventDefault();(e.target.previousElementSibling||input).focus()}
+    if(!['ArrowDown','ArrowUp'].includes(e.key))return
+    const entries=$$('#results .result'),i=entries.indexOf(e.target)
+    if(i<0)return
+    e.preventDefault()
+    if(e.key==='ArrowDown')entries[i+1]?.focus()
+    else (entries[i-1]||input).focus()
   }
   update();input.focus()
 }
@@ -290,7 +314,7 @@ function go(mode,id='',replace=false,params={},instant=false){
   const frame=take
   const url=new URL(location.href)
   url.hash=''
-  for(const key of ['to','challenge','resume','topic','story','temp','m','band','pace','start','limit','month','date','at','trip','edition','pose','scene','stand','light','doc','mode','look','engine','via'])url.searchParams.delete(key)
+  for(const key of ['to','challenge','resume','topic','story','temp','m','band','pace','start','limit','month','date','at','trip','edition','pose','walk','scene','stand','light','doc','mode','look','engine','via'])url.searchParams.delete(key)
   for(const [key,value] of Object.entries(params))url.searchParams.set(key,value)
   if(mode==='home')url.searchParams.delete('view')
   else url.searchParams.set('view',mode)
@@ -713,6 +737,7 @@ function journal(){
     <div class="notebook stack"><div id="live-days" hidden></div>
     <p class="small">${t('Tes favoris et tes tampons restent dans ce navigateur.','Your places and stamps stay in this browser.','Tus favoritos y sellos se guardan en este navegador.')}</p>
     ${souvenir()}
+    ${photoJournal()}
     <h3>${t('Lieux à garder','Saved places','Lugares guardados')} · ${saved.size}</h3>
     <div class="wrap">${walkable.filter(id=>saved.has(id)).map(id=>`<button class="pill" data-street="${id}">${icon('navigation',16)} ${sets[id].name} · ${esc(db[id].name)}</button>`).join('')}</div>
     ${saved.size?`<div class="tiles bookshelf">${[...saved].map(k=>tile(db[k])).join('')}</div>`:`<div class="empty-note flex">${icon('bookmark')}${t('Marque une destination pour la retrouver ici.','Bookmark a destination to keep it here.','Marca un destino para guardarlo aquí.')}</div>`}

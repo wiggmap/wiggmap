@@ -3,10 +3,12 @@ python world/tools/reality-bench.py [repeat_count=3] [include3d]
 """
 from playwright.sync_api import sync_playwright
 from statistics import median
+from pathlib import Path
 import datetime,shutil,sys,json,time,os
 
 BASE='http://127.0.0.1:'+os.getenv('WIGG_PORT','3000')+'/world/'
-CITIES=['kyoto','bangkok','lisbon','new-york']
+TRACKS=json.loads((Path(__file__).parents[1]/'references/reality-tracks.json').read_text())
+TRACKS={k:r for k,r in TRACKS.items() if (Path(__file__).parents[1]/'media/reality'/k/'cover.webp').is_file()}
 MODES={
     'canvas':'reality.html?engine=canvas&quality=low',
     'webgl':'reality.html?quality=high',
@@ -20,10 +22,10 @@ INIT="""(()=>{
  const sphere=location.search.includes('mode=360')
  const $=s=>document.querySelector(s)
  document.addEventListener('click',e=>{
-   if(e.target.closest('#next'))stats.clicked=performance.now()
+   if(e.target.closest('#next,#arrows button'))stats.clicked=performance.now()
  },true)
  document.addEventListener('animationend',e=>{
-   if(e.animationName==='appear'&&e.target.closest('#view')) {
+   if(e.animationName==='expose'&&e.target.closest('#view')) {
      if(stats.clicked)stats.end=performance.now()-stats.clicked
      else stats.firstEnd=performance.now()
    }
@@ -45,7 +47,7 @@ INIT="""(()=>{
    if(stats.first===undefined){
      stats.first=performance.now()
      stats.start=Number(index)
-   }else if(stats.clicked!==undefined&&Number(index)===stats.start+1){
+   }else if(stats.clicked!==undefined&&Number(index)!==stats.start){
      stats.step=performance.now()-stats.clicked
      obs.disconnect()
    }
@@ -79,12 +81,18 @@ def run(browser, city, mode):
     p.set_default_timeout(12000)
     p.add_init_script(INIT)
     try:
-        p.goto(BASE+MODES[mode]+'&lang=fr&city='+city,wait_until='domcontentloaded')
+        slug=TRACKS[city].get('city',city)
+        p.goto(BASE+MODES[mode]+'&lang=fr&city='+slug+'&walk='+city,wait_until='domcontentloaded')
         await_stat(p,'first')
         p.wait_for_timeout(710)
         metrics=count(p)
         if metrics.pop('failed'):print('check missing transfers',city,mode,flush=True)
-        p.locator('#next').click()
+        if mode.startswith('studio'):
+            p.locator('#next').click()
+        else:
+            p.locator('#arrows button:not(.side),#arrows button:only-child').first.or_(
+                p.locator('#arrows:not(:has(button:not(.side))) button').first
+            ).first.click()
         await_stat(p,'step')
         if not mode.startswith('studio'):await_stat(p,'end')
         p.wait_for_timeout(210)
@@ -112,7 +120,7 @@ if __name__=='__main__':
              return gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)
             }"""),flush=True)
             p.close()
-            combos=[(city,mode) for city in CITIES for mode in MODES]
+            combos=[(city,mode) for city,spec in TRACKS.items() for mode in MODES if not mode.startswith('studio') or 'cinema' in spec]
             begin=time.monotonic()
             for i in range(N):
                 offset=(5*i)%len(combos)

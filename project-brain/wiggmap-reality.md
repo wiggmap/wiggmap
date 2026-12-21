@@ -1,5 +1,7 @@
 # WiggMap Reality · pilote photographique
 
+> Cette page conserve les choix initiaux. Pour la version avec bifurcations, catalogue et défis photo, voir [Reality · De la rue au projet de vie](reality-traverse.md).
+
 Branche expérimentale `codex/reality`. Point de restauration [codex/rues-ouvertes · 33dfd6b](https://github.com/wiggmap/wiggmap/tree/33dfd6b2fb45a37bee4228135fcd7c8b5a209a6a). Aucun changement de production. Les cartes, les scènes artistiques, les parcours 3D et les comptes existants restent indépendants de ces fichiers. Aucun secret ni SDK tiers dans le lecteur.
 
 ## Faire la promenade

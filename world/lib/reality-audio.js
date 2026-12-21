@@ -7,6 +7,12 @@ const near=(index,center,width)=>1/(1+((index-center)/width)**2)
 // [direction of traffic, traffic level, breeze level, time between passes, river]
 // These mixes describe these particular walks, not a city-wide sound signature.
 const mixes={
+  paris:i=>[115,.24+.35*near(i,10,3),.92,16,0],
+  lyon:i=>[85,.44,.78,15,0],
+  'lisbon-centre':i=>[110,.16,1.1,18,.5],
+  'kyoto-park':i=>[90,.81,.82,8.5,0],
+  'bangkok-centre':i=>[105,1.05,.71,6,0],
+  'new-york-south':i=>[135,.16,.75,24,0],
   kyoto:i=>{
     const crossing=near(i,9,1.8)
     return [crossing>.45?90:180,.47+.51*crossing,.92,14-7*crossing,0]
@@ -66,7 +72,7 @@ function scene(ctx,listener,mix){
 
   const breeze=layer(72,310),gust=layer(260,1320),road=layer(55,495)
   const tread=layer(96,580),spray=layer(530,2480)
-  const water=mix===mixes.lisbon?layer(310,1730):null
+  const water=mix(0)[4]>0?layer(310,1730):null
   let nextGust=0,wind=1,nextPass=ctx.currentTime+random(.65,1.8),pass
   let lap=0,wash=0
   function tick(){

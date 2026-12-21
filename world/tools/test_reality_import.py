@@ -20,6 +20,10 @@ class ImportTests(unittest.TestCase):
     def test_graph(self):
         for folder in root.glob('*/data.json'):
             spec=self.spec(folder.parent.name)
+            self.assertEqual(prep.propose(spec),spec)
+            # Only the original four linear sequences should be auto-linked.
+            if spec['id'] not in ('kyoto','lisbon','bangkok','new-york'):
+                continue
             edges=spec.pop('edges')
             self.assertEqual(prep.propose(spec)['edges'],edges)
             spec['nodes'][-1]['credit']='Another survey'

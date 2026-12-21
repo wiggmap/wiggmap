@@ -1,4 +1,4 @@
-"""Local-only journeys through the four Reality streets.
+"""Regression journeys through the four original Reality streets.
 
 Run the pilot on WIGG_PORT (default 3000), then run this file with Python 3,
 Playwright and Pillow. Use --motion to enable standard animation timing.
@@ -23,6 +23,8 @@ cases = {
     'new-york': ('fr', 320, 570),
 }
 book = json.loads((world/'references/reality.json').read_text())
+tracks = json.loads((world/'references/reality-tracks.json').read_text())
+tracks={i:r for i,r in tracks.items() if (world/'media/reality'/i/'cover.webp').is_file()}
 
 
 def journey(browser, engine, city, motion):
@@ -30,6 +32,12 @@ def journey(browser, engine, city, motion):
     data = json.loads((world/'media/reality'/city/'data.json').read_text())
     nodes = data['nodes']
     start = data['start']
+    neighbours = [set() for _ in nodes]
+    for a,b in data['edges']:
+        neighbours[a].add(b)
+        neighbours[b].add(a)
+    history = []
+    visited = set()
     tag = 'reality-'+engine+'-'+city
     level = 'low' if engine=='canvas' else 'high'
     p = page(browser, w, h, 'no-preference' if motion else 'reduce')
@@ -48,12 +56,26 @@ def journey(browser, engine, city, motion):
     loc = p.locator
     hit = lambda selector: loc(selector).tap() if w<781 else loc(selector).click()
 
-    def settled(i):
+    def settled(i, *, jump=False):
         p.wait_for_selector(f'#view[data-index="{i}"][aria-busy="false"] .arrive[data-renderer="{engine}"] canvas')
         assert parse_qs(urlsplit(p.url).query)['at']==[str(i)]
-        assert loc('#steps .here').count()==1
-        assert loc('#prev').is_disabled()==(i==0)
-        assert loc('#next').is_disabled()==(i==len(nodes)-1)
+        visited.add(i)
+        assert loc('#steps .here').text_content()==f'{len(visited):02d} / {len(nodes):02d}'
+        # Back follows visited edges. The map and the game start fresh
+        # trails even when the new photo happens to be adjacent.
+        if jump:
+            history.clear()
+        if not history or i!=history[-1]:
+            assert not history or history[-1] in neighbours[i]
+            if len(history)>1 and i==history[-2]:
+                history.pop()
+            else:
+                history.append(i)
+        back=history[-2] if len(history)>1 else None
+        assert loc('#prev').is_disabled()==(back is None)
+        assert loc('#next').is_enabled()==bool(neighbours[i]-{back})
+        arrows=loc('#arrows button').evaluate_all('els=>els.map(e=>Number(e.dataset.to))')
+        assert sorted(arrows)==sorted(neighbours[i])
         assert nodes[i]['credit'] in loc('#credit').inner_text()
         assert nodes[i]['date'][:4] in loc('#archive').inner_text()
         assert not errors, errors
@@ -90,7 +112,9 @@ def journey(browser, engine, city, motion):
         first = validate_view()
         audit('arrival')
         hit('#next')
-        settled(start+1)
+        # Kyoto starts facing west, closer to the northbound exit (349°)
+        # than to the southbound exit (186°). Other walks begin at a tip.
+        settled(start-1 if city=='kyoto' else start+1)
         assert first!=validate_view()
         hit('#prev')
         settled(start)
@@ -102,7 +126,14 @@ def journey(browser, engine, city, motion):
         assert 'CC BY-SA' in loc('#sheet').inner_text()
         close()
         hit('#cities')
-        assert loc('#sheet a[href*="reality.html"]').count()==4
+        walks=loc('#walks a[data-walk]').evaluate_all('els=>els.map(e=>[e.dataset.walk,e.href])')
+        assert sorted(key for key,_ in walks)==sorted(tracks)
+        assert loc('#walks [aria-current=true]').get_attribute('data-walk')==city
+        for key,url in walks:
+            query=parse_qs(urlsplit(url).query)
+            assert query['city']==[tracks[key].get('city',key)]
+            assert query.get('walk',query['city'])==[key]
+            assert query['lang']==[lang]
         close()
 
         hit('#map')
@@ -116,18 +147,17 @@ def journey(browser, engine, city, motion):
         if city=='kyoto':
             audit('plan')
         hit('#direct')
+        settled(len(nodes)-1,jump=True)
+        hit('#next')
+        settled(len(nodes)-2)
+        hit('#prev')
         settled(len(nodes)-1)
         hit('#steps')
+        assert loc('#large').is_visible()
         slider.press('Home')
         hit('#direct')
-        settled(0)
-        # Activate a real projected direction. The first shot may initially
-        # face a side street, so rotate until the exit arrow enters the lens.
-        for _ in range(55):
-            if loc('#arrows button[data-to="1"]').is_visible():
-                break
-            p.keyboard.press('ArrowRight')
-            p.wait_for_timeout(40)
+        settled(0,jump=True)
+        # Off-camera directions remain reachable via the edge controls.
         hit('#arrows button[data-to="1"]')
         settled(1)
         hit('#play')
@@ -175,8 +205,10 @@ def journey(browser, engine, city, motion):
         close()
 
         hit('#mission')
+        assert loc('#dailyHunt').is_visible()
+        hit('#detailHunt')
         puzzle = next(n for n in book[city] if n.get('clue'))
-        settled(puzzle['index'])
+        settled(puzzle['index'],jump=True)
         assert loc('#clue').inner_text()==puzzle['clue'][lang]
         for key in ('w','s'):
             p.keyboard.press(key)

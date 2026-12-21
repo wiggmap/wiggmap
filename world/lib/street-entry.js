@@ -70,7 +70,7 @@ export function approach({stage,current,earth,go,reality=false}){
   let dispose,ended=false
   const enter=()=>{
     if(ended)return
-    if(reality){location.replace(realityURL(current.id,lang));return}
+    if(reality){location.replace(realityURL(current.id,lang,new URL(location.href).searchParams.get('walk')));return}
     history.replaceState({...history.state,landed:current.id},'',location.href)
     walk(go,current)
   }

@@ -1,6 +1,7 @@
 import {$, $$, names as n, t, icon, esc, parent, db, cities, clock, photo, dayKey, seed, store, fmt, byValue, lang} from './catalog.js'
 import {distance,project,equidistant} from './planet.js'
 import {itinerary,investigation,isNational} from './game-rules.js'
+import {tracks,realityURL} from './reality-cities.js'
 import {safeDate} from './rhythm.js'
 export {itinerary}
 
@@ -81,7 +82,13 @@ function nav(game){
 function controls(game){
   $$('[data-mode]').forEach(b=>b.onclick=()=>{
     if(b.dataset.mode!=='more')return play(b.dataset.mode)
-    route.popup('WiggGame','<div class="stack"><button class="pill" id="kyoto-lens">'+icon('focus',17)+t('Cinq détails de Kyoto','Five details of Kyoto','Cinco detalles de Kioto')+'</button>'+Object.entries(games).map(([key,title])=>`<button class="pill" data-alt-game="${key}">${title} ${icon('arrow-right',16)}</button>`).join('')+'</div>')
+    const id=new URLSearchParams(location.search).get('id')
+    const keys=Object.keys(tracks)
+    const walk=Object.hasOwn(tracks,id)?id:keys[seed(dayKey())%keys.length]
+    const destination=tracks[walk]
+    const hunt=realityURL(destination.city,lang,walk)+'&hunt='+dayKey()
+    const find=`<a class="pill" id="street-hunt" href="${esc(hunt)}">${icon('images',17)}${t('Retrouve cette vue','Find this view','Encuentra esta vista')} · ${esc(destination[lang])}</a>`
+    route.popup('WiggGame','<div class="stack">'+find+'<button class="pill" id="kyoto-lens">'+icon('focus',17)+t('Cinq détails de Kyoto','Five details of Kyoto','Cinco detalles de Kioto')+'</button>'+Object.entries(games).map(([key,title])=>`<button class="pill" data-alt-game="${key}">${title} ${icon('arrow-right',16)}</button>`).join('')+'</div>')
     $('#kyoto-lens').onclick=()=>route.go('place','kyoto',false,{scene:'street',challenge:'kyoto'})
     $$('[data-alt-game]').forEach(el=>el.onclick=()=>play(el.dataset.altGame))
   })

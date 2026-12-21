@@ -37,7 +37,7 @@ async () => {
       return connect.call(this,node,...args)
     }
     const results={}
-    for(const city of ['kyoto','lisbon','bangkok','new-york']){
+    for(const city of Object.keys((await import('/world/lib/reality-index.js')).tracks)){
       const n=contexts.length, sound=atmosphere(city)
       sound.aim(0,0)
       insist(contexts.length===n,'implicit start')

@@ -1,4 +1,5 @@
-import {$,$$,icon,esc,button,t,names as n,clock,db,cities,parent} from './catalog.js'
+import {$,$$,icon,esc,button,t,lang,names as n,clock,db,cities,countries,parent} from './catalog.js'
+import {isReal,realityURL} from './reality-cities.js'
 import {reduce} from './planet.js'
 import {crossingsTitle,two} from './crossings.js'
 import {family} from './vista.js'
@@ -14,7 +15,6 @@ const scenes=[
 const pause=t('Couper le son','Mute','Silenciar')
 const surprise=t('Surprends-moi','Surprise me','Sorpréndeme')
 const other=t('Autre paysage','Change scene','Otro paisaje')
-const start=t('Imaginer ma vie','Imagine my life','Imaginar mi vida')
 const last=t('Paysage précédent','Previous landscape','Paisaje anterior')
 const next=t('Paysage suivant','Next landscape','Paisaje siguiente')
 const heading=t('Une planète.','One planet.','Un planeta.')
@@ -23,6 +23,8 @@ const local=t('heure locale','local time','hora local')
 const cover=t('Illustration générée par IA, inspirée de','AI-generated illustration inspired by','Ilustración generada por IA inspirada en')
 const info=t('Dans les coulisses','Behind the scene','Entre bastidores')
 const placeName=p=>p.zone?p.name:'Lofoten'
+const firstStreet=isReal('paris')?'paris':'kyoto'
+const reality=firstStreet==='paris'?t('Explorer Paris','Explore Paris','Explorar París'):t('Explorer Kyoto','Explore Kyoto','Explorar Kioto')
 const trip=t('Explorer le globe','Explore the globe','Explorar el globo')
 const guide=t('Fais pivoter la Terre, puis choisis un lieu.','Spin the Earth, then choose a place.','Gira la Tierra y elige un lugar.')
 const src=s=>'media/life-'+s+'.webp'
@@ -86,15 +88,20 @@ export function departure({stage,earth,go,notify,popup,search,share}){
     <div class="big-sky"></div>
     <div class="streetlight" aria-hidden="true"></div>
     <div class="opening">
-      <div class="edition-label">${icon('compass',19)}${t('Atlas interactif','Interactive atlas','Atlas interactivo')} · 160 ${t('pays','countries','países')}</div>
+      <div class="edition-label">${icon('compass',19)}${t('Atlas interactif','Interactive atlas','Atlas interactivo')} · ${countries.length} ${t('pays','countries','países')}</div>
       <h1 id="life-title" aria-live="polite" aria-atomic="true"></h1>
       <p id="promise"></p>
       <div class="street-actions">
-        <button id="enter-street"></button>
+        <a id="open-reality" aria-label="WiggMap Reality 360° · ${reality}" href="${esc(realityURL(firstStreet,lang))}">
+          <svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 10V4h6m10 0h6v6M5 22v6h6m10 0h6v-6"/>
+            <path d="M10 11C-2 12-2 20 15 20s17-8 7-9M12 17l3 3-3 3"/><circle cx="16" cy="13" r="2" fill="currentColor"/>
+          </svg>
+          <span><small>Reality 360°</small>${reality}</span>${icon('arrow-up-right',19)}
+        </a>
         <button class="find" data-action="find">${icon('search',19)}${t('Chercher un lieu','Search places','Buscar un lugar')}</button>
       </div>
-      <div class="quick flex"><button data-nav="match">${icon('sparkles',17)}${start}</button>
-        <button id="taste"></button></div>
+      <div class="quick flex"><button id="enter-street"></button><button id="taste"></button></div>
     </div>
     <div class="local-time"><button id="entry-local"></button><div class="ticker"><span></span><time></time>
       <button id="behind" aria-label="${info}" title="${info}">${icon('info',15)}</button></div>
@@ -148,14 +155,14 @@ export function departure({stage,earth,go,notify,popup,search,share}){
   const streets=[
     t('à Kyoto ?','in Kyoto?','en Kioto?'),t('à Rio ?','in Rio?','en Río?'),t('aux Lofoten ?','in Lofoten?','en Lofoten?')
   ]
-  const tryIt=t('Vivre une journée','Try a day here','Vivir un día')
+  const tryIt=t('Vivre une journée','Try a day there','Vivir un día')
   const goUp=t('Voir depuis l’espace','View from space','Ver desde el espacio')
   const goDown=t('Voir le paysage','View the landscape','Ver el paisaje')
   const lift=$('#altitude')
   function headline(){
     const before=t('Et si tu vivais','What if you lived','¿Y si vivieras')
     $('#life-title').innerHTML=orbit?`${heading} <em>${second}</em>`:`${before} <em>${streets[active]}</em>`
-    $('#promise').textContent=orbit?t('Laquelle est la tienne ? Explore la planète, marche dans les villes et imagine ta vie ailleurs.','Which one is yours? Explore Earth, walk the streets and imagine a life elsewhere.','¿Cuál es la tuya? Explora el planeta, recorre sus calles e imagina tu vida en otro lugar.'):
+    $('#promise').textContent=orbit?t('Laquelle est la tienne ? Explore les rues en photos à 360° et imagine ta vie ailleurs.','Which one is yours? Explore the streets in 360° photos and imagine your life elsewhere.','¿Cuál es la tuya? Recorre las calles en fotos de 360° e imagina tu vida en otro lugar.'):
       t('Entre dans le paysage, découvre le quotidien sur place et compare ton budget.','Step inside, explore daily life and compare your budget.','Entra en la escena, descubre la vida cotidiana y compara tu presupuesto.')
   }
   function altitude(change,animate=false){
@@ -163,6 +170,12 @@ export function departure({stage,earth,go,notify,popup,search,share}){
     travel?.cancel()
     orbit=change
     here.dataset.scale=orbit?'orbit':'street'
+    // Keep visual and keyboard order aligned as the view changes.
+    const actions=$('.street-actions',here),lead=$(orbit?'#open-reality':'#enter-street')
+    if(actions.firstElementChild!==lead){
+      $('.quick',here).prepend(actions.firstElementChild)
+      actions.prepend(lead)
+    }
     headline()
     lift.ariaPressed=String(orbit)
     lift.innerHTML=`${orbit?goDown:goUp} ${icon(orbit?'arrow-down':'arrow-up',17)}`
@@ -201,6 +214,7 @@ export function departure({stage,earth,go,notify,popup,search,share}){
     primary.innerHTML=`${icon('navigation',21)}${esc(action)} ${icon('arrow-up-right',19)}`
     primary.onclick=()=>p.zone?(orbit?go('globe',p.id,false,{pose:'flyin'}):go('place',p.id,false,{scene:'street'})):go('place',p.id)
     $('#taste').innerHTML=`${icon('sunrise',17)}${tryIt}`
+    $('#taste').ariaLabel=tryIt+' · '+placeName(p)
     $('#taste').onclick=()=>go('place',p.id,false,{scene:'trial'})
     if(!reduce.matches){
       $('#life-title em').animate([{opacity:0,translate:'0 .14em',filter:'blur(8px)'},{opacity:1,translate:'0',filter:'blur(0px)'}],{duration:560,easing:'cubic-bezier(.16,.73,.32,1)'})

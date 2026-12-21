@@ -65,16 +65,24 @@ html:lang(en) .departure .opening h1 em{font-size:1.6em}
 [data-edition=fjord] .opening h1 em,html:lang(en) [data-edition=fjord].departure .opening h1 em{font-size:1.32em}
 .departure .opening p{max-width:21.5em;font-size:clamp(17px,1.42vw,26px);font-weight:420;color:#fbf9f5;letter-spacing:-.011em;line-height:1.5;text-wrap:pretty;text-shadow:0 1px 5px #0004}
 .street-actions{display:flex;align-items:center;gap:12px;margin:clamp(24px,4cqh,52px) 0 12px}
-.street-actions button,.opening .street-actions .find{display:inline-flex;align-items:center;justify-content:center;border-radius:44px;font-weight:540;min-height:54px;height:auto;width:auto;font-size:16px;margin:0;padding:13px 22px;gap:11px;border:1px solid #fff6;backdrop-filter:blur(14px);background:#0715244a;color:white}
-.street-actions button#enter-street{background:var(--tone);color:#111922;border-color:transparent;font-weight:630;transition:background .38s,transform .28s}
-.street-actions button#enter-street:hover{background:#fffaf1;transform:translateY(-2px)}
-.street-actions button#enter-street svg:last-child{margin-left:3px;transition:transform .38s}
-.street-actions button#enter-street:hover svg:last-child{transform:translate(2px,-2px)}
+.street-actions :is(a,button),.opening .street-actions .find{display:inline-flex;align-items:center;justify-content:center;border-radius:44px;font-weight:540;min-height:54px;height:auto;width:auto;font-size:16px;margin:0;padding:13px 22px;gap:11px;border:1px solid #fff6;backdrop-filter:blur(14px);background:#0715244a;color:white}
+.street-actions :is(#enter-street,#open-reality){background:var(--tone);color:#111922;border-color:transparent;font-weight:630;transition:background .38s,transform .28s}
+.street-actions :is(#enter-street,#open-reality):hover{background:#fffaf1;transform:translateY(-2px)}
+.street-actions :is(#enter-street,#open-reality) svg:last-child{margin-left:3px;transition:transform .38s}
+.street-actions :is(#enter-street,#open-reality):hover svg:last-child{transform:translate(2px,-2px)}
 .street-actions .find:hover{background:#051623b0;color:var(--tone)}
 .opening .quick{padding-left:12px;gap:20px}
-.opening .quick button{font-size:14px;min-height:40px;color:white;text-shadow:0 1px 10px #0008}
-.opening .quick button+button:before{margin-right:10px;border-color:#fff6}
-.opening .quick button:hover,.departure .quick svg{color:var(--tone)}
+.opening .quick :is(a,button){font-size:14px;min-height:40px;color:white;text-shadow:0 1px 10px #0008}
+.opening .quick :is(a,button)+button:before{margin-right:10px;border-color:#fff6}
+.opening .quick :is(a,button):hover,.departure .quick svg{color:var(--tone)}
+#open-reality{display:inline-flex;align-items:center;text-align:left;gap:12px}
+.street-actions #open-reality{padding-block:7px;line-height:1.24}
+#open-reality small{display:block;color:inherit;font-weight:650;font-size:max(10px,.64em);letter-spacing:.11em;text-transform:uppercase}
+.opening .quick #open-reality{font-weight:520;gap:8px}
+.opening .quick #open-reality small{display:inline;font-size:inherit;letter-spacing:inherit;text-transform:none;font-weight:inherit}
+.opening .quick #open-reality small:after{content:' · '}
+.opening .quick #open-reality+button:before{content:'';height:15px;border-left:1px solid #fff6;margin-right:10px}
+.opening .quick :is(#open-reality,#enter-street) svg:last-child{display:none}
 .scene-deck{position:absolute;bottom:clamp(24px,4.35cqh,64px);inset-inline:var(--inset);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px}
 .caption,.revolutions,.locations,.frame-controls,.ticker{display:flex;align-items:center}
 .caption{gap:20px;justify-content:end}
@@ -128,9 +136,9 @@ html:lang(en) .departure .opening h1 em{font-size:1.6em}
 
 @media(max-width:1120px){
  .departure.hero{--inset:5vw}
- .street-actions button,.opening .street-actions .find{font-size:14px;min-height:50px;padding:12px 17px}
+ .street-actions :is(a,button),.opening .street-actions .find{font-size:14px;min-height:50px;padding:12px 17px}
  .opening .quick{padding:0;gap:12px}
- .opening .quick button{font-size:13px}
+ .opening .quick :is(a,button){font-size:13px}
  .revolutions{gap:16px}
  .frame-controls{gap:8px}
  .caption{gap:14px}
@@ -140,13 +148,13 @@ html:lang(en) .departure .opening h1 em{font-size:1.6em}
 @media(max-width:900px){
  .departure.hero{height:max(604px,100svh - var(--nav));--sy:40%;--d:min(54vw,64svh)}
  .opening{max-width:62%}
- .street-actions button,.opening .street-actions .find{font-size:14px;padding:11px 15px;gap:7px}
+ .street-actions :is(a,button),.opening .street-actions .find{font-size:14px;padding:11px 15px;gap:7px}
  .street-actions{gap:8px}
  .street-actions #enter-street svg:first-child{display:none}
  .departure .opening p{max-width:min(43vw,22em)}
 }
 @media(max-width:740px),(max-width:980px) and (max-aspect-ratio:4/5){
- .departure.hero{--inset:5.5vw;--sx:50%;--sy:24%;--d:min(75vw,39cqh);height:max(572px,100svh - var(--nav,0px));align-items:flex-start;justify-content:flex-end}
+ .departure.hero{--inset:5.5vw;--sx:50%;--sy:24%;--d:min(75vw,39cqh);height:max(536px,100svh - var(--nav,0px));align-items:flex-start;justify-content:flex-end}
  .departure #system{overflow:hidden}
  .departure .opening{max-width:100%;width:100%;margin-bottom:15cqh;text-align:left;transform:none}
  .life-still{object-position:90% center;height:77%;mask-image:linear-gradient(black 65%,transparent)}
@@ -161,11 +169,15 @@ html:lang(en) .departure .opening h1 em{font-size:1.6em}
  .edition-label{font-size:10px;gap:8px;letter-spacing:.18em}
  .edition-label svg{width:16px}
  .street-actions{margin:2.7cqh 0 .4cqh;max-width:448px}
- .street-actions button,.opening .street-actions .find{font-size:clamp(13px,3.55vw,16px);min-height:48px;flex:auto;padding:10px 8px;white-space:nowrap;gap:7px}
+ .street-actions :is(a,button),.opening .street-actions .find{font-size:clamp(13px,3.55vw,16px);min-height:48px;flex:auto;padding:10px 8px;white-space:nowrap;gap:7px}
  .street-actions svg{width:16px}
+ .street-actions #open-reality{gap:7px}
+ .street-actions #open-reality svg:first-child{width:23px}
+ .opening .quick #open-reality small,.opening .quick #open-reality small:after{display:none}
+ .opening .quick #open-reality+button:before{margin-right:2px}
  .hero .opening .quick{gap:14px;justify-content:start;padding-left:4px}
- .hero .opening .quick button{font-size:clamp(12px,3.3vw,16px);gap:7px}
- .hero .opening .quick button+button:before{margin-right:4px}
+ .hero .opening .quick :is(a,button){font-size:clamp(12px,3.3vw,16px);gap:7px}
+ .hero .opening .quick :is(a,button)+button:before{margin-right:4px}
  .hero .opening .quick svg{width:15px}
  .departure .local-time{top:calc(var(--head) + 12px);left:var(--inset);right:auto;padding-left:11px}
  #entry-local{font-size:16px}
@@ -195,22 +207,61 @@ html:lang(en) .departure .opening h1 em{font-size:1.6em}
 @media(max-width:380px){
  #frame-count{display:none}
  .hero .opening .quick{gap:7px}
- .hero .opening .quick button{gap:4px}
- .street-actions button,.opening .street-actions .find{font-size:12px;padding:8px 6px}
+ .hero .opening .quick :is(a,button){gap:4px}
+ .street-actions #open-reality{gap:4px}
+ .street-actions #open-reality svg:last-child{display:none}
+ .street-actions :is(a,button),.opening .street-actions .find{font-size:12px;padding:8px 6px}
 }
 @media(max-width:740px) and (max-height:765px){
  .departure .opening h1{font-size:min(12vw,6.3cqh);margin:.8cqh 0 1.1cqh}
  .departure .opening p{font-size:14px;line-height:1.32}
  .street-actions{margin-top:1.8cqh}
- .street-actions button,.opening .street-actions .find{min-height:42px}
+ .street-actions :is(a,button),.opening .street-actions .find{min-height:42px}
  .departure .local-time{top:var(--head)}
  .scene-deck{bottom:1.65cqh}
  .departure[data-scale=orbit] #planet{--d:min(70vw,34cqh)}
 }
 @media(max-width:360px) and (max-height:665px){
  .departure .opening .edition-label{display:none}
- .hero .opening .quick button{font-size:11.5px}
+ .hero .opening .quick :is(a,button){font-size:11.5px}
  .departure[data-scale=orbit] .opening p{font-size:13px}
+}
+
+/* Leave the street link and search above the fixed rail in landscape. */
+@media(max-height:520px) and (orientation:landscape) and (max-width:980px){
+ .departure.hero{height:max(405px,100svh - var(--nav,0px));--inset:5vw;--sx:73%;--sy:49%;--d:min(32vw,56svh);justify-content:flex-start}
+ .departure.hero .opening{max-width:55%;margin:0;padding-top:clamp(58px,15svh,78px);transform:none}
+ .departure.hero .opening h1,html:lang(en) .departure.hero .opening h1{font-size:min(5.2vw,9.3svh);margin:5px 0 7px}
+ .departure.hero .opening p{max-width:24em;font-size:13px;line-height:1.28}
+ .departure .edition-label,.departure[data-scale=orbit] .local-time{display:none}
+ .departure[data-scale=orbit] #planet{top:var(--sy);--d:inherit}
+ .departure .haze .sky-plate:is(.kyoto,.rio,.fjord){mask-image:linear-gradient(transparent 46%,black 69%)}
+ .haze:after{background:linear-gradient(0deg,#030d1bf7,transparent 25%),linear-gradient(90deg,#030d1bd1 0%,#0513269c 24%,transparent 55%)}
+ .departure[data-scale=orbit] #pins .major span{display:none}
+ .departure[data-scale=orbit] #tools{top:31%;right:3%;flex-direction:column;gap:6px}
+ .departure #tools #go-earth{padding:0;width:36px;height:36px;min-height:36px}
+ .departure #tools #go-earth span,.locations{display:none}
+ .street-actions{margin:11px 0 1px}
+ .street-actions :is(a,button),.opening .street-actions .find{padding:5px 11px;gap:5px;font-size:13px;min-height:44px;white-space:nowrap;flex:auto}
+ .street-actions #open-reality{gap:6px;padding-block:4px}
+ .street-actions #open-reality svg:first-child{width:21px}
+ .street-actions :is(a,button) svg:last-child:not(:only-child){display:none}
+ .departure.hero .opening .quick{padding:0;gap:8px}
+ .departure.hero .opening .quick :is(a,button){font-size:12px}
+ .departure.hero .opening .quick #open-reality small{display:none}
+ .departure .local-time{left:auto;top:calc(var(--head) + 2px);right:27%}
+ .scene-deck{bottom:14px;grid-template-columns:1fr 1fr}
+}
+@media(max-height:520px) and (orientation:landscape) and (max-width:620px){
+ .departure.hero{--sx:74%;--d:27vw}
+ .departure.hero .opening{max-width:62%}
+ .street-actions :is(a,button),.opening .street-actions .find{padding-inline:7px;font-size:12px}
+ .departure .local-time{right:25%}
+}
+@media(max-height:350px) and (orientation:landscape) and (max-width:900px){
+ body[data-view=home]{--head:52px;--nav:calc(56px + env(safe-area-inset-bottom))}
+ .departure.hero .opening{padding-top:48px}
+ .street-actions{margin-top:7px}
 }
 
 .journey-divider{border-top:1px solid var(--hair);display:flex;justify-content:space-between;margin:0 var(--gap);gap:18px;padding:38px 0;flex-wrap:wrap}
@@ -300,7 +351,15 @@ html:lang(en) .departure .opening h1 em{font-size:1.6em}
 .menu-footer .text{font-size:14px;min-height:38px}
 .more-results{font-size:14px;color:var(--mint);padding:16px 7px;justify-content:center}
 .more-results svg{margin-left:0}
-#results button:focus-visible,#work-list button:focus-visible{outline-offset:-3px}
+#results .result:focus-visible,#work-list button:focus-visible{outline-offset:-3px}
+.result-walk{border-bottom:1px solid var(--hair);padding-bottom:10px}
+.result-walk .result{align-items:center;font-size:14px;line-height:1.28;padding:14px 5px 7px;border:0;gap:12px}
+.result-walk .result img{width:clamp(64px,18vw,96px);height:68px;border-radius:4px}
+.result-walk .result b{font-size:18px}
+.result-walk .result span{min-width:0;overflow-wrap:anywhere}
+.result-walk .result small{font-size:12px}
+.result-walk div{padding-inline:5px;font-size:12px;color:#bfced9}
+.result-walk div a{display:inline-block;min-height:24px;padding-top:4px;text-decoration:underline;text-underline-offset:3px}
 #modal:has(#search){background:#0b1a2a}
 #modal:has(#search) .wrap{gap:6px}
 #modal:has(#search) .chip{padding-inline:10px;font-size:14px}

@@ -39,7 +39,7 @@ class Authorship(unittest.TestCase):
             builder.validate(spec, 'bangkok')
 
     def test_current_studies(self):
-        for city in ('lisbon', 'kyoto', 'bangkok', 'new-york'):
+        for city in read(builder.ROOT.parents[1]/'references/reality-tracks.json'):
             with self.subTest(city=city):
                 path = builder.ROOT / city
                 spec = read(path / 'data.json')

@@ -45,7 +45,12 @@ function gpu(el){
   const camera=gl.getUniformLocation(program,'camera'),extent=gl.getUniformLocation(program,'extent')
   const max=gl.getParameter(gl.MAX_TEXTURE_SIZE)
   return {load(img){
-    gl.texImage2D(tex,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,img.width<=max?img:reduce(img,max))
+    const source=img.width<=max?img:reduce(img,max)
+    // Interpolate across the meridian, never across the poles. For WebGL 1
+    // non-power-of-two images must retain CLAMP_TO_EDGE.
+    const pot=n=>(n&(n-1))===0
+    gl.texParameteri(tex,gl.TEXTURE_WRAP_S,pot(source.width)&&pot(source.height)?gl.REPEAT:gl.CLAMP_TO_EDGE)
+    gl.texImage2D(tex,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,source)
     if(gl.getError()!==gl.NO_ERROR)throw Error('Texture allocation')
   },paint(m,w,h,d){
     gl.viewport(0,0,w,h)
@@ -60,15 +65,26 @@ function reduce(img,max){
   c.getContext('2d').drawImage(img,0,0,c.width,c.height)
   return c
 }
+// Interpolate the four channels in pairs. A shared buffer makes this byte-order
+// independent, including alpha. No allocations within the inner loop.
+function blend(a,b,f){
+  const mask=0x00ff00ff,g=256-f
+  return (((a&mask)*g+(b&mask)*f)>>>8&mask)|
+    ((((a>>>8)&mask)*g+((b>>>8)&mask)*f)&0xff00ff00)
+}
 function software(el){
   const c=el.getContext('2d',{alpha:false})
-  let pixels,W,H
+  let pixels,W,H,frame,out
   return {load(img){
-    const src=reduce(img,2560)
+    const src=reduce(img,3072)
     W=src.width;H=src.height
     pixels=new Uint32Array(src.getContext('2d').getImageData(0,0,W,H).data.buffer)
-  },paint(m,w,h,d){
-    const frame=c.createImageData(w,h),out=new Uint32Array(frame.data.buffer)
+  },paint(m,w,h,d,moving){
+    if(!frame||frame.width!==w||frame.height!==h){
+      frame=c.createImageData(w,h)
+      out=new Uint32Array(frame.data.buffer)
+    }
+    const fast=moving
     const k=2*d/h,r=W/(2*Math.PI),s=H/Math.PI
     for(let j=0,t=0;j<h;j++){
       const v=(h*.5-j-.5)*k
@@ -76,9 +92,14 @@ function software(el){
       let y=m[7]+m[4]*v+(1-w)*k*m[1]/2
       let z=m[8]+m[5]*v+(1-w)*k*m[2]/2
       for(let i=0;i<w;i++,x+=k*m[0],y+=k*m[1],z+=k*m[2]){
-        const a=((W*.5+r*Math.atan2(x,z))|0)%W
-        const b=Math.min(H-1,(H*.5-s*Math.atan2(y,Math.sqrt(x*x+z*z)))|0)
-        out[t++]=pixels[b*W+a]
+        const u=W*.5+r*Math.atan2(x,z),v=H*.5-s*Math.atan2(y,Math.sqrt(x*x+z*z))
+        if(fast){out[t++]=pixels[Math.min(H-1,v|0)*W+((u|0)%W)];continue}
+        const a=Math.floor(u-.5),b=Math.floor(v-.5)
+        const left=a<0?W-1:a,right=a+1===W?0:a+1
+        const top=Math.max(0,b)*W,bottom=Math.min(H-1,b+1)*W
+        const f=((u-.5-a)*256)|0,g=((v-.5-b)*256)|0
+        out[t++]=blend(blend(pixels[top+left],pixels[top+right],f),
+                       blend(pixels[bottom+left],pixels[bottom+right],f),g)
       }
     }
     c.putImageData(frame,0,0)
@@ -117,11 +138,11 @@ export function lens(host,lite){
     const budget=cpu?(moving?108000:680000):(moving?940000:2460000)
     const ratio=Math.min(devicePixelRatio,Math.sqrt(budget/(W*H)))
     const w=Math.max(1,Math.round(W*ratio)),h=Math.max(1,Math.round(H*ratio))
-    const key=[w,h,view.yaw,view.pitch,view.fov].join()
+    const key=[w,h,view.yaw,view.pitch,view.fov,moving].join()
     if(last===key)return
     last=key
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
-    engine.paint(basis(node,view.yaw,view.pitch),w,h,Math.tan(view.fov*rad/2))
+    engine.paint(basis(node,view.yaw,view.pitch),w,h,Math.tan(view.fov*rad/2),moving)
   }
   return {draw,load(image,record){
     if(!engine)create(lite)

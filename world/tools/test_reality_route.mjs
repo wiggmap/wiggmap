@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {basis,delta,network,norm,offset,project} from '../lib/reality-route.js'
+import {basis,delta,itinerary,layout,trail,network,norm,offset,project} from '../lib/reality-route.js'
 
 const radians=Math.PI/180
 function near(a,b,epsilon=1e-8){
@@ -79,11 +79,11 @@ test('Camera ray and projected markers agree across the 360° seam and in portra
   }
 })
 
-for(const city of ['kyoto','bangkok','lisbon','new-york']){
+for(const city of Object.keys(tracks)){
   test(city+' · every declared move, return and camera alignment',()=>{
     const study=JSON.parse(readFileSync(new URL('../media/reality/'+city+'/data.json',import.meta.url)))
     const {nodes,edges,start}=study
-    const g=network(study)
+    const g=network(study,tracks[city].bearings)
     assert.ok(nodes.length>1)
     assert.equal(g.exits.flat().length,edges.length*2)
     for(const [i,node] of nodes.entries()){
@@ -96,7 +96,7 @@ for(const city of ['kyoto','bangkok','lisbon','new-york']){
         near(link.d,distance,.001)
         // A reviewed camera bearing can override a noisy GPS baseline.
         // Check the geographic vector and the on-screen arrow separately.
-        const az=link.id===i+1?node.forward:link.id===i-1?node.backward:null
+        const az=tracks[city].bearings?.[i+'-'+link.id]??(link.id===i+1?node.forward:link.id===i-1?node.backward:null)
         near(delta(offset(node,nodes[link.id]).az,heading),0,.005)
         near(delta(link.az,az??heading),0,.005)
         assert.ok(g.exits[link.id].some(back=>back.id===i))
@@ -121,20 +121,27 @@ for(const city of ['kyoto','bangkok','lisbon','new-york']){
   })
 }
 
-import {realCities,isReal,realityURL,realityFlight} from '../lib/reality-cities.js'
+import {catalogue as tracks} from '../lib/reality-index.js'
+import {realCities,isReal,realityURL,realityFlight,selectTrack} from '../lib/reality-cities.js'
 
 test('Every registered location has dated notes, a playable target and an explicit fare scope',()=>{
   const read=file=>JSON.parse(readFileSync(new URL(file,import.meta.url)))
   const all=read('../references/reality.json')
   const languages=['fr','en','es']
   const translated=obj=>languages.every(key=>typeof obj?.[key]==='string'&&obj[key].trim())
-  assert.deepEqual(Object.keys(all).sort(),Object.keys(realCities).sort())
+  assert.deepEqual(Object.keys(tracks).sort(),Object.keys(read('../references/reality-tracks.json')).sort())
+  assert.equal(selectTrack('kyoto','paris'),'kyoto')
+  assert.equal(selectTrack('kyoto','__proto__'),'kyoto')
   assert.equal(isReal('constructor'),false)
-  for(const [id,city] of Object.entries(realCities)){
+  for(const [id,city] of Object.entries(tracks)){
     assert.ok(translated(city))
-    assert.ok(['foot','car','taxi'].includes(city.vehicle))
+    assert.ok(['foot','car','taxi','bike','unknown'].includes(city.vehicle))
     const {nodes}=read('../media/reality/'+id+'/data.json')
-    const notes=all[id]
+    if(!city.withheld){
+      assert.ok(isReal(city.city))
+      assert.equal(selectTrack(city.city,id),id)
+    }
+    const notes=city.local?read('../references/tracks/'+id+'.json'):all[id]
     assert.deepEqual(notes.map(n=>n.kind).sort(),['culture','daily','transit'])
     assert.equal(new Set(notes.map(n=>n.stop)).size,notes.length)
     for(const n of notes){
@@ -147,7 +154,7 @@ test('Every registered location has dated notes, a playable target and an explic
         assert.ok(translated(n.clue))
         assert.ok(norm(n.heading)===n.heading&&Math.abs(n.pitch)<=78)
       }
-      if(n.kind==='transit'){
+      if(n.kind==='transit'&&(!city.local||n.fare)){
         const {unit,cap,label,currency}=n.fare
         assert.ok(unit>0&&Number.isFinite(unit)&&(!cap||cap>=unit))
         assert.match(currency,/^[A-Z]{3}$/)
@@ -155,8 +162,73 @@ test('Every registered location has dated notes, a playable target and an explic
       }
     }
     for(const lang of languages){
-      assert.ok(realityFlight(id,lang).includes('pose=reality'))
-      assert.ok(realityURL(id,lang).includes('city='+id+'&lang='+lang))
+      assert.ok(realityFlight(city.city,lang).includes('pose=reality'))
+      const url=realityURL(city.city,lang,id)
+      assert.ok(url.includes('city='+city.city+'&lang='+lang))
+      if(id!==city.city&&!city.withheld)assert.ok(url.includes('&walk='+id))
+    }
+  }
+})
+
+test('Retrace any itinerary, never treat a map jump as a connection',()=>{
+  for(const [id,track] of Object.entries(tracks)){
+    const data=JSON.parse(readFileSync(new URL('../media/reality/'+id+'/data.json',import.meta.url)))
+    const g=network(data,track.bearings)
+    assert.deepEqual(g.exits.flatMap((e,i)=>e.length>2?[i]:[]),track.forks)
+    for(const a of data.nodes.keys())for(const b of data.nodes.keys()){
+      const travel=trail(g,a)
+      const route=g.path(a,b)
+      const expected=[a,...route]
+      for(const i of route)travel.enter(i)
+      assert.equal(travel.visited.size,expected.length)
+      while(expected.length>1){
+        expected.pop()
+        assert.equal(travel.options(230).back.id,expected.at(-1))
+        travel.enter(expected.at(-1))
+      }
+      assert.equal(travel.options(0).back,undefined)
+      if(a!==b&&!g.exits[a].some(e=>e.id===b))assert.throws(()=>travel.enter(b))
+      travel.enter(b,true)
+      assert.equal(travel.options(0).back,undefined)
+    }
+  }
+})
+
+test('All projected choices stay visible in portrait and landscape, even looking away',()=>{
+  for(const [id,track] of Object.entries(tracks)){
+    const data=JSON.parse(readFileSync(new URL('../media/reality/'+id+'/data.json',import.meta.url)))
+    const graph=network(data,track.bearings)
+    for(const e of graph.exits)for(const [w,h] of [[320,568],[667,320],[390,844],[1280,720]]){
+      for(let yaw=0;yaw<360;yaw+=10){
+        const points=layout(e,{yaw,pitch:6,fov:66},w,h)
+        for(const [i,p] of points.entries()){
+          assert.ok(p.x>=32&&p.x<=w-32&&p.y>60&&p.y<h-80)
+          for(const q of points.slice(i+1)){
+            assert.ok(Math.abs(p.x-q.x)>=62||Math.abs(p.y-q.y)>=51,JSON.stringify({id,w,h,yaw,p,q}))
+          }
+        }
+      }
+    }
+  }
+})
+
+test('A narrated walk covers each local story from any viewpoint',()=>{
+  const read=file=>JSON.parse(readFileSync(new URL(file,import.meta.url)))
+  const notes=read('../references/reality.json')
+  for(const [id,track] of Object.entries(tracks)){
+    const data=read('../media/reality/'+id+'/data.json')
+    const stops=(notes[id]||read('../references/tracks/'+id+'.json')).map(n=>n.stop)
+    const graph=network(data,track.bearings)
+    for(const start of data.nodes.keys()){
+      const {steps,length}=itinerary(graph,start,stops)
+      assert.ok(stops.every(i=>i===start||steps.includes(i)))
+      let meters=0,from=start
+      for(const next of steps){
+        meters+=graph.exits[from].find(e=>e.id===next).d
+        from=next
+      }
+      near(meters,length)
+      assert.ok(stops.includes(steps.at(-1)))
     }
   }
 })

@@ -1,18 +1,22 @@
 import {$,t,icon,esc,lang,store} from './catalog.js'
-import {realCities,isReal,realityURL,realityFlight} from './reality-cities.js'
-import {project,network,delta,norm} from './reality-route.js'
+import {tracks,selectTrack,realCities,isReal,realityURL,realityFlight} from './reality-cities.js'
+import {toggleFrame,hasFrame,frameURL,frames} from './reality-journal.js'
+import {huntGame} from './reality-hunt.js'
+import {layout,trail,itinerary,network,delta,norm} from './reality-route.js'
 import {lens} from './reality-lens.js'
 import {plan} from './reality-plan.js'
 import {atmosphere} from './reality-audio.js'
 
 const params=new URLSearchParams(location.search)
 const city=isReal(params.get('city'))?params.get('city'):'kyoto'
-const base='media/reality/'+city+'/'
+const track=selectTrack(city,params.get('walk'))
+const route=tracks[track]
+const base='media/reality/'+track+'/'
 const title=realCities[city][lang]
 document.documentElement.lang=lang
 document.title=title+' · WiggMap Reality'
 const lite=params.get('quality')==='low'||params.get('quality')!=='high'&&(
-  navigator.connection?.saveData||navigator.deviceMemory<=2||(navigator.deviceMemory<=4&&innerWidth<700))
+  navigator.connection?.saveData||['slow-2g','2g','3g'].includes(navigator.connection?.effectiveType)||navigator.deviceMemory<=2||(navigator.deviceMemory<=4&&innerWidth<700))
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const scene=$('#view'),dialog=$('dialog'),sheet=$('#sheet')
 const named=(el,label)=>{el.title=label;el.setAttribute('aria-label',label)}
@@ -39,11 +43,24 @@ const challenge=t('À toi de trouver','Find the detail','Busca el detalle')
 const cinema=t('Cinéma · Décor fictif en 3D','Cinema · Fictional 3D set','Cine · Escena ficticia en 3D')
 const navHint=t('Glisse pour regarder · ↑ avancer · R demi-tour','Drag to look · ↑ move · R turn around','Arrastra para mirar · ↑ avanzar · R girar')
 const vision=t('Photosphère datée','Dated photosphere','Fotoesfera fechada')
-const viewpoint={
+const mode={
+  bike:t('Série à vélo','Bike survey','Serie en bicicleta'),
+  unknown:t('Prise de vue 360°','360° capture','Captura 360°'),
   taxi:t('Depuis un taxi','From a taxi','Desde un taxi'),
   car:t('Depuis une voiture','From a car','Desde un coche'),
   foot:t('À pied','On foot','A pie')
-}[realCities[city].vehicle]
+}
+const viewpoint=mode[route.vehicle]
+const compass=t('N NE E SE S SO O NO','N NE E SE S SW W NW','N NE E SE S SO O NO').split(' ')
+const cardinal=az=>compass[Math.round(norm(az)/45)%8]
+const gapText=e=>'≈ '+Math.max(1,Math.round(e.d))+' m'
+const lowData=!!navigator.connection?.saveData||['slow-2g','2g'].includes(navigator.connection?.effectiveType)
+const cover=id=>'media/reality/'+id+'/cover.webp?v='+tracks[id].cover
+const tone=on=>{
+  document.body.classList.toggle('warm',on)
+  if($('#tone'))$('#tone').setAttribute('aria-pressed',String(on))
+}
+tone(store.read('reality-tone',false)===true)
 let messageTimer
 function notify(text,ms=2700){
   clearTimeout(messageTimer)
@@ -61,14 +78,15 @@ async function read(src){
 // A bounded working set avoids decoding an entire street on a phone.
 function collection(data){
   const cache=new Map()
-  function get(i){
+  function get(i,prior=false){
     const src=data.nodes[i].file
     if(!cache.has(i)){
       const img=new Image()
       img.decoding='async'
+      img.fetchPriority=prior?'low':'high'
       const load=async path=>{img.src=base+path+src;await img.decode();return img}
       const promise=load(lite?'lite/':'').catch(()=>load(lite?'':'lite/')).catch(e=>{
-        cache.delete(i)
+        if(cache.get(i)===promise)cache.delete(i)
         throw e
       })
       cache.set(i,promise)
@@ -82,41 +100,62 @@ function collection(data){
 }
 
 async function start(){
-  const [data,layer,book]=await Promise.all([read(base+'data.json'),read(base+'map.json'),read('references/reality.json')])
+  const [data,layer,book]=await Promise.all([read(base+'data.json'),read(base+'map.json'),read(route.local?'references/tracks/'+track+'.json':'references/reality.json')])
   const {nodes}=data
-  const notes=book[city],puzzle=notes.find(n=>n.clue)
-  const {path,exits,towards}=network(data)
-  const photo=collection(data),audio=atmosphere(city)
+  const notes=route.local?book:book[city],puzzle=notes.find(n=>n.clue)
+  const graph=network(data,route.bearings),{path,exits,towards}=graph
+  const photo=collection(data),audio=atmosphere(track)
   const pair=[...scene.children].map(host=>({host,...lens(host,params.get('engine')==='canvas')}))
   const mini=plan($('#map canvas'),data,layer)
   const initial=params.has('at')&&Object.hasOwn(nodes,+params.get('at'))?+params.get('at'):data.start
+  const walk=trail(graph,initial)
+  const point=()=>({track,at:index,...pose})
   const standard=()=>innerWidth<innerHeight?83:Math.min(69,2*Math.atan(1.48*innerHeight/innerWidth)*180/Math.PI)
-  let pose={yaw:realCities[city].yaw??data.facing,pitch:realCities[city].pitch,fov:standard()}
+  let pose={yaw:route.yaw,pitch:route.pitch,fov:standard()}
   if(initial!==data.start){
     pose.yaw=exits[initial].find(e=>e.id===initial+1)?.az??nodes[initial].heading
     pose.pitch=0
   }
   if(params.has('yaw')&&Number.isFinite(+params.get('yaw')))pose.yaw=norm(+params.get('yaw'))
   if(params.has('pitch'))pose.pitch=clip(+params.get('pitch')||0,-78,78)
+  if(params.has('fov'))pose.fov=clip(+params.get('fov')||standard(),32,94)
   let eye=-1,index=initial,ticket=0,loading=false,nextFrame=0,settle,spin=0
-  let queue=[],tourTimer,playing=false,task=false,bigMap,fadeTimer,sounding=false
-  const gameKey='reality-'+city+'-'+nodes[puzzle.index].file
+  let queue=[],tourTimer,playing=false,task=false,bigMap,sounding=false
+  const gameKey='reality-'+track+'-'+nodes[puzzle.index].file
   let solved=store.read(gameKey,false)
   const moment=$('#moment')
-  let linger
+  let linger,prefetchTimer,storyTour=false
+  const heard=new Set()
+  const heading=$('#heading span'),ruler=$('#heading i')
+  const panels=['#caption','#inset','#hunt','#quit'].map(s=>$(s))
+  let currentImage
+  const hunt=huntGame({data,graph,track,travel,action,notify,look,show,base,dialog,pose,
+    current:()=>index,ready:()=>!loading&&eye>=0,redraw:request,interrupt})
+  const viewAngle=()=>String(Math.round(pose.yaw)%360).padStart(3,'0')+'°'
+  function preload(){
+    clearTimeout(prefetchTimer)
+    if(lowData||task||document.hidden)return
+    prefetchTimer=setTimeout(()=>{
+      if(loading||document.hidden||eye<0)return
+      const score=e=>e.id===queue[0]?-1:Math.abs(delta(e.az,pose.yaw))
+      const adjacent=[...exits[index]].sort((a,b)=>score(a)-score(b))
+      // Decode the most likely step only. Never fetch an entire branch.
+      if(adjacent.length)photo(adjacent[0].id,true).catch(()=>{})
+    },170)
+  }
   const stopTour=()=>{
     clearTimeout(tourTimer)
     clearTimeout(linger)
     if(playing)cancelAnimationFrame(spin)
     moment.hidden=true
-    queue=[];playing=false
+    queue=[];playing=false;storyTour=false;heard.clear()
     $('#play').setAttribute('aria-pressed','false')
     $('#play').innerHTML=icon('play',17)
     named($('#play'),playText)
     $('#arrows button.guide')?.classList.remove('guide')
   }
   const hide=on=>{
-    if(task)return
+    if(task||hunt.active())return
     document.body.classList.toggle('clean',on)
     $('#restore').hidden=!on
   }
@@ -138,22 +177,22 @@ async function start(){
   function render(moving=false){
     if(eye<0)return
     pair[eye].draw(pose,moving)
-    mini.update(index,pose.yaw,queue.at(-1),queue)
+    mini.update(index,pose.yaw,queue.at(-1),queue,walk.visited)
     audio.aim(pose.yaw,index)
     const w=scene.clientWidth,h=scene.clientHeight
     const list=[...$('#arrows').children]
-    const sight=exits[index].map(e=>project(e.az,-12,pose,w,h))
-    const inView=([x,,z])=>z>.1&&x>35&&x<w-35
-    const offAxis=!sight.some(inView)
+    const blocked=panels.map(el=>el.getBoundingClientRect()).filter(r=>r.height>0)
+    const markers=layout(exits[index],pose,w,h,blocked)
+    heading.textContent=cardinal(pose.yaw)+'  '+viewAngle()
+    ruler.style.backgroundPositionX='calc(50% - '+(pose.yaw%30)*2+'px)'
     for(const [j,e] of exits[index].entries()){
-      const [x,y]=sight[j],el=list[j]
-      const left=delta(e.az,pose.yaw)<0
-      el.hidden=!offAxis&&!inView(sight[j])
-      if(el.hidden)continue
-      el.classList.toggle('side',offAxis)
-      el.classList.toggle('left',left)
-      el.style.left=(offAxis?(left?36:w-36):x)+'px'
-      el.style.top=(offAxis?h*.48:clip(y,Math.min(h*.45,122),h*(w<620?.55:.63)))+'px'
+      const {x,y,side,angle}=markers[j],el=list[j]
+      el.classList.toggle('side',side)
+      el.classList.toggle('left',angle<0)
+      el.classList.toggle('behind',Math.abs(angle)>138)
+      el.style.left=x+'px'
+      el.style.top=y+'px'
+      el.style.setProperty('--tilt',(side?Math.sign(angle)*Math.min(153,Math.max(80,Math.abs(angle))):angle*.63)+'deg')
       el.classList.toggle('guide',queue[0]===e.id)
     }
   }
@@ -161,7 +200,7 @@ async function start(){
     if(!nextFrame)nextFrame=requestAnimationFrame(()=>{
       nextFrame=0
       render(true)
-      clearTimeout(settle);settle=setTimeout(()=>render(),150)
+      clearTimeout(settle);settle=setTimeout(()=>{render();preload()},150)
     })
   }
   function look(yaw,pitch,duration=630){
@@ -175,45 +214,72 @@ async function start(){
       request()
       if(u<1)spin=requestAnimationFrame(turn)
     }
-    turn(then)
+    if(reduced.matches){pose.yaw=norm(yaw);pose.pitch=pitch;render()}
+    else turn(then)
   }
   function interrupt(){
     cancelAnimationFrame(spin)
     if(playing)stopTour()
     if(loading&&eye>=0){ticket++;loading=false;notify('');scene.ariaBusy='false'}
   }
+  function updatePin(){
+    const saved=hasFrame(track,index)
+    const label=saved?t('Retirer du carnet','Remove from journal','Quitar del cuaderno'):t('Garder ce point de vue','Save viewpoint','Guardar esta vista')
+    const pin=action('pin',saved?'bookmark-check':'bookmark',label,()=>{
+      if(!toggleFrame(track,index,pose))return notify(t('Stockage indisponible','Storage unavailable','Almacenamiento no disponible'))
+      notify(saved?t('Vue retirée du carnet','View removed','Vista eliminada'):t('Cadrage enregistré dans Mon carnet','View saved to My journal','Vista guardada en Mi cuaderno'))
+      updatePin()
+    })
+    pin.setAttribute('aria-pressed',String(saved))
+  }
   function adapt(){
     const node=nodes[index]
     $('h1').textContent=title
     $('#area').textContent=node.area||data.area
-    $('#archive').innerHTML=icon('images',16)+t('Photo','Photo','Foto')+' · '+viewpoint+' · '+esc(date(node.date))+
-      `<span> · ${count(index+1)} / ${nodes.length}</span>`
+    $('#archive').innerHTML=icon('images',16)+t('Photo','Photo','Foto')+' · '+viewpoint+' · '+esc(date(node.date))
     named($('#archive'),vision+' · '+viewpoint+' · '+date(node.date)+' · '+count(index+1)+' / '+nodes.length)
     $('#credit').innerHTML='© '+esc(node.credit)+' · '+esc(node.provider)+(node.original?' / Mapillary':'')+' · CC BY-SA 4.0 '+icon('info',13)
-    $('#steps').innerHTML=nodes.map((_,i)=>`<i class="${i===index?'here':i<index?'passed':''}"></i>`).join('')
-    named($('#steps'),pad+' · '+count(index+1)+' / '+nodes.length)
-    $('#prev').disabled=!index
-    $('#next').disabled=index===nodes.length-1
+    const {back,ahead}=walk.options(pose.yaw)
+    const fork=exits[index].length>2
+    const visits=count(walk.visited.size)+' / '+count(nodes.length)
+    $('#steps').innerHTML=icon('route',17)+'<span class="here">'+visits+'</span>'
+    named($('#steps'),pad+' · '+t('Vues explorées','Views explored','Vistas exploradas')+' '+visits)
+    const choose=t('Choisir une direction','Choose a direction','Elegir una dirección')
+    $('#next').innerHTML=icon(fork?'waypoints':'arrow-up',19)
+    $('#next').classList.toggle('fork',fork)
+    named($('#next'),fork?choose:nextText)
+    $('#prev').disabled=!back
+    $('#next').disabled=!ahead.length
+    const note=notes.find(n=>n.stop===index)
+    const detail=$('#detail')
+    detail.hidden=!note
+    if(note){
+      detail.innerHTML=icon(note.kind==='transit'?'train-front':'focus',16)+esc(note.title[lang])+icon('arrow-up-right',14)
+      detail.onclick=()=>story(note.kind)
+    }
+    updatePin()
+    hunt.update()
     scene.setAttribute('aria-label',title+' · '+data.area+' · '+(index+1)+' / '+nodes.length+' · '+navHint)
     scene.dataset.index=index
     $('#arrows').replaceChildren()
     for(const e of exits[index]){
       const button=document.createElement('button')
       button.dataset.to=e.id
-      button.innerHTML=`<i>${icon('chevron-up',29)}</i><small>${count(e.id+1)}</small>`
-      named(button,t('Aller à la vue','Go to view','Ir a la vista')+' '+(e.id+1))
+      button.innerHTML=`<i>${icon('chevron-up',29)}</i><small>${cardinal(e.az)} · ${gapText(e)}</small>`
+      named(button,t('Aller à la vue','Go to view','Ir a la vista')+' '+(e.id+1)+' · '+cardinal(e.az)+' '+gapText(e))
       button.onclick=()=>{if(!loading)travel(e.id,true)}
       $('#arrows').append(button)
     }
     const url=new URL(location.href)
     url.searchParams.set('at',index)
-    url.searchParams.delete('pitch');url.searchParams.delete('yaw')
+    for(const k of ['pitch','yaw','fov','hunt'])url.searchParams.delete(k)
     history.replaceState(null,'',url)
   }
   function schedule(afterStop=false){
     if(!playing)return
     const note=notes.find(n=>n.stop===index)
-    if(note&&!afterStop&&queue.length){
+    if(note&&!afterStop&&!heard.has(index)&&(queue.length||storyTour)){
+      heard.add(index)
       moment.innerHTML=`<span>${esc(note.caption[lang])}</span>${icon('arrow-up-right',19)}`
       moment.hidden=false
       moment.onclick=()=>story(note.kind)
@@ -234,8 +300,10 @@ async function start(){
     if(Math.abs(delta(step.az,pose.yaw))>35||Math.abs(pose.pitch)>15)look(step.az,0,1100)
     tourTimer=setTimeout(()=>travel(queue.shift(),true,true),reduced.matches?4800:3300)
   }
-  async function travel(to,align=false,guided=false,arrival=null){
+  async function travel(to,align=false,guided=false,arrival=null,jump=false){
     if(!nodes[to])return
+    clearTimeout(prefetchTimer)
+    clearTimeout(settle)
     if(!guided)stopTour()
     cancelAnimationFrame(spin)
     const n=++ticket
@@ -249,16 +317,16 @@ async function start(){
       const next=(eye+1)%2
       const target=pair[next]
       const old=pair[eye]
-      clearTimeout(fadeTimer)
       target.host.className=''
       target.load(img,nodes[to])
       if(arrival)Object.assign(pose,arrival)
       else if(step&&align){
-        if(Math.abs(delta(step.az,pose.yaw))>54){
+        if(Math.abs(delta(step.az,pose.yaw))>47){
           // Turn before advancing. Rearward walking keeps the old bearing.
           if(!reduced.matches){
-            look(step.az,0,430)
-            await new Promise(resolve=>setTimeout(resolve,470))
+            const ms=210+Math.abs(delta(step.az,pose.yaw))*1.65
+            look(step.az,0,ms)
+            await new Promise(resolve=>setTimeout(resolve,ms+28))
             if(n!==ticket)return
           }
           pose.yaw=step.az
@@ -268,20 +336,19 @@ async function start(){
         pose.yaw=exits[to].find(e=>e.id===to+1)?.az??nodes[to].heading
         pose.pitch=1
       }
+      cancelAnimationFrame(spin)
+      walk.enter(to,jump||!!arrival||!step&&to!==index)
+      currentImage=img
       eye=next;index=to
       adapt()
       render()
-      if(old){old.host.style.zIndex=0;old.host.className='visible'}
-      target.host.style.zIndex=1
+      // Never composite two different camera positions. Cut on the turn,
+      // with a short exposure ramp entirely on the incoming photo.
+      if(old)old.host.className=''
       target.host.className='visible arrive'
-      fadeTimer=setTimeout(()=>{if(old)old.host.className=''},430)
       $('#loading').hidden=true
       notify('')
-      if(!navigator.connection?.saveData){
-        const score=e=>e.id===queue[0]?-1:Math.abs(delta(e.az,pose.yaw))+(e.id<index?8:0)
-        const adjacent=[...exits[index]].sort((a,b)=>score(a)-score(b))
-        for(const e of adjacent.slice(0,lite?1:2))photo(e.id).catch(()=>{})
-      }
+      preload()
       if(playing)schedule()
     }catch(error){
       if(n!==ticket)return
@@ -293,26 +360,59 @@ async function start(){
       if(n===ticket){loading=false;scene.ariaBusy='false'}
     }
   }
+  function chooseExit(){
+    interrupt()
+    const candidates=[...exits[index]].sort((a,b)=>delta(a.az,pose.yaw)-delta(b.az,pose.yaw))
+    const {back}=walk.options(pose.yaw)
+    const direction=e=>{
+      const a=delta(e.az,pose.yaw)
+      return Math.abs(a)>137?t('Derrière toi','Behind you','Detrás'):Math.abs(a)<35?t('Tout droit','Straight ahead','De frente'):
+        a<0?t('À gauche','To the left','A la izquierda'):t('À droite','To the right','A la derecha')
+    }
+    show(t('Quelle direction ?','Which way?','¿Por dónde?'),candidates.map(e=>{
+      const photo=nodes[e.id]
+      return `<button class="row choice" data-exit="${e.id}"><canvas aria-hidden="true"></canvas><i style="rotate:${delta(e.az,pose.yaw)}deg">${icon('navigation-2')}</i>
+        <span>${direction(e)} · ${cardinal(e.az)} <small>${gapText(e)} · ${date(photo.date)}${e===back?' · '+t('Retour','Back','Volver'):''}</small></span>${icon('chevron-right')}</button>`
+    }).join('')+(hunt.active()?'':`<button id="toMap" class="cta">${icon('map')}${pad}</button>`)+
+      `<p class="fine">${t('Directions cadrées depuis ta position','Crops from your current position','Vistas desde tu posición')} · © ${esc(nodes[index].credit)} · CC BY-SA 4.0</p>`)
+    // Project the current sphere, without downloading other streets or
+    // suggesting that the next image will have an identical perspective.
+    const sample=document.createElement('div')
+    Object.defineProperties(sample,{clientWidth:{value:212},clientHeight:{value:146}})
+    const preview=lens(sample,true)
+    preview.load(currentImage,nodes[index])
+    for(const b of sheet.querySelectorAll('[data-exit]')){
+      const step=candidates.find(e=>e.id===+b.dataset.exit)
+      preview.draw({yaw:step.az,pitch:1,fov:64})
+      const c=$('canvas',b)
+      c.width=212;c.height=146
+      c.getContext('2d').drawImage(sample.firstChild,0,0,c.width,c.height)
+      b.onclick=()=>{dialog.close();travel(step.id,true)}
+    }
+    if($('#toMap'))$('#toMap').onclick=map
+  }
   function sequence(dir){
     if(task||loading)return
-    const next=index+dir
-    if(nodes[next])travel(next,true)
-    else notify(t('Limite de la séquence','End of sequence','Fin de la secuencia'))
+    const {back,ahead}=walk.options(pose.yaw)
+    if(dir<0){if(back)travel(back.id);return}
+    if(exits[index].length>2)return chooseExit()
+    if(ahead.length)travel(ahead[0].id,true)
   }
   function move(dir){
     if(task||loading)return
     const step=towards(index,pose.yaw+(dir<0?180:0))
     if(step)travel(step.id)
     else{
-      const e=exits[index].find(e=>e.id===index+dir)??exits[index][0]
-      if(e){look(e.az,0);notify(t('La rue continue par ici','The route continues here','La ruta sigue por aquí'),1500)}
+      if(exits[index].length>1)return chooseExit()
+      notify(t('Pas de photo dans cette direction','No photo in this direction','Sin fotos en esa dirección'),1800)
     }
   }
-  function tour(goal){
+  function tour(goal,stops){
     if(playing){stopTour();return}
     if(loading)return
-    const route=path(index,goal)
+    const route=stops||path(index,goal)
     if(!route?.length)return
+    storyTour=!!stops
     queue=route;playing=true
     $('#play').setAttribute('aria-pressed','true')
     $('#play').innerHTML=icon('pause',17)
@@ -321,18 +421,26 @@ async function start(){
     render()
     schedule()
   }
-  action('prev','chevron-left',t('Vue précédente','Previous view','Vista anterior'),()=>sequence(-1))
-  action('next','chevron-right',nextText,()=>sequence(1))
-  action('play','play',playText,()=>tour(index===nodes.length-1?0:nodes.length-1))
+  action('prev','undo-2',t('Revenir sur mes pas','Retrace my steps','Volver sobre mis pasos'),()=>sequence(-1))
+  action('next','arrow-up',nextText,()=>sequence(1))
+  action('play','play',playText,()=>tour(walk.destination()))
+  action('turn','rotate-ccw',t('Demi-tour','Turn around','Dar la vuelta'),()=>{interrupt();look(pose.yaw+180,0)})
+  named($('#heading'),t('Regarder vers le nord','Face north','Mirar al norte'))
+  $('#heading').onclick=()=>{interrupt();look(0,0)}
   action('restore','expand',openText,()=>hide(false))
   named($('#earth'),t('Retour au globe','Back to the globe','Volver al globo'))
   $('#earth').href=jump('globe')+'&pose=photos'
   $('#hint').textContent=navHint
 
   function map(){
+    if(hunt.active())return
+    const edition=itinerary(graph,index,notes.map(n=>n.stop))
     show(pad,`<div class="summary"><small>${esc(data.area)} · ${viewpoint}</small>${link(layer.source,'© OpenStreetMap')}</div>
       <canvas id="large"></canvas><label>${t('Vue','View','Vista')} <input type="range" min="1" max="${nodes.length}" value="${index+1}"><output></output></label>
       <div class="summary"><button id="direct" class="cta">${t('Voir ce point','Open view','Ver punto')}</button><button id="guide">${icon('route')} ${t('Me guider','Guide me','Guiarme')}</button></div>
+      <div id="distance" class="fine" role="status"></div>
+      ${route.forks.length?`<div class="forks">${icon('waypoints',16)} ${t('Bifurcations','Junctions','Cruces')} ${route.forks.map(i=>`<button data-stop="${i}">${count(i+1)}</button>`).join('')}</div>`:''}
+      ${edition?.steps.length?`<button id="stories" class="row">${icon('play',18)}<span>${t('Au fil des trois histoires','Follow three stories','Tres historias de camino')}<small>${gapText({d:edition.length})} · ${storyNames.culture} · ${storyNames.daily} · ${storyNames.transit}</small></span></button>`:''}
       <div class="stops">${[...notes].sort((a,b)=>a.stop-b.stop).map(n=>`<button data-stop="${n.stop}">
         ${count(n.stop+1)} <span>${esc(n.title[lang])}</span>${icon('map-pin',16)}</button>`).join('')}</div>
       <p class="fine">${t('Sélectionne un point sur le plan. Le tracé relie les prises de vue. Les positions GPS sont approximatives et ne constituent pas un itinéraire piéton.',
@@ -343,22 +451,30 @@ async function start(){
     let selected=index
     function select(i){
       const route=path(index,i)
+      let distance=0,from=index
+      for(const to of route||[]){
+        distance+=exits[from].find(e=>e.id===to).d
+        from=to
+      }
+      const unit=route?.length===1?t('étape','step','paso'):t('étapes','steps','pasos')
+      $('#distance').textContent=distance?gapText({d:distance})+' · '+route.length+' '+unit:t('Ta position','Your position','Tu posición')
       selected=i
       range.value=i+1
       $('output',sheet).textContent=count(i+1)+' / '+nodes.length
       $('#direct').disabled=i===index
       $('#guide').disabled=!route?.length
       for(const b of sheet.querySelectorAll('[data-stop]'))b.setAttribute('aria-pressed',String(+b.dataset.stop===i))
-      bigMap.update(index,pose.yaw,selected,route||[])
+      bigMap.update(index,pose.yaw,selected,route||[],walk.visited)
     }
     bigMap=plan($('#large'),data,layer,select)
     range.oninput=()=>select(+range.value-1)
     for(const b of sheet.querySelectorAll('[data-stop]'))b.onclick=()=>select(+b.dataset.stop)
     $('#direct').onclick=()=>{
       dialog.close()
-      travel(selected,false,false,selected===puzzle.index?{yaw:puzzle.heading,pitch:puzzle.pitch}:null)
+      travel(selected,false,false,selected===puzzle.index?{yaw:puzzle.heading,pitch:puzzle.pitch}:null,true)
     }
     $('#guide').onclick=()=>{dialog.close();tour(selected)}
+    if($('#stories'))$('#stories').onclick=()=>{dialog.close();tour(null,edition.steps)}
     select(index)
   }
   action('steps','route',pad,map)
@@ -380,8 +496,9 @@ async function start(){
       'Foto de archivo, sin directo. Redimensionada y comprimida en WebP, sin metadatos incrustados. Perspectiva con orientación estimada. Las adaptaciones conservan CC BY-SA 4.0.')}</p>
       ${link(base+node.file,t('Image adaptée','Adapted image','Imagen adaptada'))}
       ${link(base+'data.json',t('Sources des vues','View sources','Fuentes de las vistas'))}
-      ${realCities[city].metadata?link(realCities[city].metadata,t('Métadonnées OSM France','OSM France metadata','Metadatos OSM Francia')+' · Etalab 2.0 / CC BY 4.0'):''}
+      ${route.metadata?link(route.metadata,t('Métadonnées OSM France','OSM France metadata','Metadatos OSM Francia')+' · Etalab 2.0 / CC BY 4.0'):''}
       ${link(layer.source,'© OpenStreetMap contributors · ODbL 1.0')}
+      ${document.body.classList.contains('warm')?`<p class="fine">${t('Lumière douce activée · teinte chaude à l’écran','Soft light on · warm display tint','Luz suave activada · tono cálido en pantalla')}</p>`:''}
       <p class="fine">${sim} · ${t('Les scènes 3D sont des créations séparées.','The 3D scenes are separate creations.','Las escenas 3D son creaciones independientes.')}</p>`)
   }
   $('#credit').onclick=$('#archive').onclick=credits
@@ -392,7 +509,8 @@ async function start(){
   }
   let peer='',tickets=2
   function story(kind,win=false){
-    const note=notes.find(x=>x.kind===kind)
+    const note=notes.find(x=>x.kind===kind)||notes[0]
+    kind=note.kind
     const fare=note.fare
     show(journal+' · '+title,`<div class="tabs">${notes.map(v=>`<button data-kind="${v.kind}" aria-pressed="${v===note}">${storyNames[v.kind]}</button>`).join('')}</div>
       ${win?`<div class="tag">${t('Détail trouvé','Detail found','Detalle encontrado')}</div>`:''}
@@ -402,13 +520,17 @@ async function start(){
       ${fare?`<section class="money"><span>${esc(fare.label[lang])}</span>
         <label>${t('Titres sur 7 jours','Tickets in 7 days','Billetes en 7 días')} <input type="range" value="${tickets}" min="1" max="24"><strong></strong></label>
         <output></output><small class="fine"></small><div class="projection"></div></section>`:''}
-      ${kind==='daily'?`<label class="summary">${t('Comparer avec','Compare with','Comparar con')}
+      ${(kind==='daily'||!notes.some(n=>n.kind==='daily'))?`<label class="summary">${t('Comparer avec','Compare with','Comparar con')}
         <select id="peer"><option value="">WiggLife</option>${Object.keys(realCities).filter(id=>id!==city).map(id=>
           `<option value="${id}" ${peer===id?'selected':''}>${esc(realCities[id][lang])}</option>`).join('')}</select></label>`:''}
       <div>${row(jump('compare')+(peer?'&to='+peer:''),'scale',t('Comparer mon budget','Compare my budget','Comparar mi presupuesto'))}
         ${kind==='daily'?row(jump('work'),'briefcase-business',t('Explorer les métiers','Explore occupations','Explorar profesiones'),t('Pistes au niveau national','Country-level leads','Pistas a nivel nacional')):''}
         ${row(jump('place'),'book-open',t('Le guide de la ville','City guide','Guía de la ciudad'))}
+        ${row(jump('reader')+'&story='+city,'book-marked',t('La chronique','Read the feature','La crónica')+' · '+title)}
+        ${row(jump('place',route.country),'globe',t('Le pays en chiffres','Country figures','El país en cifras'))}
         ${row(jump('community'),'users-round','WiggMap Connect')}
+        ${row(jump('match'),'compass','WiggMatch')}
+        ${row(jump('game'),'gamepad-2','WiggGame')}
         ${cinemaLink(t('Quitter la photographie pour une illustration IA','Leave the photograph for an AI illustration','Pasar de la fotografía a una ilustración IA'))}</div>`)
     for(const b of sheet.querySelectorAll('[data-kind]'))b.onclick=()=>story(b.dataset.kind)
     if($('#peer'))$('#peer').onchange=e=>{
@@ -446,16 +568,18 @@ async function start(){
     notify('')
   }
   async function game(){
-    if(task||loading)return
-    task=true
+    if(task||loading||hunt.active())return
     hide(false)
+    task=true
     document.body.classList.add('playing')
     $('#clue').textContent=puzzle.clue[lang]
     $('#reticle').hidden=$('#seek').hidden=false
     await travel(puzzle.index,false,false,{yaw:norm(puzzle.heading-88),pitch:0,fov:standard()})
     if(index!==puzzle.index)finishGame()
   }
-  action('mission','crosshair',challenge,game,true)
+  action('mission','crosshair',t('Jouer','Play','Jugar'),()=>{
+    if(!hunt.active()&&!loading)hunt.menu(puzzle,solved,game)
+  },true)
   action('cancel','x',t('Quitter le défi','Exit challenge','Salir del reto'),finishGame)
   action('found','focus',t('Vérifier','Check','Comprobar'),()=>{
     if(!task||loading||index!==puzzle.index)return
@@ -466,18 +590,30 @@ async function start(){
       return
     }
     solved=true
-    store.write(gameKey,true);store.write('reality-done-'+city,true)
+    store.write(gameKey,true);store.write('reality-done-'+track,true)
     finishGame()
     story('culture',true)
   },true).className='cta'
   finishGame()
 
-  const switchCity=t('Changer de ville','Choose a city','Cambiar de ciudad')
-  const citySelector=action('cities','chevron-down',switchCity,()=>{
-    show(switchCity,Object.entries(realCities).map(([id,labels])=>row(realityURL(id,lang),id===city?'check':'map-pin',labels[lang],store.read('reality-done-'+id,false)?t('Défi résolu','Detail found','Reto resuelto'):'')).join('')+
+  const switchCity=t('Promenades','Walks','Recorridos')
+  function browse(){
+    const sorted=Object.entries(tracks).sort((a,b)=>Number(b[1].city===city)-Number(a[1].city===city))
+    const saved=frames()
+    show(switchCity,`<div class="summary"><span>${Object.keys(realCities).length} ${t('villes','cities','ciudades')} · ${sorted.length} ${t('parcours','routes','rutas')}</span>
+      <a href="${esc(jump('saved'))}">${icon('bookmark',16)} ${t('Mon carnet','My journal','Mi cuaderno')} · ${saved.length}</a></div>
+      <div id="walks">`+sorted.map(([id,r])=>{
+        const url=realityURL(r.city,lang,id)+(params.has('quality')?'&quality='+(lite?'low':'high'):'')
+        return `<article><a class="walk" data-walk="${id}" href="${esc(url)}" ${id===track?'aria-current="true"':''}>
+          <img alt="" loading="lazy" src="${cover(id)}" width="132" height="88">
+          <span><b>${esc(r[lang])}${id===track?' '+icon('check',16):''}</b>${esc(r.area)}<small>${mode[r.vehicle]} · ${r.count} ${t('vues','views','vistas')}${r.forks.length?' · '+icon('waypoints',13)+' '+r.forks.length:''}</small></span>
+          ${icon('chevron-right',18)}</a>
+          <a class="source" href="${esc(r.source)}" target="_blank" rel="noopener noreferrer">© ${esc(r.credit)} · ${t('recadrage','crop','recorte')} · CC BY-SA 4.0 ↗</a></article>`
+      }).join('')+'</div>'+link('https://creativecommons.org/licenses/by-sa/4.0/','CC BY-SA 4.0')+
       row(jump('globe')+'&pose=photos','earth',t('Retour au globe','Back to the globe','Volver al globo')))
-  })
-  citySelector.insertAdjacentText('afterbegin',title)
+  }
+  const citySelector=action('cities','chevron-down',switchCity,browse)
+  citySelector.insertAdjacentText('afterbegin',switchCity)
   const audioButton=action('audio','audio-lines',sim,async()=>{
     audioButton.disabled=true
     if(sounding){audio.stop();sounding=false}
@@ -503,7 +639,7 @@ async function start(){
   const settings=t('Options','Options','Opciones')
   action('settings','sliders-horizontal',settings,()=>{
     const language=l=>{
-      const url=new URL(location.href)
+      const url=new URL(frameURL(point()),location.href)
       url.searchParams.set('lang',l)
       return esc(url.href)
     }
@@ -511,12 +647,14 @@ async function start(){
       <p>${navHint} · ${t('Pince pour zoomer. Touche la photo pour masquer les commandes.','Pinch to zoom. Tap the photo to hide controls.','Pellizca para ampliar. Toca la foto para ocultar los controles.')}</p>
       <label>${t('Définition','Resolution','Resolución')} <select id="quality"><option value="high">HD</option><option value="low">${t('Légère','Light','Ligera')}</option></select></label>
       <p class="fine">${pair[eye].host.dataset.renderer==='canvas'?'Canvas 2D':'WebGL'} · ${t('Photos prises à des instants distincts. Pas de vidéo ni de direct.','Separate photographs. No video or live feed.','Fotografías de distintos instantes. Sin vídeo ni directo.')}</p>
+      <button id="tone" class="row" aria-pressed="${document.body.classList.contains('warm')}">${icon('sunset')} <span>${t('Lumière douce','Soft light','Luz suave')}<small>${t('Rendu plus chaud à l’écran. Photo source inchangée.','Warmer display. Source image unchanged.','Tonos más cálidos en pantalla. El original se conserva.')}</small></span>${icon('check')}</button>
       <div><button id="copy" class="row">${icon('share-2')} ${t('Copier ce point de vue','Copy this viewpoint','Copiar esta vista')}</button>
       ${document.fullscreenEnabled?`<button id="wide" class="row">${icon('maximize')} ${fs}</button>`:''}
-      ${row(realityFlight(city,lang),'orbit',t('Descendre depuis le globe','Fly in from orbit','Descender desde el globo'))}
+      ${row(realityFlight(city,lang,track),'orbit',t('Descendre depuis le globe','Fly in from orbit','Descender desde el globo'))}
       ${cinemaLink()}
       <button id="rights" class="row">${icon('info')} ${t('Sources et licences','Sources and licences','Fuentes y licencias')}</button></div>`)
-    const url=new URL(location.href)
+    $('#tone').onclick=()=>{const on=!document.body.classList.contains('warm');tone(on);store.write('reality-tone',on)}
+    const url=new URL(frameURL(point()),location.href)
     url.searchParams.set('yaw',pose.yaw.toFixed(1));url.searchParams.set('pitch',pose.pitch.toFixed(1))
     $('#quality').value=lite?'low':'high'
     $('#quality').onchange=e=>{url.searchParams.set('quality',e.target.value);location.replace(url)}
@@ -582,7 +720,7 @@ async function start(){
       PageDown:()=>pose.pitch=clip(pose.pitch-7,-78,78),
       KeyW:()=>move(1),KeyS:()=>move(-1),KeyR:()=>look(pose.yaw+180,0),
       Equal:()=>pose.fov=clip(pose.fov-6,32,94),Minus:()=>pose.fov=clip(pose.fov+6,32,94),
-      Escape:()=>task?finishGame():hide(false)
+      Escape:()=>task?finishGame():hunt.active()?hunt.quit():hide(false)
     }
     if(!Object.hasOwn(keys,e.code))return
     e.preventDefault()
@@ -595,8 +733,22 @@ async function start(){
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stopTour()})
   window.addEventListener('pagehide',()=>{audio.stop();sounding=false;audioButton.setAttribute('aria-pressed','false');stopTour()})
   await travel(initial)
+  if(hunt.requested)hunt.play()
 }
-start().catch(e=>{
+function unavailable(message,retry=false){
+  document.title=message+' · WiggMap Reality'
+  const home='./?lang='+lang+'&view=globe&pose=photos'
+  const panel=$('#loading')
+  panel.classList.add('missing')
+  panel.innerHTML=`<img width="58" height="58" src="media/brand.svg" alt="">
+    <h1>${message}</h1>
+    ${retry?`<a href="">${t('Réessayer','Retry','Reintentar')}</a>`:''}
+    <a class="cta" href="${esc(home)}">${t('Voir les parcours sur le globe','See walks on the globe','Ver recorridos en el globo')}</a>`
+  $('main').replaceChildren(panel)
+}
+if((params.has('city')&&!isReal(params.get('city')))||(params.has('walk')&&track!==params.get('walk'))){
+  unavailable(t('Cette promenade est indisponible','This walk is unavailable','Este recorrido no está disponible'))
+}else start().catch(e=>{
   console.error(e)
-  $('#loading').innerHTML=`<b>${t('Vue indisponible','View unavailable','Vista no disponible')}</b><a href="">${t('Réessayer','Retry','Reintentar')}</a><a href="./?lang=${lang}&view=globe">${t('Retour au globe','Back to globe','Volver al globo')}</a>`
+  unavailable(t('Vue indisponible','View unavailable','Vista no disponible'),true)
 })

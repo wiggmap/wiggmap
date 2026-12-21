@@ -11,9 +11,10 @@ export function plan(canvas,data,layer,choose){
   const ctx=canvas.getContext('2d')
   let points=[],scale=1,W,H,D,state
   const mini=!choose
+  const forks=new Set(data.nodes.map((_,i)=>i).filter(i=>data.edges.filter(e=>e.includes(i)).length>2))
   function redraw(){
     if(!state||!canvas.clientWidth)return
-    const {index,yaw,goal,route}=state
+    const {index,yaw,goal,route,visited}=state
     const w=canvas.clientWidth,h=canvas.clientHeight
     const rebuild=!points.length||w!==W||h!==H||state.last!==index&&mini
     if(rebuild){
@@ -69,7 +70,8 @@ export function plan(canvas,data,layer,choose){
     }
     for(const [i,[x,y]] of points.entries()){
       const goalHere=i===goal
-      ctx.fillStyle=goalHere?'#ffd796':'#a0f4e3'
+      if(forks.has(i)){ctx.strokeStyle="#ffcb79";ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,mini?7:10,0,7);ctx.stroke()}
+      ctx.fillStyle=goalHere?'#ffd796':visited?.has(i)?'#fff':'#86e9ca'
       ctx.strokeStyle='#10242b';ctx.lineWidth=1.5
       ctx.beginPath();ctx.arc(x,y,goalHere?8:mini?2.7:5,0,7);ctx.fill();ctx.stroke()
     }
@@ -91,9 +93,10 @@ export function plan(canvas,data,layer,choose){
   }
   if(choose)canvas.onclick=e=>{
     const distance=i=>Math.hypot(points[i][0]-e.offsetX,points[i][1]-e.offsetY)
-    choose(points.reduce((best,p,i)=>distance(i)<distance(best)?i:best,0))
+    const id=points.reduce((best,p,i)=>distance(i)<distance(best)?i:best,0)
+    if(distance(id)<=19)choose(id)
   }
   const obs=new ResizeObserver(redraw)
   obs.observe(canvas)
-  return {update(index,yaw,goal,route=[]){state={index,yaw,goal,route,last:state?.last};redraw()},stop(){obs.disconnect()}}
+  return {update(index,yaw,goal,route=[],visited){state={index,yaw,goal,route,visited,last:state?.last};redraw()},stop(){obs.disconnect()}}
 }

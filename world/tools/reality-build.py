@@ -184,6 +184,20 @@ def validate_map(layer):
     require(roads,'No street geometry')
 
 
+def installed(path):
+    # A study may have a reviewed graph before any photos are distributable.
+    # A partial directory must never silently disappear from the catalogue.
+    if any(path.rglob('*.webp')):return True
+    require((path/'inventory.json').exists(), 'No inventory for '+path.name)
+    inv=json.loads((path/'inventory.json').read_text())
+    require(inv.get('publication')=='blocked' and inv.get('images') and
+            inv['spec']==digest(path/'data.json') and inv['map']==digest(path/'map.json'),
+            'Missing or stale study '+path.name)
+    require(path.name not in json.loads((ROOT.parents[1]/'references/reality.json').read_text()),
+            'Missing base study '+path.name)
+    return False
+
+
 def build(path,config):
     start=time.monotonic()
     spec=json.loads((path/'data.json').read_text())
@@ -233,4 +247,10 @@ if __name__=='__main__':
     else:
         for city in args.cities or sorted(p.parent.name for p in ROOT.glob('*/data.json')):
             require(re.fullmatch('[a-z][a-z-]+',city),'Invalid ID')
-            build(ROOT/city,args)
+            folder=ROOT/city
+            if not args.build and not args.map and not installed(folder):
+                validate(json.loads((folder/'data.json').read_text()),city)
+                validate_map(json.loads((folder/'map.json').read_text()))
+                print(city,'· manifest only, photos withheld')
+                continue
+            build(folder,args)
