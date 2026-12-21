@@ -55,6 +55,16 @@ L’[inventaire](../world/tools/cinema-inventory.json) compte les fichiers du d�
 | Bangkok | 2,51 | 2,86 | 4,54 | 0,34 |
 | New York | 2,63 | 3,41 | 5,37 | 0,40 |
 
+Le 21 décembre, une passe locale par ville de [cinema-studio-benchmark.py](../world/tools/cinema-studio-benchmark.py) dans Chromium avec SwiftShader a donné les résultats suivants. Les mesures portent sur les commandes de rendu soumises pendant 3,2 secondes par phase. Elles n’indiquent ni la cadence réellement affichée ni les performances d’un appareil physique. Le moteur réduit la résolution pendant la marche sur ce rendu logiciel. Le test utilise un serveur local sans latence mobile simulée.
+
+| Décor et profil | Fenêtre | 3D prête | Observation, Hz | Marche, Hz | 90ᵉ percentile de l’intervalle en marche |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Lisbonne, haut | 1 280 × 780 | 3,46 s | 11,6 | 21,7 | 67 ms |
+| Bangkok, léger | 390 × 844 | 2,62 s | 14,5 | 23,9 | 61 ms |
+| New York, intermédiaire | 1 280 × 780 | 2,75 s | 8,6 | 16,0 | 73 ms |
+
+New York reste le point faible de ce test, surtout à l’arrêt. À mesurer sur matériel mobile avant ouverture au public.
+
 - Tests de géométrie à 60 pas par seconde simulée, depuis toutes les étapes et tous les coins des salles. Contrôles de collision, retour et changement de direction en cours de traversée.
 - Vérification du même canevas WebGL visible, sans bascule en panorama, pendant les passages manuels et guidés. Chromium et WebKit sur Linux. Ordinateur, format paysage tactile et format téléphone simulés. Les contrôles de rendu comparent les pixels après retour à la même pose et au même temps de simulation.
 - Les tests de foule simulent notamment 117 secondes de marche et les croisements. Le test du son compare le niveau du bruit routier sur le trottoir, en salle et après la sortie. Les tests du studio incluent les trois langues, le mode 360°, la perte du contexte WebGL et les contrôles automatisés axe avec `WIGG_AXE`.
