@@ -28,8 +28,9 @@ function art(source,x,y,w,h,brightness=1){
   return sharp(source).extract({left:x*2,top:y*2,width:w*2,height:h*2}).modulate({brightness})
 }
 
-// Wrap each plate once. Extend the rear with a different strip, keeping
-// landmarks and the ferry unique. Blend in linear bands only at the joins.
+// The skyline uses only the banks and water of the ferry plate. Remap its
+// two shores into the field of view, leaving the channel clear for the
+// independently positioned boat. Keep the existing Rio bay isolated.
 async function backdrop(input,pier){
   async function sampler(img){
     const {data,info}=await img.removeAlpha().raw().toBuffer({resolveWithObject:true})
@@ -68,6 +69,13 @@ async function backdrop(input,pier){
     const color=[]
     for(let c=0;c<3;c++){
       let p=weight<1?front(sx,sy,c):0
+      if(pier&&weight<1){
+        const waterline=.594-.028*sin(PI*u)
+        const shore=front(sx,min(sy,.28),c)
+        const bank=front(sx<.49?.45*sx:.595+.405*sx,sy,c)
+        const waves=front(sx,.762+.229*clip((sy-waterline)/.45),c)
+        p=mix(mix(shore,bank,smooth(.094,.191,sy)),waves,smooth(waterline-.009,waterline+.009,sy))
+      }
       if(weight>0){
         let q
         if(pier){
@@ -258,6 +266,19 @@ function pier(scene,g,stalls){
   }
   wire(-2.396,13,2.396,17,3.046,.438,5)
   rail(-2.92,18.9,2.92,18.9)
+  for(const z of [-1.6,2.4,6.4,10.4]){
+    wire(-2.39,z,2.39,z+1.6,3.015,.235,5)
+  }
+  // Trade at the edge, with drying cloth under the canopy and slatted
+  // produce crates standing proud of the recessed kitchen windows.
+  for(const [side,z] of [[-1,1.66],[1,5.25],[-1,8.94],[1,10.92]]){
+    const x=side*1.94
+    box('rail',x,z,.02,.52,.86,.27,.68)
+    box('weave',x,z,.31,.492,.814,.166,.83)
+    for(const dy of [.074,.189,.302])box('rail',x-side*.258,z,dy,.021,.851,.053,1.18)
+    face(z>6?'eggs':'greens',[x-.39,.786,z],[.78,0,0],[0,-.394,0],.5,3)
+    scene.pools.push([x,z,.46])
+  }
   for(const [side,a,b,material] of stalls){
     const width=b-a,z=a+width/2
     const vendor=!['tiles','shutters'].includes(material)
@@ -308,6 +329,20 @@ function pier(scene,g,stalls){
     }
     for(const end of [a,b])box('rail',side*2.754,end,0,.49,.103,2.966)
     box('metal',side*2.62,z,2.73,.63,width,.125)
+    face('stripe',[side*2.053,2.865,side>0?b:a],[0,0,-side*width],[0,-.239,0],.84)
+  }
+  for(const side of [-1,1]){
+    const x=side*2.48
+    for(const z of [16.12,18.55]){
+      box('rail',x,z,.005,.173,.179,1.27)
+      box('metal',x,z,1.18,.21,.21,.166)
+      box('brass',x,z,1.13,.185,.185,.046)
+      scene.pools.push([x,z,.285])
+    }
+    for(let i=0;i<5;i++){
+      const s=13.1+i*.747
+      box('rail',x,s,.021,.282,.088,.32)
+    }
   }
   face('market',[3.31,4.08,-2.99],[-6.62,0,0],[0,-4.08,0],1.04,1)
   box('rail',0,-2.86,2.987,6,.22,.21)
@@ -332,6 +367,7 @@ async function goods(input,add){
 }
 
 module.exports=async function build({scene,input,encode,spec}){
+  if(scene.edition==='avenue')return require('./cinema-avenue.cjs')({scene,input,encode,spec,geometry,material,bulb,raster,svg,noise})
   const isPier=scene.edition==='pier'
   if(!isPier&&scene.edition!=='terrace')throw Error('Unknown set recipe')
   const t={}

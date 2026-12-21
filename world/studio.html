@@ -8,6 +8,9 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
   <link rel="icon" href="media/brand.svg">
+  <link rel="preload" href="media/is.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="media/dm.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="media/workshop/index.json" as="fetch" crossorigin>
   <link rel="stylesheet" href="cinema-drive.css">
   <link rel="stylesheet" href="studio.css">
   <title>WiggMap · Studio</title>
@@ -15,36 +18,63 @@
 </head>
 <body>
   <main>
-    <canvas tabindex="0" aria-describedby="hint"></canvas>
-    <div id="status" role="status"><span>WiggMap</span><progress max="1"></progress><a hidden></a></div>
+    <div id="scene" tabindex="0" role="region" aria-describedby="hint">
+      <canvas id="preview" aria-hidden="true"></canvas>
+      <canvas id="real" aria-hidden="true" hidden></canvas>
+    </div>
+    <div id="status" role="status"><span>WiggMap</span><progress max="1"></progress><a href="" hidden></a></div>
     <section hidden id="controls">
       <div id="place">
-        <small id="city"></small>
+        <div class="eyebrow"><span id="count"></span><span id="label" aria-live="polite"></span></div>
         <h1></h1>
       </div>
-      <nav id="route"></nav>
-      <div id="position"><span id="count"></span> <span id="label" aria-live="polite"></span></div>
+      <div id="travel">
+        <button id="prev" class="step" data-icon="chevron-left"></button>
+        <nav id="route"></nav>
+        <button id="next" class="step" data-icon="chevron-right"></button>
+      </div>
+      <button id="story" hidden data-icon="book-open"><span></span></button>
       <div id="hint"></div>
-      <button class="c-stick"><i></i></button>
+      <button class="c-stick" hidden><i></i></button>
     </section>
   </main>
   <header>
     <a id="home"><img src="media/brand.svg" alt="" width="31" height="31"><b>WiggMap</b></a>
+    <button id="choose" aria-haspopup="dialog"><span></span><i data-icon="chevron-down"></i></button>
     <small id="prototype"></small>
-    <nav id="cities"></nav>
-    <select id="lang"><option>FR</option><option>EN</option><option>ES</option></select>
-    <button id="notes" disabled>
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
-        <path d="M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20"/>
-      </svg><span></span>
-    </button>
+    <div class="tools">
+      <button id="sound" hidden data-icon="audio-lines"></button>
+      <button id="light" hidden data-icon="moon"></button>
+      <button id="notes" disabled aria-haspopup="dialog" data-icon="book-open"><span></span></button>
+      <button id="settings" disabled aria-haspopup="dialog" data-icon="sliders-horizontal"></button>
+      <button id="hide" hidden data-icon="scan"></button>
+    </div>
   </header>
+  <button id="show" data-icon="shrink" hidden></button>
   <dialog aria-labelledby="book">
-    <button id="close" autofocus>×</button>
-    <small id="book"></small>
-    <p id="notice"></p>
-    <section id="facts"></section>
-    <a id="walk"></a>
+    <div class="dialog-head">
+      <h2 id="book"></h2>
+      <button id="close" autofocus data-icon="x"></button>
+    </div>
+    <nav id="cities" hidden></nav>
+    <a id="tour" hidden></a>
+    <section id="journal" hidden>
+      <p id="notice"></p>
+      <a id="walk"></a>
+      <section id="facts"></section>
+      <div id="links"></div>
+    </section>
+    <section id="preferences" hidden>
+      <p id="mode"></p>
+      <label id="language"><span></span><select id="lang"><option value="fr">Français</option><option value="en">English</option><option value="es">Español</option></select></label>
+      <label id="resolution"><span></span><select id="quality"></select></label>
+      <label id="engine"><span></span><select id="display"></select></label>
+      <label id="motion" hidden><span></span><input id="animate" type="checkbox"></label>
+      <button id="apply" hidden></button>
+      <p id="help"></p>
+      <button id="focus" data-icon="scan"></button>
+    </section>
   </dialog>
+  <noscript>WiggMap Studio · JavaScript</noscript>
 </body>
 </html>

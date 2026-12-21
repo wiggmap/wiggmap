@@ -1,4 +1,4 @@
-// Offline only. Produces isolated *drafts*. No catalog, deployment or network calls.
+// Offline only. Produces an isolated studio catalog, no deployment or network calls.
 'use strict'
 const fs=require('node:fs/promises')
 const path=require('node:path')
@@ -18,9 +18,35 @@ const relative=(dir,file)=>path.relative(dir,file).split(path.sep).join('/')
 
 function validate(s){
   assert(safe.test(s.id)&&s.publication==='blocked'&&s.rights==='illustration-review-required')
-  assert(translations(s.title)&&translations(s.notice))
+  assert(translations(s.title)&&translations(s.notice)&&translations(s.cityName))
+  assert(safe.test(s.ambience))
+  if(s.slope!==undefined)assert(Number.isFinite(s.slope)&&Math.abs(s.slope)<.25)
+  if(s.repeat)assert(s.repeat.length===2&&s.repeat.every(n=>n>0&&n<=64))
+  for(const {x,s:z,dx,ds,y=0,speed,span,kind} of s.motion||[]){
+    assert(['tram','taxi','boat'].includes(kind))
+    assert([x,z,dx,ds,y,speed,span].every(Number.isFinite))
+    assert(Math.abs(Math.hypot(dx,ds)-1)<1e-5&&speed>0&&speed<20&&span>12)
+    if(kind==='boat')assert(dx===1&&z>s.floor[3]+1.5)
+    else assert(dx===0&&x>s.bounds.x[1]+1.35&&x<s.floor[1]-1.35)
+  }
   const limit=s.bounds
   assert(limit.x[0]<limit.x[1]&&limit.s[0]<limit.s[1])
+  if(s.people!==undefined){
+    assert(Array.isArray(s.people)&&s.people.length<=8)
+    for(const person of s.people){
+      const {kind,face,x,pace,size,at,dir,stop,pause,pants,skin}=person
+      assert(kind==='coat'||kind==='pack')
+      assert(Number.isInteger(face)&&face>=0&&face<=3)
+      assert([x,pace,size,at,dir,stop,pause].every(Number.isFinite))
+      assert(x>=limit.x[0]&&x<=limit.x[1]&&Math.abs(dir)===1)
+      assert(size>=.8&&size<=1.2&&pace>=.4&&pace<=2&&pause>=0&&pause<=30)
+      assert(stop>=limit.s[0]&&stop<=limit.s[1]&&(stop-at)*dir>=0)
+      assert(s.floor&&at>=s.floor[2]&&at<=s.floor[3])
+      for(const rgb of [pants,skin,kind==='coat'?person.coat:person.knit]){
+        assert(Array.isArray(rgb)&&rgb.length===3&&rgb.every(c=>Number.isFinite(c)&&c>0&&c<=4))
+      }
+    }
+  }
   assert(s.route.length>=2)
   let last=-Infinity
   for(const p of s.route){
@@ -56,12 +82,13 @@ function validate(s){
 }
 
 async function prepare(id,check){
+  const start=performance.now(),cpu=process.cpuUsage()
   assert(safe.test(id))
   const recipe=await fs.readFile(path.join(catalog,id+'.json'))
   const spec=JSON.parse(recipe)
   assert.equal(id,spec.id)
   const dir=path.join(base,id)
-  const {stops,assets,stalls,...meta}=spec
+  const {stops,assets,stalls,layout,...meta}=spec
   const scene={...meta,route:stops.map(([x,s,heading,fr,en,es])=>({x,s,heading,label:{fr,en,es}})),
     textures:[],lowTextures:[],panels:[],lights:[],pools:[]}
   const ledger={version:1,id,recipe:hash(recipe),inputs:{},textures:[]}
@@ -86,6 +113,7 @@ async function prepare(id,check){
   if(spec.edition==='existing'){
     const source=JSON.parse(input.scene),folder=path.dirname(path.join(media,assets.scene))
     for(const k of ['panels','lights','pools'])scene[k]=source[k]
+    if(source.rooms)scene.rooms=source.rooms
     for(const file of source.textures){
       assert(/^[a-z0-9-]+\.webp$/.test(file))
       scene.textures.push(relative(dir,path.join(folder,file)))
@@ -119,15 +147,36 @@ async function prepare(id,check){
     const images=ledger.textures.filter(row=>list.includes(row.file))
     return {transfer:set.length+images.reduce((n,r)=>n+r.bytes,0),pixels:images.reduce((n,r)=>n+r.width*r.height,0)}
   }
-  const report={id,panels:scene.panels.length,full:stats(scene.textures),low:stats(scene.lowTextures)}
+  const consumed=process.cpuUsage(cpu)
+  const report={id,panels:scene.panels.length,full:stats(scene.textures),low:stats(scene.lowTextures),
+    elapsedMs:Math.round(performance.now()-start),cpuMs:Math.round((consumed.user+consumed.system)/1000),
+    peakProcessKiB:process.resourceUsage().maxRSS}
   console.log(JSON.stringify(report))
   return report
 }
 
+async function writeIndex(all,check){
+  const entries=[]
+  for(const id of all){
+    assert(safe.test(id))
+    const row=JSON.parse(await fs.readFile(path.join(catalog,id+'.json')))
+    const {cityName,title}=row
+    assert(row.id===id&&translations(cityName)&&translations(title)&&row.publication==='blocked')
+    entries.push({id,cityName,title})
+  }
+  const file=path.join(base,'index.json'),payload=JSON.stringify(entries,null,2)+'\n'
+  if(check)assert.equal(await fs.readFile(file,'utf8'),payload,'Rebuild the Studio catalog')
+  else {
+    await fs.mkdir(base,{recursive:true})
+    await fs.writeFile(file+'.tmp',payload)
+    await fs.rename(file+'.tmp',file)
+  }
+}
 async function main(){
-  const args=process.argv.slice(2),ids=args.filter(k=>k!=='--check')
-  if(!ids.length)ids.push(...(await fs.readdir(catalog)).filter(f=>f.endsWith('.json')).sort().map(f=>f.slice(0,-5)))
-  for(const id of ids)await prepare(id,args.includes('--check'))
+  const args=process.argv.slice(2),ids=args.filter(k=>!['--check','--catalog'].includes(k))
+  const all=(await fs.readdir(catalog)).filter(f=>f.endsWith('.json')).sort().map(f=>f.slice(0,-5))
+  if(!args.includes('--catalog'))for(const id of ids.length?ids:all)await prepare(id,args.includes('--check'))
+  await writeIndex(all,args.includes('--check'))
 }
 if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1})
 module.exports={validate,prepare}

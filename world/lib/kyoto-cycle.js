@@ -344,7 +344,7 @@ function basket({line,path,detail,wicker}){
 
 export function cycle(ctx,t,d,depth,angle,paintBike=true){
   const project=camera(t,d,depth,angle)
-  const [x,y]=project(.245,-1.07,.145,true)
+  const [x,y,toward]=project(.245,-1.07,.145,true)
   if(paintBike){
     const brush=raster(ctx,project)
     wheel(brush,rear,d/radius)
@@ -352,5 +352,6 @@ export function cycle(ctx,t,d,depth,angle,paintBike=true){
     frame(brush);bars(brush);basket(brush)
     brush.finish()
   }
-  return [x,y]
+  // Preserve axial depth for the articulated wrist, even on a handlebar turn.
+  return [x,y,toward]
 }

@@ -35,6 +35,20 @@ function steam(ctx,aim,t,point){
     }
   }
 }
+// Geometric anchors on the counter and the kettle on the tatami platform.
+function vapour(ctx,aim,t,pose){
+  if(pose.x>-3.42)return
+  for(const [x,y,s] of [[-6.6,1.17,9.45],[-6.09,.9,6.18],[-6.68,1.2,9.96]]){
+    const dx=x-pose.x,dz=s+pose.z-20
+    for(let i=0;i<42;i++){
+      const u=(i/42+t*.37)%1
+      const x=dx+u*.049*(sin(7*u-1.6*t)+.4*sin(11*u-2.8*t))
+      const d=Math.hypot(x,dz)
+      const p=aim(Math.atan2(x,dz),Math.atan2(y-pose.y+u*.34,d))
+      if(p)haze(ctx,p.x,p.y,(.012+.05*u)*p.scale/d,.047*sin(u*PI),'255,244,221')
+    }
+  }
+}
 // Tiny highlights carried by the two falls in the courtyard. Unproject
 // the measured points in the west plate into the common spherical frame.
 function falls(ctx,aim,t){
@@ -118,7 +132,9 @@ export function air(surface,small,reduce){
     if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h}
     else ctx.clearRect(0,0,w,h)
     const aim=projection(pose,w,h)
-    if(point.area==='tea'){
+    if(point.area==='tea'&&surface.dataset.space==='true'){
+      vapour(ctx,aim,t,pose)
+    }else if(point.area==='tea'){
       steam(ctx,aim,t,point.id)
       if(point.id==='tea')falls(ctx,aim,t)
     }

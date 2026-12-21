@@ -1,6 +1,6 @@
 """Reproject each authored walk with the actual renderer, off the public site.
 
-Run the pilot locally on port 3000, then python3 world/tools/cinema-views.py.
+Run python3 world/tools/cinema-views.py.
 Use --output DIR for private contact sheets. The optional module mounted in
 the test page is the project's own renderer. No network outside localhost.
 """
@@ -9,8 +9,12 @@ import base64
 import pathlib
 import shutil
 from playwright.sync_api import sync_playwright
+from cinema_local import open_scene
 
 args = argparse.ArgumentParser()
+args.add_argument('--full-only', action='store_true')
+args.add_argument('--actors', action='store_true', help='Exercise pedestrians as well as transit')
+args.add_argument('cities', nargs='*')
 args.add_argument('--output', type=pathlib.Path)
 args.add_argument('--port', type=int, default=3000)
 settings = args.parse_args()
@@ -19,17 +23,30 @@ if settings.output:
 root = f'http://127.0.0.1:{settings.port}/world/'
 cases = sorted(p.stem for p in (pathlib.Path(__file__).resolve().parents[1] / 'destinations').glob('*.json'))
 
-test = """async ([city,low,output])=>{
+if settings.cities:
+    if not set(settings.cities) <= set(cases):
+        args.error('unknown district')
+    cases = settings.cities
+
+test = """async ([city,low,output,actors])=>{
   const {streetSpace}=await import('./lib/cinema-space.js')
   const canvas=document.createElement('canvas')
-  const space=await streetSpace(canvas,'media/workshop/'+city+'/set.json',{low})
+  document.body.appendChild(canvas)
+  const quality=actors?(low?'low':'high'):undefined
+  const space=await streetSpace(canvas,'media/workshop/'+city+'/set.json',{low,quality})
   const gl=canvas.getContext('webgl2')
   const samples=[]
   const W=low?288:640,H=low?512:360
   const frames=[]
-  function render(pose){
-    space.view({...pose,pitch:-.02,fov:low?74:59},W,H)
-    space.compose()
+  function render(pose,time=0){
+    const lens={...pose,pitch:-.02,fov:low?74:59}
+    if(space.animate)space.animate(lens,time,W,H)
+    else {space.view(lens,W,H);space.compose()}
+    if(actors&&space.set.people?.length){
+      if(space.crowd?.length!==space.set.people.length)throw Error('Missing ground contacts')
+      if(!space.crowd.every(a=>Number.isFinite(a.s)&&Number.isFinite(a.x)))
+        throw Error('Invalid ground contact')
+    }
     const img=new Uint8Array(W*H*4)
     gl.readPixels(0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,img)
     if(gl.getError()!==gl.NO_ERROR||gl.isContextLost())throw Error('GPU error')
@@ -42,6 +59,7 @@ test = """async ([city,low,output])=>{
   }
   const route=space.set.route
   const first=render(route[0])
+  let traffic=null
   try{
     for(const pose of route){
       const pixels=render(pose)
@@ -52,29 +70,35 @@ test = """async ([city,low,output])=>{
       if(lateral<1||turn<1)throw Error('Blank or static scene')
       samples.push([lateral,turn])
     }
+    if(space.set.motion?.length){
+      if(!space.animate)throw Error('Missing transit animation')
+      const boat=space.set.motion.some(m=>m.kind==='boat')
+      const station=boat?route.at(-1):route[0]
+      traffic=change(render(station,0),render(station,1.3))
+      if(traffic<.01)throw Error('Transit did not change image')
+    }
     const back=render(route[0])
     if(first.some((c,i)=>c!==back[i]))throw Error('Same pose changed after round trip')
   }finally{
     space.stop()
     gl.getExtension('WEBGL_lose_context')?.loseContext()
   }
-  return {frames,count:route.length,min:Math.min(...samples.flat()).toFixed(2)}
+  return {frames,traffic,count:route.length,min:Math.min(...samples.flat()).toFixed(2)}
 }"""
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=shutil.which('chromium'),
         args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader'])
     for city in cases:
-        for low in (False, True):
-            page = browser.new_page()
-            page.route('**/*', lambda r: r.continue_() if r.request.url.startswith(root) else r.abort())
-            page.route(root+'cinema-test', lambda r: r.fulfill(status=200, content_type='text/html', body='<!doctype html>'))
-            page.goto(root+'cinema-test')
-            result = page.evaluate(test, [city, low, bool(settings.output)])
+        for low in ([False] if settings.full_only else [False, True]):
+            page = browser.new_page(service_workers='block')
+            open_scene(page, root)
+            result = page.evaluate(test, [city, low, bool(settings.output), settings.actors])
             tier = 'low' if low else 'full'
             for i, frame in enumerate(result['frames']):
                 target = settings.output / f'{city}-{tier}-{i}.jpg'
                 target.write_bytes(base64.b64decode(frame.split(',', 1)[1]))
-            print(city, tier, result['count'], 'stops. Min green deviation', result['min'], 'of 255. Exact return.')
+            print(city, tier, result['count'], 'stops. Min green deviation', result['min'], 'of 255. Exact return.',
+                  'Motion change' if settings.actors else 'Transit change', round(result['traffic'], 3) if result['traffic'] is not None else 'n/a', flush=True)
             page.close()
     browser.close()

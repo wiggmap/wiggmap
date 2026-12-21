@@ -13,7 +13,7 @@ import {title as detail,goals,filmGoals,introduction,aim,print} from './kyoto-fo
 const pi=Math.PI,deg=180/pi
 const modelAngle=p=>({tea:-2.21,door:-pi/2,garden:-2.08,shop:pi/2,sill:pi/2,water:.57,bridge:2.55,bank:.6,tower:0,cedar:pi,gate:0})[p.id]??0
 const modes={
-  free:[t('Cinéma libre','Free cinema','Cine libre'),t('Marche libre sur les 40 m de la rue principale. Déplace-toi avec le disque ou ZQSD. O pour tourner autour du vélo, P pour figer les passants. Les autres rues et intérieurs restent en 360°.','Walk freely along the 40 m main street. Use the pad or WASD. O orbits the bicycle, P freezes the walkers. Other streets and interiors remain in 360°.','Camina libremente por los 40 m de la calle principal con el disco o WASD. O para rodear la bicicleta, P para pausar a los peatones. Las otras calles e interiores siguen en 360°.')],
+  free:[t('Cinéma libre','Free cinema','Cine libre'),t('Remonte les 40 m de la rue ou entre au salon de thé avec le disque ou ZQSD. O pour tourner autour du vélo, P pour figer les passants. Les autres rues et la boutique restent en 360°.','Walk the 40 m street or enter the tea room with the pad or WASD. O orbits the bicycle, P freezes the walkers. Other streets and the shop remain in 360°.','Recorre los 40 m de la calle o entra en la casa de té con el disco o WASD. O para rodear la bici, P para pausar a los peatones. Las otras calles y la tienda siguen en 360°.')],
   light:[t('Cinéma','Cinema','Cine'),t('51 vues à 360°. La rue des lanternes et ses passants partagent le même décor. Images générées par IA.','51 views in 360°. Lantern Street and its pedestrians share one set. AI-generated imagery.','51 vistas de 360°. La calle de los faroles y sus peatones comparten un mismo escenario. Imágenes generadas por IA.')],
   '3d':[t('Marche 3D','3D walk','Paseo 3D'),t('Déplacement continu dans la maquette. WebGL 2 requis.','Continuous movement through the model. Requires WebGL 2.','Movimiento continuo por la maqueta. Requiere WebGL 2.')],
   '360':[t('Maquette légère','Light model','Maqueta ligera'),t('51 panoramas fixes du modèle en 3D.','51 still panoramas of the 3D model.','51 panoramas estáticos del modelo en 3D.')]
@@ -134,8 +134,16 @@ export function street({mount,go,notify,share}){
     notify(frozen?t('Scène figée · P pour reprendre','Scene paused · P to resume','Escena en pausa · P para seguir'):
       t('Mouvement rétabli','Motion resumed','Movimiento reanudado'))
   }
-  const subjects=()=>film()?filmGoals:goals
-  const angle=p=>film()?initial(p):modelAngle(p)
+  // The cup has a position in the room. Keep its discovery attached to
+  // the counter as the eye moves. Framing returns to the authored mark.
+  function teaView(p){
+    const x=-6.6-p.x,s=p.z-10.55
+    return [Math.atan2(x,s)*deg,Math.atan2(-.535,Math.hypot(x,s))*deg,glimpses.tea[2]]
+  }
+  const glimpse=(p,v)=>engine==='free'&&p.id==='tea'?teaView(v):glimpses[p.id]
+  const subjects=()=>engine==='free'?{...filmGoals,tea:[...teaView(byId.tea).slice(0,2),
+    t('Le bol au comptoir','The bowl on the counter','El cuenco de la barra')]}:film()?filmGoals:goals
+  const angle=p=>engine==='free'&&p.id==='tea'?teaView(p)[0]/deg:film()?initial(p):modelAngle(p)
   let heading=params.has('look')&&Number.isFinite(look)&&Math.abs(look)<=360?look/deg:angle(at)
   const retained=history.state?.kyoto
   const marks=kept(),seen=new Set(retained?.seen||[]),trail=(retained?.trail||[]).map(id=>byId[id]).filter(Boolean)
@@ -301,7 +309,9 @@ export function street({mount,go,notify,share}){
     if(mission===p.id)frame(mission)
     get('.k-chapter').textContent=number(p)+' / '+points.length
     ui.classList.toggle('k-film',film())
-    get('.k-hint span').textContent=surface.dataset.space==='true'?
+    get('.k-hint span').textContent=surface.dataset.space==='true'&&p.area==='tea'?
+      t('Tourne-toi vers le comptoir ou le jardin','Look toward the counter or the garden','Mira hacia la barra o el jardín'):
+      surface.dataset.space==='true'?
       t('ZQSD pour marcher · Touche un passant pour le suivre','WASD to walk · Tap a pedestrian to follow','WASD para caminar · Toca a un peatón para seguirlo'):
       t('Glisse pour regarder autour de toi','Drag to look around','Arrastra para mirar alrededor')
     ui.classList.toggle('k-room',p.id==='tea'||p.id==='shop')
@@ -327,7 +337,7 @@ export function street({mount,go,notify,share}){
       arrow.style.left=Math.max(limit,Math.min(w-limit,x))+'px'
       arrow.querySelector('svg').style.rotate=rel*deg*.66+'deg'
     }
-    const hint=film()&&glimpses[p.id]
+    const hint=film()&&glimpse(p,pose)
     peek.hidden=!hint||framing||!!mission
     if(peek.hidden)return
     const [horiz,vert,title]=hint,delta=norm(horiz/deg-heading)
@@ -343,7 +353,8 @@ export function street({mount,go,notify,share}){
     // Keep the cue off the hands, the faces and the tip of the pagoda.
     const aside=['tea','shop','tower'].includes(p.id)
     const x=locked?subject.x-(aside?Math.min(w*.21,152):0):w*(aside&&side===.5?.24:side)
-    const y=locked?subject.y-h*.095:kind==='up'?h*.28:h*.42
+    const service=engine==='free'&&p.id==='tea'&&locked
+    const y=service?Math.min(h*.28,subject.y-h*.22):locked?subject.y-h*.095:kind==='up'?h*.28:h*.42
     // Keep a finger's width between a discovery and the route controls.
     // Use their CSS anchors rather than forcing layout on every camera frame.
     const sideExit=x<230&&signs.querySelector('.k-left')||w-x<230&&signs.querySelector('.k-right')
@@ -365,7 +376,7 @@ export function street({mount,go,notify,share}){
     const spot=get('.k-locator')
     if(spot)spot.setAttribute('transform',`translate(${pose.x} ${pose.z}) rotate(${direction})`)
     const continuous=surface.dataset.space==='true'
-    key('orbit').hidden=!continuous||!!target
+    key('orbit').hidden=!continuous||!!target||p.area==='tea'
     const mode=continuous?modes.free[0]:spatial?'3D':film()?modes.light[0]+' 360°':'360°'
     if(get('[data-k=about] span').textContent!==mode)get('[data-k=about] span').textContent=mode
     const ways=p.links.map(to=>({to,side:waypoint([p,to],heading)}))
@@ -476,6 +487,7 @@ export function street({mount,go,notify,share}){
        ${row('duo','users',together)}
        ${row('focus','focus',detail)}
        ${row('real','images',info+' · 360°')}
+       <a class="k-row" href="./studio.html?city=lisbon&amp;lang=${lang}">${icon('compass',20)}<span>${t('Explorer les autres villes en 3D','Explore other cities in 3D','Explorar otras ciudades en 3D')}</span>${icon('arrow-up-right',17)}</a>
        ${row('prints','image',t('Tableaux illustrés','Illustrated scenes','Escenas ilustradas'),'data-prints')}
        ${row('send','share-2',t('Inviter à la promenade','Invite someone along','Invitar al paseo'))}
        ${row('about','info',t('Commandes et fabrication','Controls and making of','Controles y producción'))}
@@ -595,7 +607,7 @@ export function street({mount,go,notify,share}){
         close()
         if(frozen)freeze()
         const south=castLocations.indexOf(at.id)>=3&&Math.cos(heading)<-.4
-        const [yaw,pitch]=at.id==='tea'||at.id==='shop'?glimpses[at.id]:[south?180:0,1]
+        const [yaw,pitch]=at.id==='tea'||at.id==='shop'?glimpse(at,view):[south?180:0,1]
         camera.replay(yaw/deg)
         camera.turn(norm(yaw/deg-heading),pitch/deg)
         break
@@ -603,7 +615,7 @@ export function street({mount,go,notify,share}){
       case 'peek':{
         if(peek.dataset.state==='read')show('story')
         else{
-          const [yaw,pitch]=glimpses[at.id]
+          const [yaw,pitch]=glimpse(at,view)
           camera.turn(norm(yaw/deg-heading),pitch/deg)
         }
         break

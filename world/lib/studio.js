@@ -1,76 +1,227 @@
-import {streetSpace} from './cinema-space.js'
-import {joystick,stride} from './cinema-drive.js'
+import {icons} from './icons.js'
+import {budgets,room,kyotoStops} from './studio-room.js'
 
 const query=new URLSearchParams(location.search)
 const lang=['fr','en','es'].includes(query.get('lang'))?query.get('lang'):'fr'
 const t=(fr,en,es)=>({fr,en,es})[lang]
-const cities={
-  bangkok:'Bangkok',
-  'rio-de-janeiro':t('Rio de Janeiro','Rio de Janeiro','Río de Janeiro'),
-  kyoto:t('Kyoto','Kyoto','Kioto')
-}
-const city=Object.hasOwn(cities,query.get('city'))?query.get('city'):'bangkok'
-const name=cities[city]
+const quality=Object.hasOwn(budgets,query.get('quality'))?query.get('quality'):
+  navigator.connection?.saveData||navigator.deviceMemory<=2?'low':
+    innerWidth<780||navigator.deviceMemory<=4?'medium':'high'
+const stationOnly=query.get('mode')==='360'
 const $=s=>document.querySelector(s)
-const canvas=$('canvas'),dialog=$('dialog')
-const small=query.get('quality')==='low'||(query.get('quality')!=='high'&&(
-  innerWidth<780||navigator.connection?.saveData||navigator.deviceMemory<=4))
-const url=(place,language=lang)=>{
-  const next=new URL(location.href)
-  next.searchParams.set('city',place)
-  next.searchParams.set('lang',language)
-  return next.href
+const dialog=$('dialog')
+let app,city,name,index,mode,set,catalog
+const facts=new Map()
+
+function label(el,text){
+  el.setAttribute('aria-label',text)
+  if(el.tagName==='BUTTON')el.title=text
 }
-const label=(el,text)=>el.setAttribute('aria-label',text)
 function add(parent,tag,text){
   const child=document.createElement(tag)
   child.textContent=text
   parent.append(child)
   return child
 }
-const walk='./?lang='+lang+'&view=place&id=kyoto&scene=street&engine=free'
-document.documentElement.lang=lang
-document.title=name+' · WiggMap Studio'
-$('#home').href='./?lang='+lang
-label($('#home'),'WiggMap')
-$('#prototype').textContent=t('Prototype · Fiction IA','Prototype · AI fiction','Prototipo · Ficción IA')
-$('#city').textContent=name
-$('#walk').href=walk
-$('#walk').textContent=t('La promenade complète à Kyoto','Full Kyoto walk','Paseo completo por Kioto')+' ↗'
-label($('#cities'),t('Villes','Cities','Ciudades'))
-for(const [id,place] of Object.entries(cities)){
-  const a=add($('#cities'),'a',place)
-  a.href=url(id)
-  if(id===city)a.setAttribute('aria-current','page')
+function icon(el,key){
+  el.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+icons[key]+'</svg>')
 }
-label($('#lang'),t('Langue','Language','Idioma'))
-$('#lang').value=lang.toUpperCase()
-$('#lang').onchange=e=>location.assign(url(city,e.target.value.toLowerCase()))
-const book=t('Carnet','Field notes','Cuaderno')
-label($('#notes'),book)
-$('#notes span').textContent=book
-$('#book').textContent=book+' · '+name
-label($('#close'),t('Fermer','Close','Cerrar'))
-$('#close').onclick=()=>dialog.close()
-function openNotes(){
+async function read(path){
+  const r=await fetch(path)
+  if(!r.ok)throw Error('Missing '+path)
+  return r.json()
+}
+function failed(){
+  $('#status').hidden=false
+  $('#status').classList.remove('pending')
+  $('#status span').hidden=false
+  $('#status span').textContent=t('Décor indisponible','Scene unavailable','Escena no disponible')
+  $('progress').hidden=true
+  $('#status a').hidden=false
+  $('#status a').textContent=t('Réessayer','Retry','Reintentar')
+}
+function focus(on){
+  document.body.classList.toggle('focus',on)
+  $('#show').hidden=!on
+  $('header').inert=$('#controls').inert=on
+  $('#scene').focus({preventScroll:true})
+}
+function open(panel,title){
+  app?.reset()
+  for(const key of ['cities','journal','preferences'])$('#'+key).hidden=key!==panel
+  $('#tour').hidden=panel!=='cities'||city!=='kyoto'
+  $('#book').textContent=title
   dialog.showModal()
   dialog.scrollTop=0
 }
+function action(id,text,fn){
+  const b=$('#'+id)
+  label(b,text)
+  b.onclick=fn
+}
+
+document.documentElement.lang=lang
+for(const el of document.querySelectorAll('[data-icon]'))icon(el,el.dataset.icon)
+$('#home').href='./?lang='+lang
+label($('#home'),'WiggMap')
+$('#prototype').textContent=t('Prototype · Fiction IA','Prototype · AI fiction','Prototipo · Ficción IA')
 $('#status span').textContent=t('Entrée dans le décor…','Entering the set…','Entrando en la escena…')
 label($('progress'),t('Chargement','Loading','Cargando'))
 label($('#route'),t('Étapes','Stops','Paradas'))
 label($('.c-stick'),t('Se déplacer','Move','Desplazarse'))
-$('#hint').textContent=matchMedia('(pointer:coarse)').matches?
-  t('Glisse pour regarder · Joystick pour marcher','Drag to look · Joystick to walk','Desliza para mirar · Palanca para andar'):
-  t('Glisse pour regarder\nFlèches pour marcher et tourner','Drag to look around\nArrow keys to walk and turn','Arrastra para mirar\nFlechas para andar y girar')
+label($('#cities'),t('Villes','Cities','Ciudades'))
+action('close',t('Fermer','Close','Cerrar'),()=>dialog.close())
+dialog.onclose=()=>app?.wake()
+dialog.onclick=e=>{
+  if(e.target!==dialog)return
+  const b=dialog.getBoundingClientRect()
+  if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dialog.close()
+}
+const hide=t('Masquer les commandes','Hide controls','Ocultar controles')
+action('hide',hide,()=>focus(true))
+action('show',t('Afficher les commandes','Show controls','Mostrar controles'),()=>focus(false))
+$('#focus').append(hide)
+$('#focus').onclick=()=>{dialog.close();focus(true)}
+action('prev',t('Étape précédente','Previous stop','Parada anterior'),()=>app.go(index-1))
+action('next',t('Étape suivante','Next stop','Siguiente parada'),()=>app.go(index+1))
 
-async function notes(){
-  const response=await fetch('references/local-life.json')
-  if(!response.ok)throw Error('Missing sources')
-  const facts=(await response.json())[city]
-  for(const {title,text,source} of facts){
+function setupMenu(){
+  const cities=t('Changer de ville','Choose a city','Cambiar de ciudad')
+  $('#choose span').textContent=name
+  $('#tour').textContent=t('La promenade complète à Kyoto','Full Kyoto walk','Paseo completo por Kioto')
+  icon($('#tour'),'route')
+  updateWalk()
+  action('choose',name+' · '+cities,()=>{
+    if(!$('#cities').children.length)for(const item of catalog){
+      const a=add($('#cities'),'a','')
+      const next=new URL(location.href)
+      next.searchParams.set('city',item.id)
+      next.searchParams.delete('stop')
+      a.href=item.id==='kyoto'&&city!=='kyoto'?$('#tour').href:next.href
+      const img=add(a,'img','')
+      img.alt=''
+      img.loading='lazy'
+      img.src='media/workshop/'+item.id+'/panorama/cover.webp'
+      add(a,'strong',item.cityName[lang])
+      add(a,'span',item.id==='kyoto'&&city!=='kyoto'?
+        t('La rue et le salon de thé','The lane and tea room','La calle y el salón de té'):item.title[lang])
+      if(item.id===city)a.setAttribute('aria-current','page')
+    }
+    open('cities',cities)
+  })
+}
+function updateWalk(){
+  const engine=mode==='360'||stationOnly?'light':'free'
+  const street='./?lang='+lang+'&view=place&id=kyoto&scene=street&engine='+engine
+  const at=city==='kyoto'&&kyotoStops[index]
+  const link=at?street+'&at='+at+'&look='+Math.round(set.route[index].heading*180/Math.PI):street
+  $('#tour').href=link
+  if(city!=='kyoto'){
+    const full=$('#cities a[href*="id=kyoto"]')
+    if(full)full.href=link
+  }
+  if($('#walk'))$('#walk').href=link
+}
+
+function setupPreferences(){
+  const title=t('Réglages et langue','Settings and language','Ajustes e idioma')
+  action('settings',title,()=>open('preferences',title))
+  $('#language span').textContent=t('Langue','Language','Idioma')
+  $('#lang').value=lang
+  $('#resolution span').textContent=t('Qualité 3D','3D quality','Calidad 3D')
+  for(const [id,title] of [
+    ['high',t('Haute','High','Alta')],
+    ['medium',t('Équilibrée','Balanced','Equilibrada')],
+    ['low',t('Économie','Economy','Ahorro')]
+  ])add($('#quality'),'option',title).value=id
+  $('#quality').value=quality
+  $('#engine span').textContent=t('Exploration','Exploration','Exploración')
+  add($('#display'),'option',t('Marche 3D','3D walk','Paseo 3D')).value='3d'
+  add($('#display'),'option','360°').value='360'
+  $('#display').value=stationOnly?'360':'3d'
+  $('#motion span').textContent=t('Scène animée','Scene motion','Escena animada')
+  $('#animate').onchange=e=>app.motion(e.target.checked)
+  $('#apply').textContent=t('Recharger à cette étape','Reload at this stop','Recargar en esta parada')
+  function refresh(){
+    $('#resolution').hidden=$('#display').value==='360'
+    $('#apply').hidden=$('#lang').value===lang&&$('#quality').value===quality&&
+      $('#display').value===(mode==='360'?'360':'3d')
+  }
+  for(const el of document.querySelectorAll('select'))el.onchange=refresh
+  refresh()
+  $('#apply').onclick=()=>{
+    const next=new URL(location.href)
+    next.search=new URLSearchParams({city,lang:$('#lang').value,quality:$('#quality').value,stop:index})
+    if($('#display').value==='360')next.searchParams.set('mode','360')
+    location.assign(next.href)
+  }
+  for(const [id,title] of [
+    ['sound',t('Ambiance sonore créée','Designed soundscape','Ambiente sonoro creado')],
+    ['light',t('Heure bleue simulée','Simulated blue hour','Hora azul simulada')]
+  ]){
+    const button=$('#'+id)
+    button.setAttribute('aria-pressed','false')
+    action(id,title,async()=>{
+      const next=button.getAttribute('aria-pressed')!=='true'
+      if(id==='light'){
+        app.light(next)
+        button.setAttribute('aria-pressed',String(next))
+      }else{
+        button.disabled=true
+        const active=await app.audio(next)
+        button.setAttribute('aria-pressed',String(active))
+        button.disabled=false
+      }
+    })
+  }
+}
+
+function updateStory(){
+  const story=facts.get(index)
+  $('#story').hidden=!story
+  if(story)$('#story span').textContent=story.querySelector('h3').textContent
+}
+async function setupJournal(){
+  const book=t('Carnet','Field notes','Cuaderno')
+  $('#notes span').textContent=book
+  function journal(){
+    const current=facts.get(index)
+    if(current)$('#facts').prepend(current)
+    open('journal',book+' · '+name)
+  }
+  action('notes',book,journal)
+  $('#notes').disabled=false
+  $('#story').onclick=journal
+  $('#notice').textContent=set.notice[lang]
+  const tools=[
+    ['place','map-pin',t('Découvrir ','Explore ','Descubrir ')+name],
+    ['compare','scale',t('Comparer mon budget','Compare my budget','Comparar mi presupuesto')],
+    ['community','messages-square',t('Entraide locale','Local help','Ayuda local')]
+  ]
+  if(city==='kyoto'){
+    $('#walk').textContent=t('Continuer à pied dans Kyoto','Keep walking in Kyoto','Seguir el paseo por Kioto')
+    icon($('#walk'),'route')
+    updateWalk()
+  }
+  else $('#walk').remove()
+  for(const [view,glyph,title] of tools){
+    const a=add($('#links'),'a',title)
+    a.href='./?lang='+lang+'&view='+view+'&id='+city
+    icon(a,glyph)
+    icon(a,'arrow-up-right')
+    a.append(a.firstChild)
+  }
+  const stories=await read('references/local-life.json')
+  for(const {title,text,source,stop} of stories[city]){
     const article=add($('#facts'),'article','')
-    add(article,'h2',title[lang])
+    const p=set.route[stop]
+    if(p){
+      facts.set(stop,article)
+      const b=add(article,'button',p.label[lang])
+      icon(b,'map-pin')
+      b.onclick=()=>{dialog.close();app.go(stop)}
+    }
+    add(article,'h3',title[lang])
     add(article,'p',text[lang])
     const link=add(article,'a',source.name+' ↗')
     const sourceURL=new URL(source.url)
@@ -82,152 +233,69 @@ async function notes(){
     const date=new Date(source.consulted+'T12:00Z').toLocaleDateString(lang,{dateStyle:'medium',timeZone:'UTC'})
     add(article,'footer',source.scope[lang]+' · '+t('Consulté le ','Accessed ','Consultado el ')+date)
   }
+  updateStory()
 }
-notes().catch(()=>add($('#facts'),'p',t('Sources indisponibles','Sources unavailable','Fuentes no disponibles')))
-
-const controls=new AbortController()
-const {signal}=controls
-let renderer
-function start(){
-  const {title,notice,route,bounds}=renderer.set
-  const pose={x:route[0].x,s:route[0].s,heading:route[0].heading??0,pitch:-.02,fov:59}
-  const keys=new Set()
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-  let last=0,id=0,flight,drag,index=-1
-  const pad=joystick($('.c-stick'),signal,wake)
-  $('.c-stick').onclick=e=>{
-    if(e.detail)return
-    flight=null
-    Object.assign(pose,stride(pose,0,1,.65,bounds))
-    wake()
-  }
-  function reset(){
-    keys.clear()
-    pad.reset()
-    drag=null
-    flight=null
-  }
-  $('h1').textContent=title[lang]
-  label(canvas,title[lang])
-  $('#notice').textContent=notice[lang]
-  $('#notes').disabled=false
-  $('#notes').onclick=()=>{reset();openNotes()}
-
-  const stops=route.map(({label:caption,x,s,heading=0})=>{
-    const b=add($('#route'),'button','')
-    label(b,caption[lang])
-    b.title=caption[lang]
-    b.onclick=()=>{
-      reset()
-      const a=heading-pose.heading
-      flight={from:{...pose},x,s,rotation:Math.atan2(Math.sin(a),Math.cos(a)),start:performance.now(),
-        duration:Math.min(2300,720+Math.abs(s-pose.s)*130)}
-      wake()
-    }
-    return b
-  })
-  function render(){
-    const w=canvas.clientWidth,h=canvas.clientHeight
-    const scale=Math.min(devicePixelRatio,Math.sqrt((small?780000:1910000)/(w*h)))
-    pose.fov=w<h?74:59
-    renderer.view(pose,Math.round(w*scale),Math.round(h*scale))
-    renderer.compose()
-    const near=route.reduce((a,b,i)=>Math.abs(pose.s-b.s)<Math.abs(pose.s-route[a].s)?i:a,0)
-    if(near!==index){
-      stops[index]?.removeAttribute('aria-current')
-      index=near
-      stops[index].setAttribute('aria-current','step')
-      $('#count').textContent='0'+(index+1)+' / 0'+route.length
-      $('#label').textContent=route[index].label[lang]
-    }
-  }
-  function wake(){
-    if(!id&&!signal.aborted)id=requestAnimationFrame(frame)
-  }
-  const pressed=(...codes)=>Number(codes.some(key=>keys.has(key)))
-  function frame(now){
-    id=0
-    const dt=Math.min(.09,Math.max(0,(now-last)/1000))
-    last=now
-    const forward=pressed('KeyW','ArrowUp')-pressed('KeyS','ArrowDown')+pad.y
-    const side=pressed('KeyD')-pressed('KeyA')+pad.x
-    const turn=pressed('ArrowRight')-pressed('ArrowLeft')
-    if(forward||side||turn){
-      flight=null
-      pose.heading+=turn*dt*1.74
-      Object.assign(pose,stride(pose,side,forward,dt*3.1,bounds))
-      wake()
-    }
-    if(flight){
-      const {from,x,s,rotation,start,duration}=flight
-      const k=reduced.matches?1:Math.max(0,Math.min(1,(now-start)/duration))
-      const mix=k*k*(3-2*k)
-      pose.x=from.x+(x-from.x)*mix
-      pose.s=from.s+(s-from.s)*mix
-      pose.heading=from.heading+rotation*mix
-      pose.pitch=from.pitch+(-.02-from.pitch)*mix
-      if(k<1)wake()
-      else flight=null
-    }
-    render()
-  }
-  const moves=['KeyW','KeyS','KeyA','KeyD','ArrowLeft','ArrowUp','ArrowDown','ArrowRight']
-  window.addEventListener('keydown',e=>{
-    if(dialog.open||e.target===$('#lang')||e.ctrlKey||e.altKey||e.metaKey||!moves.includes(e.code))return
-    e.preventDefault()
-    if(!keys.has(e.code)){
-      keys.add(e.code)
-      flight=null
-      wake()
-    }
-  },{signal})
-  window.addEventListener('keyup',e=>keys.delete(e.code),{signal})
-  window.addEventListener('blur',reset,{signal})
-  window.addEventListener('resize',wake,{signal})
-  canvas.addEventListener('pointerdown',e=>{
-    if(e.button||drag)return
-    flight=null
-    canvas.setPointerCapture(e.pointerId)
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY,h:pose.heading,v:pose.pitch}
-  },{signal})
-  canvas.addEventListener('pointermove',e=>{
-    if(e.pointerId!==drag?.id)return
-    const scale=pose.fov*Math.PI/(180*canvas.clientHeight)
-    pose.heading=drag.h-(e.clientX-drag.x)*scale
-    pose.pitch=Math.min(1.09,Math.max(-1.04,drag.v+(e.clientY-drag.y)*scale))
-    wake()
-  },{signal})
-  canvas.addEventListener('lostpointercapture',e=>{if(e.pointerId===drag?.id)drag=null},{signal})
-  signal.addEventListener('abort',()=>cancelAnimationFrame(id),{once:true})
-  render()
-  $('#status').hidden=true
+function update(i){
+  index=i
+  if(city==='kyoto')updateWalk()
+  const buttons=$('#route').children
+  for(const b of buttons)b.removeAttribute('aria-current')
+  buttons[i].setAttribute('aria-current','step')
+  $('#prev').disabled=i===0
+  $('#next').disabled=i===buttons.length-1
+  $('#count').textContent=String(i+1).padStart(2,'0')+' / '+String(buttons.length).padStart(2,'0')
+  $('#label').textContent=set.route[i].label[lang]
+  updateStory()
+}
+function changed(next,ambience,animated,motion){
+  mode=next
+  const pano=mode==='360',live=mode==='3d'
+  $('#status').hidden=mode!=='loading'
+  $('#status').classList.add('pending')
+  $('#status span').hidden=true
   $('#controls').hidden=false
+  $('#hide').hidden=false
+  $('#settings').disabled=false
+  $('#motion').hidden=$('#sound').hidden=!animated
+  $('#light').hidden=!ambience
+  if(pano){
+    $('#display').value='360'
+    $('#display').onchange()
+  }
+  $('#animate').checked=motion
+  $('.c-stick').hidden=!live
+  const drag=t('Glisse pour regarder','Drag to look around','Arrastra para mirar')
+  const move=matchMedia('(pointer:coarse)').matches?t('Joystick pour marcher','Joystick to walk','Palanca para andar'):
+    t('Flèches pour marcher et tourner','Arrow keys to walk and turn','Flechas para andar y girar')
+  const steps=t('Étapes avec ‹ ›','Use ‹ › for stops','Paradas con ‹ ›')
+  $('#hint').textContent=(live?drag:'360° · '+drag)+(innerWidth<=760?' · ':'\n')+(live?move:steps)
+  $('#mode').textContent=pano?
+    (stationOnly?'':t('3D indisponible. ','3D unavailable. ','3D no disponible. '))+
+    t('Panoramas à 360° aux étapes du parcours.','360° panoramas at each stop.','Panoramas de 360° en cada parada.'):
+    t('La marche utilise les limites du décor imaginé.','Walking stays within the imagined set.','El paseo se limita al escenario imaginado.')
+  $('#help').textContent=drag+'. '+(live?move:steps)+'. '+t('Touche la scène pour masquer ou retrouver les commandes.','Tap the scene to hide or show controls.','Toca la escena para ocultar o mostrar los controles.')
+  updateWalk()
 }
-function unavailable(){
-  controls.abort()
-  renderer?.stop()
-  canvas.hidden=true
-  $('#controls').hidden=true
-  $('#notes').onclick=openNotes
-  $('#notes').disabled=false
-  $('#walk').href='./?lang='+lang+'&view=place&id=kyoto&scene=street&engine=360'
-  $('#status').hidden=false
-  $('#status span').textContent=t('Décor 3D indisponible. WebGL 2 est nécessaire.','3D scene unavailable. WebGL 2 is required.','Escena 3D no disponible. Requiere WebGL 2.')
-  $('progress').hidden=true
-  const link=$('#status a')
-  link.hidden=false
-  link.href='./?lang='+lang
-  link.textContent=t('Explorer le monde','Explore the world','Explorar el mundo')+' ↗'
+
+async function start(){
+  catalog=await read('media/workshop/index.json')
+  const item=catalog.find(c=>c.id===query.get('city'))||catalog[0]
+  city=item.id
+  name=item.cityName[lang]
+  document.documentElement.dataset.quality=quality
+  document.title=name+' · WiggMap Studio'
+  setupMenu()
+  setupPreferences()
+  set=await read('media/workshop/'+city+'/set.json')
+  $('h1').textContent=set.title[lang]
+  label($('#scene'),set.title[lang])
+  for(const [i,p] of set.route.entries()){
+    const b=add($('#route'),'button','')
+    label(b,p.label[lang])
+    b.onclick=()=>app.go(i)
+  }
+  setupJournal().catch(()=>add($('#facts'),'p',t('Sources indisponibles','Sources unavailable','Fuentes no disponibles')))
+  const initial=Object.hasOwn(set.route,query.get('stop'))&&Number.isInteger(+query.get('stop'))?+query.get('stop'):0
+  app=room({set,quality,initial,stationOnly,update,changed,focus,failed})
 }
-canvas.addEventListener('webglcontextlost',unavailable,{once:true})
-window.addEventListener('pagehide',e=>{
-  if(!e.persisted){controls.abort();renderer?.stop()}
-})
-try{
-  renderer=await streetSpace(canvas,'media/workshop/'+city+'/set.json',{
-    low:small,signal,onLoad:p=>{$('progress').value=p}
-  })
-  if(!signal.aborted)start()
-}catch(e){
-  if(!signal.aborted)unavailable()
-}
+start().catch(failed)

@@ -1,10 +1,38 @@
 // Camera plane in metres. +s is forward at bearing zero, +x is right.
 const clip=(v,[lo,hi])=>Math.max(lo,Math.min(hi,v))
+
+// Intersect the walkable union with the line of motion. Only the connected
+// interval containing the current eye is reachable, including across a sill.
+function slide(start,end,at,axis,zones){
+  let lo=start,hi=start
+  for(let n=0;n<zones.length;n++){
+    const l=lo,h=hi
+    for(const z of zones){
+      if(at<z[2-axis]||at>z[3-axis]||z[axis]>hi||z[axis+1]<lo)continue
+      lo=Math.min(lo,z[axis])
+      hi=Math.max(hi,z[axis+1])
+    }
+    if(lo===l&&hi===h)break
+  }
+  return clip(end,[lo,hi])
+}
+export function corridors(bounds,rooms=[]){
+  const zones=[[...bounds.x,...bounds.s],...rooms.flatMap(room=>room.bounds)]
+  return {...bounds,zones}
+}
+export function floorRise(x,s,rooms=[]){
+  for(const room of rooms){
+    if(!room.bounds.some(([a,b,c,d])=>x>=a&&x<=b&&s>=c&&s<=d))continue
+    const u=clip(.5+(x-room.threshold)*Math.sign(room.threshold)*1.8,[0,1])
+    return room.height*u*u*(3-2*u)
+  }
+  return 0
+}
 export function stride(pose,side,forward,meters,bounds,crowd=[]){
   const c=Math.cos(pose.heading),t=Math.sin(pose.heading)
   const k=meters/Math.max(1,Math.hypot(side,forward))
-  let x=clip(pose.x+k*(side*c+forward*t),bounds.x)
-  let s=clip(pose.s+k*(forward*c-side*t),bounds.s)
+  let x=pose.x+k*(side*c+forward*t)
+  let s=pose.s+k*(forward*c-side*t)
   // Slide past shoulders, keeping the lane between the two parties open.
   function avoid(u,v,r){
     const dx=x-u,ds=s-v,d=Math.hypot(dx,ds)
@@ -12,8 +40,8 @@ export function stride(pose,side,forward,meters,bounds,crowd=[]){
     const a=dx||pose.x-u||.01
     const b=ds||pose.s-v
     const scale=r/Math.hypot(a,b)
-    x=clip(u+a*scale,bounds.x)
-    s=clip(v+b*scale,bounds.s)
+    x=u+a*scale
+    s=v+b*scale
   }
   for(let pass=0;pass<2;pass++)for(const a of crowd){
     if(a.kind==='walker'){
@@ -22,7 +50,9 @@ export function stride(pose,side,forward,meters,bounds,crowd=[]){
     }
     avoid(a.x,a.s,.59)
   }
-  return {x,s}
+  if(!bounds.zones)return {x:clip(x,bounds.x),s:clip(s,bounds.s)}
+  const lateral=slide(pose.x,x,pose.s,0,bounds.zones)
+  return {x:lateral,s:slide(pose.s,s,lateral,2,bounds.zones)}
 }
 
 // Relative displacement from the centre of a stationary thumb pad. Independent

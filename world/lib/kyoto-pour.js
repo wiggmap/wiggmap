@@ -332,6 +332,39 @@ function prepare(image){
     grip:shell(image,arm,721,350,926,542,reach)}
 }
 const scenes=new WeakMap()
+// Same service gesture, this time rendered on an isolated transparent
+// figure in the room. Keep the shelf behind her visible through the handle.
+const staff=new WeakMap()
+export function serve(ctx,img,t){
+  if(!staff.has(img)){
+    const src=document.createElement('canvas')
+    src.width=1138;src.height=686
+    const c=src.getContext('2d')
+    c.drawImage(img,654,116,484,570)
+    c.save()
+    c.lineWidth=4
+    c.globalCompositeOperation='destination-out'
+    for(const shape of [face,arm,stream]){
+      const path=new Path2D(shape)
+      c.fill(path,'evenodd')
+      c.stroke(path)
+    }
+    c.restore()
+    const art={clean:c.getImageData(x0,y0,width,height),surface:layer(),frame:c.createImageData(width,height),
+      skull:shellFor(img,face,818,110,1094,378,head),grip:shellFor(img,arm,721,350,926,542,reach)}
+    scenes.set(src,art)
+    staff.set(img,src)
+  }
+  const src=staff.get(img)
+  ctx.drawImage(src,0,0)
+  pour(ctx,src,t)
+}
+function shellFor(img,...params){
+  const src=document.createElement('canvas')
+  src.width=1138;src.height=686
+  src.getContext('2d').drawImage(img,654,116,484,570)
+  return shell(src,...params)
+}
 export function pour(ctx,img,t){
   if(!scenes.has(img))scenes.set(img,prepare(img))
   const {clean,surface,frame,skull,grip}=scenes.get(img)

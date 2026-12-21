@@ -4,7 +4,7 @@
 import {pedestrians,passing,relative,startOfWalk,costume,tangentMatrix} from './kyoto-procession.js'
 import {onSet} from './kyoto-set.js'
 import {byId} from './kyoto-plan.js'
-import {pour,pourBounds} from './kyoto-pour.js'
+import {pour,pourBounds,serve} from './kyoto-pour.js'
 import {brush,brushBounds} from './kyoto-brush.js'
 import {blind,blindBounds} from './kyoto-blind.js'
 import {projectPatch} from './kyoto-project.js'
@@ -26,6 +26,13 @@ export function screenMatrix(w,h,pose,plate,box,travel){
   const dx=travel?sin(travel.h-pose.heading)*travel.d:0
   const dz=travel?cos(travel.h-pose.heading)*travel.d:0
   function ray(x,y){
+    if(plate.plane){
+      const [x0,y0,s0,dx,dy,ds,ex,ey,es]=plate.plane
+      const u=(x-box[0])/box[2],v=(y-box[1])/box[3]
+      const X=x0+dx*u+ex*v-pose.x,Y=y0+dy*u+ey*v-pose.y,S=s0+ds*u+es*v-20+pose.z
+      const depth=cp*(c*S-s*X)+sp*Y
+      return [w*.5*depth+focus*(c*X+s*S),h*.5*depth-focus*(cp*Y-sp*(c*S-s*X)),0,depth]
+    }
     const u=(x-793)/fx,v=(496-y)/fy
     const a=sv+cv*v,b=cv-sv*v
     let rx=c*u+s*b,rz=c*b-s*u
@@ -184,15 +191,15 @@ export function cast(surface,small,reduce,audio,continuity){
       if(!plate)continue
       if(forced&&!show(scene,w,h,screenMatrix(w,h,pose,plate,box,travel)))continue
       if(canvas.hidden)continue
-      const img=plate.kiosk?atlas?.original:views.get(plate.key)?.original
+      const img=plate.img||(plate.kiosk?atlas?.original:views.get(plate.key)?.original)
       if(!img)continue
-      active=true
+      if(!plate.plane||pose.x<-2.45)active=true
       if(!animate&&canvas.dataset.painted){patch?.draw();continue}
       ctx.clearRect(...box)
       ctx.save()
-      if(!timers.has(kind))timers.set(kind,elapsed)
-      const gesture=plate.kiosk?blind:jobs[plate.key][2]
-      gesture(ctx,img,elapsed-timers.get(kind))
+      if(!timers.has(kind)&&(!plate.plane||pose.x<-4.3))timers.set(kind,elapsed)
+      const gesture=plate.plane?serve:plate.kiosk?blind:jobs[plate.key][2]
+      gesture(ctx,img,elapsed-(timers.get(kind)??elapsed))
       ctx.restore()
       patch?.draw()
       canvas.dataset.painted='true'
@@ -267,10 +274,12 @@ export function cast(surface,small,reduce,audio,continuity){
     crowd(){
       return passage?passing(pedestrians(passage.origin,time()-passage.start),passage.paths??=[]).filter(a=>a.s<45):[]
     },
-    enter(id,images,compose){
+    enter(id,images,compose,staff){
       clear();views.clear();point=id;atlas=images;compositor=compose
       station=20-byId[id].z;lateral=0;pose=null;travel=null
       stage()
+      const host=staff?.get('tea-service.webp')
+      if(host)layer('host',{...host,h:0,v:0},[654,116,484,570])
     },
     ground(id,view,moving){
       // During travel the eye owns the frame clock. Avoid painting once

@@ -41,7 +41,9 @@ def street_walk(browser):
     check(p,'libre-start')
     p.evaluate('window.lens=document.querySelector(".k-scene canvas[data-ready=true]")')
     p.keyboard.down('z')
-    until(p,'trail.at(-1).s>10.9')
+    # Under CPU contention the freeze keystroke can arrive seconds after
+    # the walkers set off. Leave room to see both shoulders in the return.
+    until(p,'trail.at(-1).s>14.5')
     p.keyboard.up('z')
     track=p.evaluate('trail')
     assert all(0<=b['s']-a['s']<.35 for a,b in zip(track,track[1:])),track
@@ -136,9 +138,11 @@ def friends(browser):
 def doors(browser):
     p=load(browser,820,650,'en',suffix='&at=curtain&via=tea')
     assert p.locator('.k-guide').get_attribute('data-move')=='door'
+    p.evaluate('window.lens=document.querySelector(".k-scene canvas[data-ready=true]")')
     for id in ['door','tea','door','curtain','lattice']:
         go(p,id)
-        assert p.locator('.k-scene').get_attribute('data-space')==('true' if id in ['curtain','lattice'] else 'false')
+        assert p.locator('.k-scene').get_attribute('data-space')=='true'
+        assert p.evaluate('lens===document.querySelector(".k-scene canvas[data-ready=true]")')
         if id=='tea':
             k(p,'story').click()
             p.wait_for_selector('.k-local h3')
@@ -149,10 +153,8 @@ def doors(browser):
     p.close()
 
 def inside(browser):
-    p=page(browser,390,844)
-    p.set_default_timeout(30000)
-    start(p,street+'fr&engine=free&at=tea')
-    assert not p.evaluate("performance.getEntriesByType('resource').some(r=>r.name.includes('kyoto/free/'))")
+    p=load(browser,390,844,'fr',suffix='&at=tea')
+    check(p,'service-mobile')
     go(p,'door')
     go(p,'curtain')
     p.wait_for_selector('.k-scene[data-space=true] canvas[data-ready=true]:not([hidden])')
@@ -180,6 +182,38 @@ def no_gpu(browser):
     k(p,'about').click()
     assert 'WebGL' in p.locator('dialog [role=status]').inner_text()
     check(p,'libre-fallback')
+    p.close()
+
+def through(browser):
+    p=load(browser,1080,660,'fr',motion='no-preference',suffix='&at=curtain&look=-90')
+    p.evaluate("""()=>{
+        window.lens=document.querySelector('.k-scene canvas[data-ready=true]')
+        window.bad=[]
+        const surface=document.querySelector('.k-scene')
+        new MutationObserver(()=>{
+          if(surface.classList.contains('k-cut')||surface.classList.contains('k-shifting')||
+             surface.dataset.space!=='true'||lens.hidden)bad.push(surface.className)
+        }).observe(surface,{attributes:true,subtree:true})
+    }""")
+    for i,turn in enumerate([False,True]):
+        if turn:
+            p.keyboard.press('r')
+            until(p,'trail.at(-1).yaw===90')
+        p.evaluate('trail=[]')
+        p.keyboard.down('z')
+        until(p,'trail.length && trail.at(-1).x'+('>-.15' if turn else '<-7.63'))
+        p.keyboard.up('z')
+        samples=p.evaluate('trail')
+        assert len(samples)>24
+        assert all(abs(a['x']-b['x'])<.35 for a,b in zip(samples,samples[1:]))
+        assert all(abs(a['s']-8)<.03 for a in samples)
+        assert not p.evaluate('bad')
+        assert p.evaluate('lens===document.querySelector(".k-scene canvas[data-ready=true]")')
+        print('threshold',len(samples),'positions')
+        reached(p,'curtain' if turn else 'tea')
+        p.wait_for_timeout(490)
+        check(p,'tea-out' if turn else 'tea-in')
+    assert not p.evaluate("""performance.getEntriesByType('resource').some(r=>r.name.includes('crossing/sphere'))""")
     p.close()
 
 def controls(browser):
@@ -227,13 +261,15 @@ def wardrobe(browser):
 if __name__=='__main__':
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path=which('chromium'),args=['--enable-unsafe-swiftshader'])
-        for test in (street_walk,bicycle,friends,doors,inside,no_gpu,wardrobe,controls):
+        for test in (street_walk,bicycle,friends,doors,inside,through,no_gpu,wardrobe,controls):
             if len(sys.argv)==1 or test.__name__ in sys.argv[1:]:
                 test(browser)
                 print(test.__name__,'ok')
         browser.close()
         if '--webkit' in sys.argv:
             browser=pw.webkit.launch(executable_path=pw.webkit.executable_path)
+            if 'through' in sys.argv:
+                through(browser)
             wardrobe(browser)
             browser.close()
         assert not errors,errors

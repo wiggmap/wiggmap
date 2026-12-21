@@ -1,8 +1,10 @@
-# Kyoto, Rio et Bangkok · Ce que les décors permettent de raconter
+# Kyoto, Rio, Bangkok, Lisbonne et New York · Le réel dans le décor
 
 Le carnet du studio sépare chaque décor imaginaire des lieux et services réels qu’il évoque. La terrasse de Rio ne donne aucune indication sur l’adresse du muret d’Urca, la halle de Bangkok ne reproduit aucun marché et la rue de Kyoto n’est pas un relevé de façades. Les personnages ne témoignent pas. Une question sur un bail ou un choix de trajet reste une invitation à enquêter.
 
-[Les neuf notes](../world/references/local-life.json) se chargent en une seule requête locale et proposent chacune un titre, un texte et un périmètre en français, anglais et espagnol. Le champ `consulted` indique la lecture de la source, **le 20 décembre 2026 en UTC** pour cette édition. Il ne date ni une scène ni la validité future d’un tarif. Le [registre de contrôle](../world/tools/reference-register.json) associe chaque note à une rubrique et à des repères dans la langue du document. La date de publication est renseignée seulement lorsqu’elle a été identifiée dans les métadonnées de la page.
+[Les dix-neuf notes](../world/references/local-life.json) se chargent en une seule requête locale et proposent chacune un titre, un texte et un périmètre en français, anglais et espagnol. Le champ `consulted` indique la lecture de la source, le **20 décembre 2026 UTC** pour Kyoto, Rio et Bangkok, le **21 décembre 2026 UTC** pour Lisbonne et New York. Il ne date ni une scène ni la validité future d’un tarif. Le [registre de contrôle](../world/tools/reference-register.json) associe chaque note à une rubrique et à des repères dans la langue du document. La date de publication est renseignée seulement lorsqu’elle a été identifiée dans les métadonnées de la page.
+
+Le numéro `stop` désigne une étape de la promenade fictive, en commençant par zéro. À Lisbonne et à New York, chaque étape a sa propre note. Le tram dessiné n’est rattaché à aucune ligne réelle. Il donne l’occasion de regarder comment se lit une fiche de la CARRIS. La terrasse imaginaire à Manhattan ne permet pas de mesurer la distance réglementaire à une bouche de métro. La note explique où un vrai café peut installer ses tables.
 
 ## Lecture des sources
 
@@ -18,6 +20,26 @@ Le carnet du studio sépare chaque décor imaginaire des lieux et services réel
 | `bangkok-canal` | [Tourism Authority of Thailand, Phadung Krung Kasem](https://www.tatnews.org/2023/08/tat-promotes-low-carbon-tourism-route-along-bangkoks-phadung-krung-kasem-canal/) | L’office raconte le trajet organisé le 19 août 2023, en bateau électrique, avec arrêt au ponton Nakhon Sawan pour le marché de Nang Loeng. La note écarte les horaires, la gratuité et les indications historiques de cet article. |
 | `bangkok-boat` | [Chao Phraya Express Boat, grille voyageurs](https://www.chaophrayaexpressboat.com/chaophrayaexpressboat?lang=en) | Du lundi au vendredi, grille applicable à partir du 23 novembre 2026 pour Nonthaburi–Sathorn. Un aller sur la ligne rouge à 32 THB moins un aller sur la jaune à 23 THB donne 9 THB. Hors correspondances. La grille fluviale ne concerne pas le canal de la note précédente. Vérifier aussi la [chronique](../world/lib/city-editions.js). |
 
+### Lisbonne
+
+| Repère | Document consulté | Portée et limites |
+| --- | --- | --- |
+| `lisbon-hill` | [Turismo de Lisboa, Miradouro de Santa Luzia](https://www.visitlisboa.com/en/places/miradouro-de-santa-luzia) | Le guide invite à chercher le dôme de Santa Engrácia et les deux tours de São Miguel depuis ce belvédère. Il ne garantit pas la vue depuis chaque rue d’Alfama. |
+| `lisbon-coffee` | [A Brasileira do Chiado, récit de l’établissement](https://ovalordotempo.pt/en/brands/a-brasileira-do-chiado/) | Le café mentionne la chemiserie qui l’a précédé, son ouverture en 1905 et le mot « bica » pour un expresso. La commande en portugais est une suggestion de la rédaction. Les théories sur l’origine du mot et la fréquentation du lieu par Pessoa demanderaient des sources indépendantes. |
+| `lisbon-tram` | [CARRIS, 28E](https://www.carris.pt/en/travel/carreiras/28e/) | Comparer les deux listes d’arrêts entre Cç. Combro et R. S. Bento / Cç. Estrela. R. Poiais S. Bento figure dans le sens Campo Ourique, R. Poço Negros dans le sens Martim Moniz. Les noms reprennent ceux de l’opérateur. Les déviations du jour restent à vérifier. |
+| `lisbon-azulejos` | [Museus e Monumentos de Portugal, Museu Nacional do Azulejo](https://www.museusemonumentos.pt/en/museus-e-monumentos/museu-nacional-do-azulejo) | La notice du Grande Panorama de Lisboa attribue l’œuvre à Gabriel del Barco. L’année 1755 est celle du séisme et ne date pas la réalisation. La présence de l’œuvre dans la collection ne garantit ni son exposition ni l’accès au musée. |
+| `lisbon-tagus` | [Transtejo Soflusa, Cacilhas – Cais do Sodré](https://ttsl.pt/passageiros/horarios-de-ligacoes-fluviais/ligacao-cacilhas-cais-do-sodre/) | L’opérateur donne une moyenne de 10 minutes pour la traversée. Les accès, les correspondances et l’attente dépendent du trajet individuel. |
+
+### New York
+
+| Repère | Document consulté | Portée et limites |
+| --- | --- | --- |
+| `new-york-map` | [NYC DOT, WalkNYC](https://www.nyc.gov/html/dot/html/pedestrians/walknyc.shtml) | Le réseau de plans piétons utilise une orientation face à la rue et indique les temps de marche. Ce principe concerne uniquement les supports WalkNYC. |
+| `new-york-cafe` | [Dining Out NYC, MTA Structures](https://www.diningoutnyc.info/rules/sidewalk/siting-clearances) | Mesures du côté ouvert des accès MTA, pour les terrasses sur trottoir. Garder 15 pieds devant l’escalier, 10 pieds devant l’ascenseur. D’autres règles s’appliquent aux côtés fermés et à la chaussée. |
+| `new-york-subway` | [MTA, Riding the subway](https://www.mta.info/guides/riding-the-subway) | Le guide mis à jour le 4 janvier 2026 explique le sens des panneaux à Manhattan et le rôle de la couleur, de la lettre ou du numéro et de l’affichage latéral. La note ne donne aucune indication de service en temps réel. |
+| `new-york-taxi` | [NYC Taxi & Limousine Commission, Standard Metered Fare](https://www.nyc.gov/site/tlc/passengers/taxi-fare.page) | Hypothèse de 5 périodes entières de 60 secondes à l’arrêt au tarif standard. Le calcul de la seule composante temps donne 5 × 70 cents = 350 cents = 3,50 USD. Aucun forfait, frais initial, kilométrage, supplément, péage ou pourboire n’est inclus. |
+| `new-york-ferry` | [NYC DOT, Staten Island Ferry](https://www.nyc.gov/html/dot/html/ferrybus/staten-island-ferry.shtml) | La gratuité et la desserte quotidienne concernent cette liaison entre Staten Island et le sud de Manhattan. Elles ne s’étendent pas à toutes les navettes maritimes de New York. Le trajet domicile-travail est une hypothèse. |
+
 ## Droits et périmètre de diffusion
 
 Les textes sont des synthèses originales. Les pages des éditeurs restent chez eux. Le fichier de lecture contient des liens directs et aucune image, carte ou capture de leurs sites. Les fragments courts du registre servent à retrouver le passage lu. Leurs empreintes permettent de comparer deux relevés. Elles ne constituent ni une licence, ni une validation des usages commerciaux, ni une preuve que les faits sont encore d’actualité.
@@ -26,7 +48,7 @@ Les [recettes de décor](../world/destinations/) déclarent des illustrations en
 
 ## Contrôle reproductible
 
-Depuis la racine du dépôt, avec Python 3.9 ou ultérieur. Les deux premières commandes sont locales. La troisième fait une lecture HTTPS des neuf pages via curl, sans suivre les redirections, sans cookies de session et sans enregistrer le contenu dans le dépôt.
+Depuis la racine du dépôt, avec Python 3.9 ou ultérieur. Les deux premières commandes sont locales. La troisième fait une lecture HTTPS des dix-neuf pages via curl, sans suivre les redirections, sans cookies de session et sans enregistrer le contenu dans le dépôt.
 
 ```sh
 python3 -B world/tools/reference-check.py
@@ -34,9 +56,13 @@ python3 -B world/tools/reference-test.py
 python3 -B world/tools/reference-check.py --online
 ```
 
-Le contrôle local vérifie les identifiants, les textes et périmètres dans les trois langues, les dates, les unités et les montants traduits, l’écart des billets, les domaines des sources et les empreintes de relecture. Il recoupe les recettes, les décors, les fichiers de texture et leurs registres de provenance. Ces contrôles s’ajoutent à ceux de la fabrique de décors.
+Pendant la création d’un décor, ajouter `--notes-only` à la commande de vérification pour contrôler les textes par rapport aux étapes prévues dans les recettes. Cette option ne vérifie ni les rendus ni leurs droits. Refaire le contrôle complet après la fabrication.
+
+Le contrôle local vérifie les identifiants, les textes et périmètres dans les trois langues, les dates, les unités, les montants traduits, les calculs, les domaines des sources et les empreintes de relecture. Il recoupe les recettes, les décors, les fichiers de texture et leurs registres de provenance. Chaque étape liée à un texte doit être unique dans sa ville. Son libellé anglais dans le décor compilé doit correspondre au repère `anchor` du registre. Ces contrôles s’ajoutent à ceux de la fabrique de décors.
 
 Le 20 décembre 2026, les trois décors ont réussi le contrôle local. Les neuf cas de rejet simulés ont été détectés. Les neuf sources ont livré les passages attendus sur les copies consultées et lors d’un second contrôle en ligne. Sur la page d’Urca, le HTML brut a varié alors que le texte extrait normalisé restait identique. Ce contrôle lit le texte présent dans le HTML, sans exécuter le JavaScript des éditeurs. Une nouvelle mise en page, une traduction automatique ou une mesure antirobot peuvent imposer une relecture manuelle.
+
+Le 21 décembre 2026, les dix-huit tests de rejet ont abouti. Les cinq décors ont réussi le contrôle de provenance. Les dix-neuf passages ont été retrouvés sur les originaux et en ligne. La page de Santa Luzia comportait un changement dans les suggestions de lecture après l’article et la page du musée avait traduit « Bilheteira » en « Tickets ». Les deux paragraphes utilisés restaient identiques. Les textes, citations et empreintes des neuf premières notes ont aussi été comparés avec la version précédente. Seules les associations aux étapes ont été ajoutées à ces notes.
 
 Pour comparer un lot conservé en privé, utiliser `python3 -B world/tools/reference-check.py --snapshots DOSSIER` avec un original HTML non modifié par note, nommé selon son identifiant, par exemple `rio-wall.html`. Les originaux ne sont pas joints au projet.
 
@@ -44,5 +70,5 @@ Pour comparer un lot conservé en privé, utiliser `python3 -B world/tools/refer
 
 1. Relire le passage chez l’éditeur, y compris les conditions de service et la date d’effet. Si une justification disparaît, retirer le fait ou documenter une source de remplacement.
 2. Corriger ensemble les trois langues, le périmètre et la date de consultation. Réconcilier aussi les éventuels doublons dans les calculateurs et les chroniques.
-3. Mettre à jour la rubrique, les repères et les empreintes après relecture. Le script expose `digest(octets)`, `page_text(identifiant, octets)` et `reviewed(note)`. Les trois empreintes portent respectivement sur le HTML brut, le texte normalisé encodé en UTF-8 et le JSON de la note avec clés triées. La commande de contrôle ne valide jamais automatiquement une nouvelle version.
+3. Mettre à jour la rubrique, les repères et les empreintes après relecture. Le script expose `digest(octets)`, `page_text(identifiant, octets)` et `reviewed(note)`. Les trois empreintes portent respectivement sur le HTML brut, le texte normalisé encodé en UTF-8 et le JSON de la note avec clés triées, hors `stop`. L’association entre la scène et la note se vérifie séparément. La commande de contrôle ne valide jamais automatiquement une nouvelle version.
 4. Rejouer les tests locaux et comparer les références en ligne. Une correspondance textuelle ne remplace pas le jugement éditorial, en particulier pour un tarif ou un changement temporaire de desserte.

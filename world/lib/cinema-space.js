@@ -9,6 +9,8 @@ uniform vec3 eye;
 uniform vec4 aim,sun;
 uniform vec2 lens;
 uniform float mirror;
+uniform float slope;
+uniform float dusk;
 vec3 ray(vec2 uv) {
   vec2 p=uv*lens;
   float z=aim.z-p.y*aim.w;
@@ -23,7 +25,13 @@ vec4 project(vec3 r){
 vec3 develop(vec3 c,vec3 r){
   float d=1.-dot(sun.xyz,r);
   vec3 glow=vec3(30,16,6)*(.0028*sun.w/(.003+max(0.,d)));
-  return (c*vec3(1.04,1.055,1.09)+vec3(1,1,2)+glow)/255.;
+  vec3 lit=(c*vec3(1.04,1.055,1.09)+vec3(1,1,2)+glow)/255.;
+  if(dusk>0.){
+    float lamp=smoothstep(.04,.31,lit.r-lit.b)*smoothstep(.48,1.,lit.r);
+    vec3 night=lit*vec3(.23,.325,.51)+vec3(.015,.018,.035);
+    lit=mix(lit,mix(night,lit*vec3(1.14,.91,.69),lamp),dusk);
+  }
+  return lit;
 }
 `
 const wallV=head+view+`
@@ -44,7 +52,7 @@ void main(){
   }
   uv=st;
   surface=material;
-  p.y*=mirror;
+  p.y=p.y*mirror+p.z*slope;
   local=p-eye;
   gl_Position=project(local);
 }
@@ -87,6 +95,7 @@ void main(){
 const horizon=head+view+`
 uniform sampler2D sky,paving,shine,shade;
 uniform vec4 extent;
+uniform vec2 pavingScale;
 in vec2 uv;
 out vec4 color;
 float noiseAt(vec2 grid){
@@ -96,11 +105,12 @@ float noiseAt(vec2 grid){
 }
 void main(){
   vec3 r=normalize(ray(2.*uv-1.));
-  vec2 p=eye.xz-r.xz*(eye.y/min(-.0001,r.y));
-  bool road=mirror>0. && r.y<-.001 && p.x>=extent.x && p.x<=extent.y && p.y>=extent.z && p.y<=extent.w;
+  float down=r.y-r.z*slope;
+  vec2 p=eye.xz-r.xz*((eye.y-eye.z*slope)/min(-.0001,down));
+  bool road=mirror>0. && down<-.001 && p.x>=extent.x && p.x<=extent.y && p.y>=extent.z && p.y<=extent.w;
   vec3 rgb;
   if(road){
-    vec2 stone=p/vec2(6.56,-8.35)+vec2(.5,.884);
+    vec2 stone=p/pavingScale+vec2(.5,.884);
     vec3 base=texture(paving,stone).rgb*255.;
     float grain=base.g/88.;
     float n=.45*noiseAt(p*vec2(70,146))+.21*noiseAt(p*vec2(21,56));
@@ -148,6 +158,7 @@ uniform highp sampler2D depth;
 uniform sampler2D figure,portrait;
 uniform float detail;
 uniform float opacity;
+uniform float dusk;
 out vec4 color;
 void main(){
   float scene=texelFetch(depth,ivec2(gl_FragCoord.xy),0).r;
@@ -158,6 +169,7 @@ void main(){
     float k=skin.a*detail*(1.-smoothstep(.72,.86,face.y));
     texel.rgb=mix(texel.rgb,skin.rgb*texel.a,k);
   }
+  texel.rgb*=mix(vec3(1.),vec3(.52,.56,.67),dusk);
   color=texel*opacity;
 }
 `
@@ -183,7 +195,7 @@ function irradiance(set,extent){
   return {w,h,data}
 }
 
-export async function streetSpace(canvas,url,{low=false,onLoad,signal,software=false}={}){
+export async function streetSpace(canvas,url,{low=false,onLoad,signal,software=false,performers=[],set:provided,quality}={}){
   const gl=canvas.getContext('webgl2',{alpha:false,depth:false,stencil:false,antialias:false,
     preserveDrawingBuffer:true,powerPreference:'low-power'})
   if(!gl)throw Error('WebGL2')
@@ -247,29 +259,43 @@ export async function streetSpace(canvas,url,{low=false,onLoad,signal,software=f
     }}
   }
   try{
-    const response=await fetch(base,{signal})
-    if(!response.ok)throw Error('Missing set')
-    const set=await response.json()
+    if(base.origin!==location.origin)throw Error('Set origin')
+    const set=provided??await fetch(base,{signal}).then(response=>{
+      if(!response.ok)throw Error('Missing set')
+      return response.json()
+    })
+    if(provided&&(!/^[a-z][a-z0-9-]*$/.test(set.id)||!base.pathname.endsWith('/'+set.id+'/set.json')))
+      throw Error('Set mismatch')
     low||=gl.getParameter(gl.MAX_TEXTURE_SIZE)<3072
+    if(quality&&!software){
+      const debug=gl.getExtension('WEBGL_debug_renderer_info')
+      software=!!debug&&/swiftshader|llvmpipe|softpipe|software/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
+    }
     const {panels,textures,sun=[.174,.32,.931,1],floor=[-6,6,-6,49]}=set
     const facade=shader(wallV,wallF),earth=shader(full,horizon),blit=shader(full,copy),people=shader(personV,personF)
     const scenery=framebuffer(),reflection=framebuffer()
     const illum=texture(),field=irradiance(set,floor)
     gl.texImage2D(tex,0,gl.RGBA,field.w,field.h,0,gl.RGBA,gl.UNSIGNED_BYTE,field.data)
     const aniso=gl.getExtension('EXT_texture_filter_anisotropic')
-    const maps=new Array(textures.length)
+    const maps=new Array(textures.length),cast=new Map()
     let next=0,done=0
     async function read(){
       while(!closed&&next<textures.length){
         signal?.throwIfAborted()
         const i=next++
-        const file=low?(set.lowTextures?.[i]||'low/'+textures[i]):textures[i]
+        const closeUp=performers.includes(textures[i])||quality==='medium'&&/^(?:pavement|sky)\.webp$/.test(textures[i])
+        const compact=low&&(!closeUp||gl.getParameter(gl.MAX_TEXTURE_SIZE)<3072)
+        const file=compact?(set.lowTextures?.[i]||'low/'+textures[i]):textures[i]
         const src=new URL(file,base)
         if(src.origin!==location.origin)throw Error('Texture:origin')
         const img=await loadMaterial(src,signal)
         if(closed)return
         signal?.throwIfAborted()
         if(gl.isContextLost())throw Error('WebGLContextLost')
+        if(performers.includes(textures[i])){
+          const plane=panels.find(p=>p[9]===i)
+          if(plane)cast.set(textures[i],{img,plane})
+        }
         const t=maps[i]=texture(i===1)
         gl.texImage2D(tex,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img)
         gl.generateMipmap(tex)
@@ -279,12 +305,24 @@ export async function streetSpace(canvas,url,{low=false,onLoad,signal,software=f
       }
     }
     await Promise.all(Array.from({length:low?2:4},read))
+    let life,traffic,walkers,time=0,lastPose
+    if(set.motion?.length){
+      const {transit,soundstage}=await import('./cinema-traffic.js')
+      traffic=await transit({gl,set,shader,common:head+view,allocate,texture,load:loadMaterial,low,sampler,signal})
+      life=soundstage(set.motion)
+      dispose.push(()=>life.close())
+    }
+    if(quality&&set.people?.length){
+      const {extras}=await import('./cinema-extras.js')
+      walkers=await extras(canvas,set,low,signal)
+    }
     if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('Texture memory')
     const vao=allocate('VertexArray')
     gl.bindVertexArray(vao)
     gl.bindBuffer(gl.ARRAY_BUFFER,allocate('Buffer'))
     const vertices=[],batch=[]
     for(let i=2;i<maps.length;i++){
+      if(cast.has(textures[i]))continue
       const start=vertices.length/13
       for(const row of panels){
         if(row[9]!==i)continue
@@ -300,7 +338,8 @@ export async function streetSpace(canvas,url,{low=false,onLoad,signal,software=f
       off+=n*4
     }
     gl.bindVertexArray(null)
-    let width=0,height=0
+    let width=0,height=0,dusk=0
+    const slope=set.slope||0,[tileX,tileS]=set.repeat||[6.56,8.35]
     function draw(view,width,height,flip){
       const {x,s,y=1.56,heading,pitch,fov}=view
       function aim(p){
@@ -308,7 +347,9 @@ export async function streetSpace(canvas,url,{low=false,onLoad,signal,software=f
         const scale=Math.tan(fov*Math.PI/360)
         gl.uniform2f(p.u('lens'),scale*width/height,scale)
         gl.uniform4f(p.u('aim'),Math.cos(heading),Math.sin(heading),Math.cos(pitch),Math.sin(pitch))
-        gl.uniform3f(p.u('eye'),x,y,s)
+        gl.uniform3f(p.u('eye'),x,y+s*slope,s)
+        gl.uniform1f(p.u('slope'),slope)
+        gl.uniform1f(p.u('dusk'),dusk)
         gl.uniform4fv(p.u('sun'),sun)
         gl.uniform1f(p.u('mirror'),flip?-1:1)
       }
@@ -317,6 +358,7 @@ export async function streetSpace(canvas,url,{low=false,onLoad,signal,software=f
       gl.disable(gl.DEPTH_TEST)
       gl.disable(gl.BLEND)
       aim(earth)
+      gl.uniform2f(earth.u('pavingScale'),tileX,-tileS)
       gl.uniform4fv(earth.u('extent'),floor)
       sampler(earth,'sky',0,maps[0]);sampler(earth,'paving',1,maps[1])
       sampler(earth,'shine',2,flip?maps[0]:reflection.rgb)
@@ -331,9 +373,10 @@ export async function streetSpace(canvas,url,{low=false,onLoad,signal,software=f
         gl.drawArrays(gl.TRIANGLES,start,count)
       }
       gl.bindVertexArray(null)
+      traffic?.(aim,time)
     }
     const sheets=new Map()
-    function compose(layers=[]){
+    function compose(layers=walkers?.(lastPose,time)||[]){
       if(!width||gl.isContextLost())return
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,width,height)
       gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND)
@@ -341,6 +384,7 @@ export async function streetSpace(canvas,url,{low=false,onLoad,signal,software=f
       gl.drawArrays(gl.TRIANGLES,0,3)
       if(!layers.length)return
       people.use()
+      gl.uniform1f(people.u('dusk'),dusk)
       gl.enable(gl.BLEND)
       // Canvas sources are premultiplied. Keep them so, including along
       // sub-pixel hair and wheel spokes, and reuse each upload allocation.
@@ -379,8 +423,9 @@ export async function streetSpace(canvas,url,{low=false,onLoad,signal,software=f
         gl.drawArrays(gl.TRIANGLE_STRIP,0,4)
       }
     }
-    return {set,compose,stop,
+    const world={set,compose,stop,cast,software,crowd:walkers?.crowd,light(n){dusk=Math.max(0,Math.min(1,n))},
       view(pose,w,h){
+        lastPose=pose
         if(w!==width||h!==height){canvas.width=width=w;canvas.height=height=h}
         reflection.bind(Math.max(1,w>>2),Math.max(1,h>>2))
         draw(pose,w,h,true)
@@ -388,6 +433,17 @@ export async function streetSpace(canvas,url,{low=false,onLoad,signal,software=f
         draw(pose,w,h,false)
       }
     }
+    if(traffic||walkers){
+      if(life)world.audio=life.toggle
+      world.animate=(pose,t,w=width,h=height)=>{
+        time=t
+        world.view(pose,w,h)
+        compose()
+        life?.update(pose,t)
+        return true
+      }
+    }
+    return world
   }catch(e){stop();throw e}
 }
 

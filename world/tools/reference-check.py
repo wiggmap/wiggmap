@@ -22,6 +22,9 @@ PUBLISHERS = {
     'kyoto': {'kmtc.jp', 'kyoto-machisen.jp', 'murin-an.jp'},
     'rio-de-janeiro': {'www.riotur.rio', 'www.metrorio.com.br'},
     'bangkok': {'www.tatnews.org', 'www.chaophrayaexpressboat.com'},
+    'lisbon': {'www.visitlisboa.com', 'ovalordotempo.pt', 'www.carris.pt',
+               'www.museusemonumentos.pt', 'ttsl.pt'},
+    'new-york': {'www.nyc.gov', 'www.diningoutnyc.info', 'www.mta.info'},
 }
 
 
@@ -35,7 +38,9 @@ def digest(data):
 
 
 def reviewed(card):
-    payload = json.dumps(card, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+    # A stop is a fictional cue. Keep it separate from the factual review.
+    content = {key: value for key, value in card.items() if key != 'stop'}
+    payload = json.dumps(content, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
     return digest(payload.encode())
 
 
@@ -62,7 +67,7 @@ def numbers(line):
 
 def validate(city, card, record, today):
     key, source = card['id'], card['source']
-    require(set(card) == {'id', 'title', 'text', 'source'} and re.fullmatch('[a-z0-9-]+', key), key)
+    require(set(card) == {'id', 'stop', 'title', 'text', 'source'} and re.fullmatch('[a-z0-9-]+', key), key)
     require(set(source) == {'name', 'url', 'consulted', 'scope'} and source['name'].strip(), key)
     translations(card['title'], key)
     translations(card['text'], key)
@@ -78,14 +83,57 @@ def validate(city, card, record, today):
     for kind in ('page_sha256', 'visible_sha256'):
         require(re.fullmatch('[a-f0-9]{64}', record[kind]), f'{key}: {kind}')
     require(len(record['markers']) >= 2 and all(s.strip() for s in record['markers']), f'{key}: evidence')
+    for field in [card['title'], card['text'], source['scope']]:
+        require(all(numbers(line) == numbers(field['en']) for line in field.values()),
+                f'{key}: inconsistent amounts or dates')
     for line in card['text'].values():
-        require(numbers(line) == numbers(card['text']['en']), f'{key}: inconsistent amounts or dates')
         if key == 'kyoto-tea':
             require(numbers(line) == [1200] and '¥' in line, f'{key}: menu')
         if key == 'bangkok-boat':
             require(numbers(line) == sorted([23, 2026, 23, 32, 32-23])
                     and line.count('THB') == 3, f'{key}: weekday fare calculation')
+        if key == 'new-york-taxi':
+            dollars, cents = divmod(5 * 70, 100)
+            require(numbers(line) == sorted([60, 70, 5, dollars, cents])
+                    and '70 ' in line and 'cent' in line and '60 s' in line and '5 min' in line
+                    and f'{dollars}.{cents:02} USD' in line.replace(',', '.'),
+                    f'{key}: idle meter calculation')
+        if key == 'new-york-cafe':
+            require(numbers(line) == [10, 15] and re.search(r'15 (feet|pieds|pies).*10 (feet|pieds|pies)', line),
+                    f'{key}: sidewalk clearance in feet')
+        if key == 'lisbon-tagus':
+            require(numbers(line) == [10] and '10 min' in line, f'{key}: crossing time')
+        if key == 'lisbon-tram':
+            require('28E' in line and 'R. Poiais S. Bento' in line and 'R. Poço Negros' in line,
+                    f'{key}: CARRIS route and stops')
     require(reviewed(card) == record['reviewed_sha256'], f'{key}: wording or citation changed, re-read source')
+
+
+def check_stops(city, cards, records, route):
+    seen = set()
+    for card in cards:
+        key, stop = card['id'], card['stop']
+        require(type(stop) is int and 0 <= stop < len(route), f'{key}: invalid stop')
+        require(stop not in seen, f'{key}: duplicate stop')
+        seen.add(stop)
+        label = route[stop]['label']
+        translations(label, key)
+        require(label['en'] == records[key]['anchor'], f'{key}: scene anchor changed')
+    require(0 in seen, f'{city}: no opening note')
+    if city in {'lisbon', 'new-york'}:
+        require(len(seen) == len(route), f'{city}: a stop has no note')
+
+
+def check_catalog(facts, catalog):
+    cities = [entry['id'] for entry in catalog]
+    require(len(cities) == len(set(cities)), 'Duplicate city in workshop')
+    require(set(facts) == set(cities) == set(PUBLISHERS),
+            'Mismatch between workshop cities, notes and approved publishers')
+
+
+def authored_route(city):
+    stops = read(WORLD / 'destinations' / f'{city}.json')['stops']
+    return [{'label': {'fr': fr, 'en': en, 'es': es}} for _, _, _, fr, en, es in stops]
 
 
 def workshop(city):
@@ -93,8 +141,6 @@ def workshop(city):
     recipe = WORLD / 'destinations' / f'{city}.json'
     spec, scene = read(recipe), read(folder / 'set.json')
     ledger = read(folder / 'provenance.json')
-    require(ledger['id'] == city and ledger['recipe'] == digest(recipe.read_bytes())
-            and ledger['set'] == digest((folder / 'set.json').read_bytes()), f'{city}: stale scene')
     for item in (spec, scene):
         require(item['id'] == city and item['publication'] == 'blocked'
                 and item['rights'] == 'illustration-review-required', f'{city}: review status')
@@ -103,6 +149,8 @@ def workshop(city):
             require(re.search({'fr': 'ficti', 'en': 'fictional|imaginary', 'es': 'ficti'}[lang],
                               label, re.I), f'{city}: fiction disclosure ({lang})')
     require(spec['notice'] == scene['notice'], f'{city}: notice')
+    require(ledger['id'] == city and ledger['recipe'] == digest(recipe.read_bytes())
+            and ledger['set'] == digest((folder / 'set.json').read_bytes()), f'{city}: stale scene')
     require(set(ledger['inputs']) == set(spec['assets'].values()), f'{city}: provenance')
     files = scene['textures'] + scene['lowTextures']
     require(files == [t['file'] for t in ledger['textures']], f'{city}: coverage')
@@ -111,7 +159,7 @@ def workshop(city):
         file = (base / path).resolve()
         require(file.is_relative_to(MEDIA) and digest(file.read_bytes()) == expected,
                 f'{city}: source material changed ({path})')
-    return len(files)
+    return len(files), scene['route']
 
 
 class VisibleText(HTMLParser):
@@ -160,18 +208,29 @@ def verify_page(key, raw, record, strict):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--notes-only', action='store_true',
+                        help='Review notes against authored stops before rendering scenes. Skips media checks.')
     source = parser.add_mutually_exclusive_group()
     source.add_argument('--snapshots', type=Path)
     source.add_argument('--online', action='store_true')
     args = parser.parse_args()
     facts = read(WORLD / 'references/local-life.json')
     records = read(WORLD / 'tools/reference-register.json')
-    require(set(facts) == set(PUBLISHERS), 'Unexpected or missing destination')
+    if args.notes_only:
+        catalog = [{'id': path.stem} for path in (WORLD / 'destinations').glob('*.json')]
+        print('Editorial review only. Compiled scenes, rights flags and media were not checked.')
+    else:
+        catalog = read(MEDIA / 'workshop/index.json')
+    check_catalog(facts, catalog)
     seen = set()
     today = dt.datetime.now(dt.timezone.utc).date()
     for city, items in facts.items():
         require(items, f'{city}: empty')
-        count = workshop(city)
+        if args.notes_only:
+            route, status = authored_route(city), 'Authored stops.'
+        else:
+            count, route = workshop(city)
+            status = f'{count} local textures. Publication blocked.'
         for card in items:
             key = card['id']
             require(key not in seen and key in records, f'{key}: repeated or unregistered')
@@ -186,7 +245,8 @@ def main():
                 verify_page(key, raw, record, False)
             if args.snapshots:
                 verify_page(key, (args.snapshots / f'{key}.html').read_bytes(), record, True)
-        print(f'{city}: {len(items)} cards × 3 languages, {count} local textures. Publication blocked.')
+        check_stops(city, items, records, route)
+        print(f'{city}: {len(items)} cards × 3 languages. {status}')
     require(seen == set(records), 'Missing card')
     if args.online or args.snapshots:
         print(f'{len(seen)} publisher pages checked against original passage markers.')

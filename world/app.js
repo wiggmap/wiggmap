@@ -1,4 +1,5 @@
 import {departure} from './lib/departure.js'
+import {studies,studioURL} from './lib/cinema-catalog.js'
 import {souvenir} from './lib/kyoto-names.js'
 import {sets,walkable,hasStreet} from './lib/street-places.js'
 import {crossings,crossingsTitle,reliefTitle,withDay} from './lib/crossings.js'
@@ -139,7 +140,7 @@ function menu(){
   const pages=[
     [t('Voyager','Explore','Explorar'),[
       ['globe','earth',n.globe,t('Explorer un pays, entrer en ville','Explore a country, step into a city','Explorar un país, entrar en la ciudad')],
-      ['cinema','images',t('Dans les rues','In the streets','En las calles'),t('Kyoto et Rio en images','Kyoto and Rio in pictures','Kioto y Río en imágenes')],
+      ['cinema','images',t('Dans les rues','In the streets','En las calles'),t('Marcher en 3D ou à 360°','Walk in 3D or 360°','Paseos en 3D o 360°')],
       ['stories','book-open',storiesTitle,t('Les lieux par le récit','Places through stories','Lugares y relatos')]
     ]],
     [t('Se projeter','Plan a move','Imaginar mi vida'),[
@@ -459,6 +460,21 @@ document.addEventListener('click',e=>{
       `<button data-visit-city="${k}"><img width="112" height="66" src="media/cinema/${k==='kyoto'?'kyoto-lane-sm':k==='bangkok'?'bangkok-river':'rio-beach-sm'}.webp" alt="">${esc(db[k].name)} ${icon('arrow-right')}</button>`).join('')}</div>`)
     $$('[data-visit-city]',modal).forEach(b=>b.onclick=()=>go(voices?'community':'place',b.dataset.visitCity,false,
       voices?{topic:'tuesday'}:{scene:film?'street':'trial'}))
+    if(film){
+      const list=$('.menu-places',modal)
+      studies().then(items=>{
+        if(!list?.isConnected)return
+        for(const {id,title} of items){
+          if(!db[id]||cities.includes(id))continue
+          const button=document.createElement('button')
+          button.dataset.workshop=id
+          button.innerHTML=`<img width="112" height="66" src="media/workshop/${id}/panorama/cover.webp" alt="">${esc(db[id].name)} ${icon('arrow-right')}`
+          button.title=title[lang]
+          button.onclick=()=>location.assign(studioURL(id,lang))
+          list.append(button)
+        }
+      })
+    }
     return
   }
   if(nav==='walk'){

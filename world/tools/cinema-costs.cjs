@@ -43,7 +43,15 @@ function district(id){
     return {transferB:manifest.length+bytes,pixels,textureMiB:round(gpu/2**20)}
   }
   const full=level(set.textures),low=level(set.lowTextures)
-  return {id,panels:set.panels.length,full,low,reads:1+set.textures.length,writes:2+ledger.textures.length,
+  // Runtime overlays and the static fallback have different sharing rules.
+  // Keep them itemised rather than multiplying a common actor sheet per city.
+  const overlays=low=>{
+    const files=[...new Set((set.motion||[]).map(m=>'transit/'+(low?'low/':'')+m.kind))]
+    if(set.people?.length)files.push('kyoto/crossing/friends','transit/strap','transit/passers')
+    return sum(files,file=>fs.statSync(path.join(workshop,'../'+file+'.webp')).size)
+  }
+  const supplements={fullB:overlays(false),lowB:overlays(true)}
+  return {id,panels:set.panels.length,full,low,supplements,reads:1+set.textures.length,writes:2+ledger.textures.length,
     storageB:full.transferB+low.transferB-manifest.length+record.length}
 }
 function plan(templates,districts){

@@ -8,6 +8,7 @@ import {vista,family} from './vista.js'
 import {reliefTitle,withDay} from './crossings.js'
 import {moveIn,arrivalTitle} from './move-in.js'
 import {evenings} from './after-work.js'
+import {studies,studioURL} from './cinema-catalog.js'
 const shared=t('Vies parallèles','Parallel lives','Vidas paralelas')
 const chartLabels={
   salary:n.salary,rent:n.rent,sun:n.sun,crime:n.crime,coffee:t('Café','Coffee','Café'),meal:t('Repas','Meal','Comida'),
@@ -132,6 +133,18 @@ export function dossier({stage,current:p,go,popup,notify}){
         <div id="facts"></div></div>
     </section></article>`
   $('.atlas-spread').append($('#system'))
+  if(p.zone&&!hasStreet(p.id)){
+    const gates=$('.atlas-gates',stage)
+    studies().then(items=>{
+      const row=items.find(n=>n.id===p.id)
+      if(!row||!gates?.isConnected)return
+      const visit=document.createElement('a')
+      visit.className='pill street-entry'
+      visit.href=studioURL(row.id,lang)
+      visit.innerHTML=icon('navigation',17)+esc(t('Balade 3D','3D walk','Paseo 3D')+' · '+row.title[lang])
+      gates.prepend(visit)
+    })
+  }
   // Preserve the selected date for both the regional map and city strip.
   $('.atlas-spread').onclick=e=>{
     const city=e.target.closest('button[data-open]')

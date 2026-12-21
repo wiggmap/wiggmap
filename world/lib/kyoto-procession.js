@@ -151,5 +151,5 @@ export function tangentMatrix(w,h,pose,view,figure){
     return [w*.5*depth+focus*right,h*.5*depth-focus*(cp*y-sp*along),0,depth]
   }
   return [...ray(1/scale,0,0),...ray(0,-1/scale,0),0,0,1,0,
-    ...ray(-.5*box[2]/scale,ground/scale-1.56,view.depth)]
+    ...ray(-.5*box[2]/scale,ground/scale-(pose.y??1.56),view.depth)]
 }

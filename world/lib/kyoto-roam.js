@@ -1,5 +1,5 @@
 import {byId,nearest,norm,bearing,distance,towards,allowed} from './kyoto-plan.js'
-import {joystick,stride} from './cinema-drive.js'
+import {joystick,stride,corridors,floorRise} from './cinema-drive.js'
 import {lens} from './lens.js'
 import {kyotoSound} from './kyoto-sound.js'
 import {closestPlate,lightLens,lift} from './kyoto-light.js'
@@ -56,8 +56,16 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
     if(tween)tween=null
     wake()
   })
-  const inStreet=p=>freeStreet&&places.includes(p.id)
-  const anchor=()=>byId[places[clamp(Math.round((20-pose.z)/4),0,places.length-1)]]
+  let routes=bounds
+  const inStreet=p=>freeStreet&&(places.includes(p.id)||p.area==='tea')
+  const anchor=()=>{
+    for(const r of space?.set.rooms||[]){
+      if(pose.x*Math.sign(r.threshold)<=bounds.x[1])continue
+      const door=byId[r.via],seat=byId[r.id]
+      return distance(pose,seat)<distance(pose,door)?seat:door
+    }
+    return byId[places[clamp(Math.round((20-pose.z)/4),0,places.length-1)]]
+  }
   function follow(){
     const next=anchor()
     if(next!==at)visit(next)
@@ -77,7 +85,7 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
   }
   function circle(kind='walker'){
     if(orbit){unhook();return}
-    if(!live||locked||loading)return
+    if(!live||locked||loading||Math.abs(pose.x)>bounds.x[1])return
     const pair=kind!=='walker'
     let a=subject(pair)
     if(!a||a.s>40-a.rs||Math.hypot(a.x-pose.x,a.s-20+pose.z)>14){
@@ -163,7 +171,7 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
     stick.hidden=!live
     if(live){
       light.suspend()
-      actors.enter(p.id,atlas,space.compose)
+      actors.enter(p.id,atlas,space.compose,space.cast)
       drawStreet(p,false)
     }else{
       clearTimeout(settle);unhook();pad.reset()
@@ -176,6 +184,7 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
     if(!live||!w||!h)return
     const budget=moving?(hardware?(lite()?408000:1080000):164000):(lite()?945000:2150000)
     const scale=Math.min(devicePixelRatio,1.8,Math.sqrt(budget/(w*h)))
+    pose.y=1.56+floorRise(pose.x,20-pose.z,space.set.rooms)
     space.view({...pose,s:20-pose.z},Math.ceil(w*scale),Math.ceil(h*scale))
     actors.ground(p.id,pose,moving)
     ground.dataset.ready='true'
@@ -217,10 +226,12 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
       if(!here||token!==generation)return
       const images=set.actors()
       const prepared=await streetSpace(ground,'media/kyoto/free/set.json',{
-        low:lite()||surface.clientWidth<720,signal:events.signal,onLoad,software:!hardware})
+        low:lite()||surface.clientWidth<720,signal:events.signal,onLoad,software:!hardware,
+        performers:['tea-service.webp']})
       atlas=await images
       if(!here||token!==generation){prepared.stop();return}
       space=prepared
+      routes=corridors(bounds,space.set.rooms)
       if(!atlas)throw Error('Texture:cast')
       if(ground.getContext('webgl2').isContextLost())throw Error('WebGLContextLost')
       bind(ground,'webglcontextlost',()=>{if(token===generation&&here)recover('context')})
@@ -403,7 +414,13 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
       const swing=Math.abs(delta)<.7854?0:delta
       if(live&&inStreet(to)&&!motion.matches){
         const pivot=Math.min(.76,Math.abs(swing)*.31)
-        tween={to,from:{...pose},delta:swing,elapsed:0,pivot,duration:pivot+clamp(dist*.31,.58,1.8),street:true}
+        // A diagonal shortcut from beside the shop could clip a jamb. Lead
+        // through the centre of the opening before entering the next zone.
+        const crossing=at.area!==to.area&&(at.area==='tea'||to.area==='tea')
+        const via=crossing&&Math.abs(to.z-pose.z)>.1?
+          {x:Math.min(-1.85,Math.max(-2.31,pose.x)),z:to.z}:null
+        const length=via?distance(pose,via)+distance(via,to):dist
+        tween={to,via,from:{...pose},delta:swing,elapsed:0,pivot,duration:pivot+clamp(length*.31,.58,2.4),street:true}
         wake()
       }else if(live||inStreet(to)||motion.matches)jump(to,pose.heading+swing,motion.matches)
       else track(to,swing,back)
@@ -478,10 +495,10 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
       if(orbit)return arc(dt,spin+side)
       if(spin||tilt)look(spin*dt*1.72,tilt*dt)
       if(!move&&!side&&!pad.y)return false
-      const next=stride({...pose,s:20-pose.z},side,move+pad.y,dt*3.1,bounds,actors.crowd())
+      const next=stride({...pose,s:20-pose.z},side,move+pad.y,dt*(pose.x<-2.3?1.64:3.1),routes,actors.crowd())
       if(Math.abs(next.x)>=bounds.x[1]&&move+pad.y>.6&&Math.sin(pose.heading)*next.x>1.8){
         const exit=towards(at,pose.heading)
-        if(exit&&exit.x&&Math.abs(pose.z-exit.z)<1.36){walk(exit);return false}
+        if(exit&&exit.x&&!inStreet(exit)&&Math.abs(pose.z-exit.z)<1.36){walk(exit);return false}
       }
       if(pose.x===next.x&&20-pose.z===next.s)return false
       pose.x=next.x;pose.z=20-next.s
