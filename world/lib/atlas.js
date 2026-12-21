@@ -3,6 +3,7 @@
 import {$,t,icon,esc,names as n,db,cities,countries,parent,saved,mark,byValue,lang} from './catalog.js'
 import {citation,latest,label,signal,ref,missing} from './facts.js'
 import {sets,walkable,hasStreet} from './street-places.js'
+import {isReal,realityFlight,realCities} from './reality-cities.js'
 
 const previous=t('Lieu précédent','Previous place','Lugar anterior')
 const next=t('Lieu suivant','Next place','Lugar siguiente')
@@ -46,6 +47,7 @@ export function atlas({stage,earth,current,go,search,popup,repin,setLayer,metric
     const url=new URL(location.href)
     url.searchParams.set('id',place.id)
     if(k)url.searchParams.set('pose','stat-'+k)
+    else if(mode==='photos')url.searchParams.set('pose','photos')
     else url.searchParams.delete('pose')
     history.replaceState(history.state,'',url)
   }
@@ -88,20 +90,22 @@ export function atlas({stage,earth,current,go,search,popup,repin,setLayer,metric
     const p=place,home=parent(p),possible=hasStreet(p.id)
     const walk=p.children.find(c=>hasStreet(c.id))
     const local=possible?p:walk
-    const caption=possible?stop:p.parent?t('Carnet de ville','City guide','Guía de la ciudad'):n.country
+    const caption=mode==='photos'?t('Rues photographiées','Street photography','Calles fotografiadas'):possible?stop:p.parent?t('Carnet de ville','City guide','Guía de la ciudad'):n.country
     const primary=p.id==='bangkok'?['day',n.live,'sunrise',p]:local?['street',possible?access:t('Entrer à','Enter','Entrar en')+' '+esc(local.name),'navigation',local]:
       p.children.length?['cities',allCities+' · '+p.children.length,'map-pin',p]:
       ['read',n.open,'arrow-up-right',p]
     const secondary=primary[0]==='read'?['map',p.parent?t('Relief','Terrain','Relieve'):territory,'mountain-snow']:
       ['read',t('Le guide','Guide','La guía'),'book-open']
     const detail=p.parent?`<button data-atlas="country">${esc(home.name)} ${icon('chevron-up',14)}</button>`:''
+    const reality=mode==='photos'&&isReal(p.id)
     return `<div class="atlas-copy" aria-live="polite">
       <div class="atlas-kicker">${caption}${detail}</div>
       <h1><button data-open="${p.id}" style="--letters:${nameSize(p)}">${esc(p.name)}${icon('arrow-up-right',25)}</button></h1>
       ${tips[p.id]?`<p>${tips[p.id]}</p>`:''}
       </div>
       <div class="atlas-cta">
-        <button class="cta" data-atlas="${primary[0]}" data-dest="${primary[3].id}">${icon(primary[2],17)}${primary[1]}</button>
+        ${isReal(p.id)?`<a class="${reality?'cta':'pill'}" data-reality="${p.id}" href="${esc(realityFlight(p.id,lang))}">Reality 360°</a>`:''}
+        <button class="${reality?'pill':'cta'}" data-atlas="${primary[0]}" data-dest="${primary[3].id}">${icon(primary[2],17)}${primary[1]}</button>
         <button class="pill" data-atlas="${secondary[0]}">${icon(secondary[2],17)}${secondary[1]}</button>
       </div>
       <div class="atlas-browse">
@@ -168,7 +172,8 @@ export function atlas({stage,earth,current,go,search,popup,repin,setLayer,metric
       place=parent(place)
       pool=countries.filter(c=>Number.isFinite(latest(c,k))).sort((a,b)=>rankOrder(k,a,b))
     }else{
-      pool=mode==='saved'?[...saved].map(id=>db[id]):mode==='walk'?walkable.map(id=>db[id]):base
+      pool=mode==='photos'?Object.keys(realCities).map(id=>db[id]):
+        mode==='saved'?[...saved].map(id=>db[id]):mode==='walk'?walkable.map(id=>db[id]):base
       if(!pool.length){mode='natural';pool=base}
       if(mode!=='natural'&&!pool.includes(place))place=pool.find(c=>c.parent===place.id)||pool[0]
     }
@@ -190,6 +195,12 @@ export function atlas({stage,earth,current,go,search,popup,repin,setLayer,metric
     else select(point)
   }
   root.onclick=e=>{
+    const street=e.target.closest('a[data-reality]')
+    if(street&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey){
+      e.preventDefault()
+      go('globe',street.dataset.reality,false,{pose:'reality'})
+      return
+    }
     const {atlas:key,dest,action}=e.target.closest('button')?.dataset||{}
     if(action==='save'&&mode==='saved'){
       // The app handles the bookmark on the document during this click.

@@ -1,4 +1,5 @@
 import {icons} from './icons.js'
+import {isReal,realityURL} from './reality-cities.js'
 import {budgets,room,kyotoStops} from './studio-room.js'
 
 const query=new URLSearchParams(location.search)
@@ -206,6 +207,11 @@ async function setupJournal(){
     updateWalk()
   }
   else $('#walk').remove()
+  if(isReal(city)){
+    const real=add($('#links'),'a','Reality · '+t('Photos de rue','Street photography','Fotos de calle'))
+    real.href=realityURL(city,lang)
+    icon(real,'images')
+  }
   for(const [view,glyph,title] of tools){
     const a=add($('#links'),'a',title)
     a.href='./?lang='+lang+'&view='+view+'&id='+city

@@ -53,7 +53,7 @@ function earthReady(host){
   })
 }
 
-export async function flyin({scene,current:p,earth,enter}){
+export async function flyin({scene,current:p,earth,enter,reality=false}){
   const country=parent(p),rio=p.id==='rio-de-janeiro'
   const lite=new URLSearchParams(location.search).has('lite')
   const lean=lite||innerWidth<700||navigator.connection?.saveData
@@ -218,7 +218,7 @@ export async function flyin({scene,current:p,earth,enter}){
     const elapsed=now-prev
     if(elapsed>=timing){
       prev=now
-      draw(progress+Math.min(elapsed,160)/duration,false,now)
+      draw(progress+Math.min(elapsed,160)/(reality?6500:duration),false,now)
       if(progress>=1){stop();enter();return}
     }
     frame=requestAnimationFrame(tick)

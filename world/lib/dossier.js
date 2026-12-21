@@ -9,6 +9,7 @@ import {reliefTitle,withDay} from './crossings.js'
 import {moveIn,arrivalTitle} from './move-in.js'
 import {evenings} from './after-work.js'
 import {studies,studioURL} from './cinema-catalog.js'
+import {isReal,realityURL} from './reality-cities.js'
 const shared=t('Vies parallèles','Parallel lives','Vidas paralelas')
 const chartLabels={
   salary:n.salary,rent:n.rent,sun:n.sun,crime:n.crime,coffee:t('Café','Coffee','Café'),meal:t('Repas','Meal','Comida'),
@@ -122,6 +123,7 @@ export function dossier({stage,current:p,go,popup,notify}){
     <header id="vista" tabindex="-1"></header>
     <section class="atlas-spread" data-atlas="${family(p)}" tabindex="-1">
       <div class="atlas-intro"><header id="atlas-head"></header><div class="atlas-gates">
+        ${isReal(p.id)?`<a class="pill" data-reality="${p.id}" href="${esc(realityURL(p.id,lang))}">${icon('images',17)} Reality · 360°</a>`:''}
         ${hasStreet(p.id)?`<button class="pill street-entry" data-street="${p.id}">${icon('navigation',17)} ${t('Entrer dans','Step into','Entrar en')} ${sets[p.id].name}</button>`:''}
         <div class="flex pair"><button class="cta" data-nav="compare">${icon('scale',18)}${n.compare}</button>
         <button class="pill" data-nav="community">${icon('users-round',18)}Connect</button></div>

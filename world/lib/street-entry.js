@@ -1,4 +1,12 @@
-import {$,db,parent,esc,t,icon} from './catalog.js'
+import {$,db,parent,esc,t,icon,lang} from './catalog.js'
+import {realCities,realityFlight,realityURL} from './reality-cities.js'
+
+export function photoFlights(){
+  return `<section><h3>Reality · ${t('Rues photographiées','Street photography','Calles fotografiadas')}</h3>
+    <div class="flex" style="flex-wrap:wrap">${Object.entries(realCities).map(([id,name])=>
+      `<a href="${esc(realityFlight(id,lang))}" class="pill" data-reality="${id}">${icon('navigation',15)} ${esc(name[lang])}</a>`).join('')}</div>
+    </section><h3>${t('Cinéma · Décors illustrés','Cinema · Illustrated scenes','Cine · Escenarios ilustrados')}</h3>`
+}
 
 import {sets,walkable as ids,hasStreet} from './street-places.js'
 export const supported=p=>hasStreet(p?.id)
@@ -24,6 +32,7 @@ export function streetEntry(container,p,popup,go,global=false){
       <p>${t('Descends depuis l’espace ou commence dans la rue. Les scènes illustrées par IA et les archives sont signalées séparément.',
       'Descend from space or start in the street. AI illustrations and archival material are labelled separately.',
       'Desciende desde el espacio o empieza en la calle. Las ilustraciones de IA y los archivos se identifican por separado.')}</p>
+      ${global?photoFlights():''}
       ${choices.map(city=>`<section class="street-choice">
         <img alt="" src="media/cinema/${sets[city.id].cover}.webp">
         <div><small>${esc(parent(city).name)}</small><h3>${esc(city.name)}</h3></div>
@@ -41,7 +50,7 @@ export function streetEntry(container,p,popup,go,global=false){
   }
 }
 
-export function approach({stage,current,earth,go}){
+export function approach({stage,current,earth,go,reality=false}){
   cancelAnimationFrame(earth.frame)
   const system=$('#system'),old=earth.actions.draw
   const {layer,borders,time}=earth
@@ -55,12 +64,13 @@ export function approach({stage,current,earth,go}){
       <button class="pill" data-air="return">${icon('arrow-left',17)}${t('Globe','Globe','Globo')}</button>
       <button class="cta" data-air="skip">${skipLabel}${icon('arrow-right',17)}</button>
     </div>
-    <div class="fly-title"><span class="eyebrow">${flightLabel}</span><h1>${esc(current.name)}</h1></div>
+    <div class="fly-title"><span class="eyebrow">${reality?'WiggMap Reality':flightLabel}</span><h1>${esc(current.name)}</h1></div>
   </section>`
   const scene=$('#flyin')
   let dispose,ended=false
   const enter=()=>{
     if(ended)return
+    if(reality){location.replace(realityURL(current.id,lang));return}
     history.replaceState({...history.state,landed:current.id},'',location.href)
     walk(go,current)
   }
@@ -68,7 +78,7 @@ export function approach({stage,current,earth,go}){
   $('[data-air=return]',scene).onclick=()=>go('globe',current.id,true)
   import('./flyin.js').then(async({flyin})=>{
     if(ended)return
-    dispose=await flyin({scene,current,earth,enter})
+    dispose=await flyin({scene,current,earth,enter,reality})
     if(ended)dispose?.()
   }).catch(()=>{
     if(ended)return

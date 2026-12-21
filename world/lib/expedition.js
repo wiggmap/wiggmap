@@ -1,5 +1,6 @@
 import {$,t,icon,esc,photo,names as n,lang,db,parent,cities,fmt,byValue} from './catalog.js'
 import {approach,streetEntry,supported} from './street-entry.js'
+import {isReal} from './reality-cities.js'
 import {atlas} from './atlas.js'
 import {climate,citation,numeric} from './facts.js'
 import {arc,along,distance,reduce} from './planet.js'
@@ -254,6 +255,9 @@ function surfaceGate({stage,earth,current,target,search,popup,go,share,here}){
 }
 
 export function expedition({stage,earth,current,target,search,popup,go,share,repin,setLayer,metric,initialMode}){
+  if(isReal(current?.id)&&!target&&new URLSearchParams(location.search).get('pose')==='reality'){
+    return approach({stage,current,earth,go,reality:true})
+  }
   if(supported(current)&&!target&&new URLSearchParams(location.search).get('pose')==='flyin'){
     return approach({stage,current,earth,go})
   }

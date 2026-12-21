@@ -1,5 +1,7 @@
 import {departure} from './lib/departure.js'
 import {studies,studioURL} from './lib/cinema-catalog.js'
+import {photoFlights} from './lib/street-entry.js'
+import {realCities} from './lib/reality-cities.js'
 import {souvenir} from './lib/kyoto-names.js'
 import {sets,walkable,hasStreet} from './lib/street-places.js'
 import {crossings,crossingsTitle,reliefTitle,withDay} from './lib/crossings.js'
@@ -456,7 +458,7 @@ document.addEventListener('click',e=>{
     const film=nav==='cinema',voices=nav==='tuesdays'
     const cities=film?walkable:[...walkable,'bangkok']
     if(voices&&current?.zone){go('community',current.id,false,{topic:'tuesday'});return}
-    popup($('span',el).firstChild.textContent,`<div class="menu-places">${cities.map(k=>
+    popup($('span',el).firstChild.textContent,`${film?photoFlights():''}<div class="menu-places">${cities.map(k=>
       `<button data-visit-city="${k}"><img width="112" height="66" src="media/cinema/${k==='kyoto'?'kyoto-lane-sm':k==='bangkok'?'bangkok-river':'rio-beach-sm'}.webp" alt="">${esc(db[k].name)} ${icon('arrow-right')}</button>`).join('')}</div>`)
     $$('[data-visit-city]',modal).forEach(b=>b.onclick=()=>go(voices?'community':'place',b.dataset.visitCity,false,
       voices?{topic:'tuesday'}:{scene:film?'street':'trial'}))
@@ -563,7 +565,8 @@ function layers(){
   </button>`
   popup(n.layers,`<div class="atlas-layers stack">
     <div class="wrap"><button data-layer="natural" aria-pressed="${mode==='natural'}" class="chip">${icon('earth',17)}${layerLabels.natural}</button>
-      ${atlas?`<button data-layer="walk" aria-pressed="${mode==='walk'}" class="chip">${icon('navigation',17)}${t('Visites immersives','Immersive visits','Visitas inmersivas')} · ${walkable.length}</button>
+      ${atlas?`<button data-layer="photos" aria-pressed="${mode==='photos'}" class="chip">${icon('images',17)} Reality 360° · ${Object.keys(realCities).length}</button>
+      <button data-layer="walk" aria-pressed="${mode==='walk'}" class="chip">${icon('navigation',17)}${t('Visites immersives','Immersive visits','Visitas inmersivas')} · ${walkable.length}</button>
       ${saved.size?`<button data-layer="saved" aria-pressed="${mode==='saved'}" class="chip">${icon('bookmark',16)}${n.saved} · ${saved.size}</button>`:''}`:''}</div>
     <label class="spread">${t('Frontières','Borders','Fronteras')}<input type="checkbox" id="borders" ${earth.borders?'checked':''}></label>
     <div class="atlas-indicators">
@@ -583,7 +586,7 @@ function layers(){
     <button class="cta" data-action="close">${n.globe} ${icon('arrow-right')}</button></div>`)
   $$('[data-layer]').forEach(b=>b.onclick=()=>{
     const k=b.dataset.layer
-    filter=['natural','walk','saved'].includes(k)?'':k
+    filter=['natural','walk','photos','saved'].includes(k)?'':k
     modal.close()
     atlas?.change(filter,filter?'natural':k)
     updateMap()
@@ -634,7 +637,7 @@ function globe(){
     endExpedition.atlas.change(k)
     updateMap()
   }
-  endExpedition=expedition({stage,earth,current,target,search,popup,notify,go,share,repin,setLayer,metric:filter})
+  endExpedition=expedition({stage,earth,current,target,search,popup,notify,go,share,repin,setLayer,metric:filter,initialMode:pose==='photos'?'photos':'natural'})
   if($('#legend'))updateMap()
 }
 function updateMap(){

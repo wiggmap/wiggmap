@@ -1,0 +1,99 @@
+import {offset,rad} from './reality-route.js'
+
+// Orthographic neighbourhood map. Only paths between reviewed captures are
+// interactive. Cartographic streets are context, never a promise of imagery.
+export function plan(canvas,data,layer,choose){
+  const origin=data.nodes[0]
+  const relative=(lon,lat)=>offset(origin,{lon,lat})
+  const pts=data.nodes.map(({lon,lat})=>relative(lon,lat))
+  const strokes=layer.lines.map(([kind,coords,name])=>[kind,coords.map(c=>relative(...c)),name])
+  const base=document.createElement('canvas'),s=base.getContext('2d')
+  const ctx=canvas.getContext('2d')
+  let points=[],scale=1,W,H,D,state
+  const mini=!choose
+  function redraw(){
+    if(!state||!canvas.clientWidth)return
+    const {index,yaw,goal,route}=state
+    const w=canvas.clientWidth,h=canvas.clientHeight
+    const rebuild=!points.length||w!==W||h!==H||state.last!==index&&mini
+    if(rebuild){
+      W=w;H=h;D=Math.min(2,devicePixelRatio)
+      base.width=canvas.width=W*D;base.height=canvas.height=H*D
+      s.setTransform(D,0,0,D,0,0)
+      ctx.setTransform(D,0,0,D,0,0)
+      const xs=pts.map(n=>n.x),ys=pts.map(n=>n.y)
+      const a=Math.min(...xs),b=Math.max(...xs),c=Math.min(...ys),d=Math.max(...ys)
+      const center=mini?pts[index]:{x:(a+b)/2,y:(c+d)/2}
+      scale=mini?Math.min(w,h)/Math.max(58,Math.min(132,Math.hypot(b-a,d-c))):Math.min((w-52)/Math.max(35,b-a),(h-68)/Math.max(35,d-c))
+      const xy=p=>[w/2+(p.x-center.x)*scale,h/2-(p.y-center.y)*scale]
+      points=pts.map(xy)
+      s.fillStyle='#132933';s.fillRect(0,0,w,h)
+      s.lineJoin=s.lineCap='round'
+      const colors={water:'#205670',park:'#1d453a',building:'#27404a',avenue:'#586969',street:'#475c63',foot:'#48646a'}
+      for(const type of Object.keys(colors)){
+        const width={avenue:8,street:4,foot:1.55}[type]
+        s.fillStyle=s.strokeStyle=colors[type]
+        s.lineWidth=Math.max(.65,(width||1)*scale)
+        for(const [kind,path] of strokes){
+          if(type!==kind)continue
+          s.beginPath()
+          for(const pt of path)s.lineTo(...xy(pt))
+          if(width)s.stroke()
+          else s.fill()
+        }
+      }
+      if(!mini){
+        const used=new Set()
+        s.textAlign='center';s.font='500 11px DM, sans-serif'
+        for(const [kind,path,name] of strokes){
+          if(!name||used.has(name)||!['avenue','street'].includes(kind))continue
+          const [x,y]=xy(path[0]),[u,v]=xy(path.at(-1)),a=(x+u)/2,b=(y+v)/2
+          if(a<35||a>w-35||b<15||b>h-15||Math.hypot(u-x,v-y)<s.measureText(name).width+18)continue
+          if(points.some(([x,y])=>Math.hypot(x-a,y-b)<50))continue
+          s.save();s.translate(a,b);s.rotate(Math.atan((v-y)/(u-x)))
+          s.fillStyle='#dee5e5';s.fillText(name,0,-5);s.restore()
+          used.add(name)
+          if(used.size>=7)break
+        }
+      }
+      s.strokeStyle='#89b8b2';s.lineWidth=2
+      for(const [a,b] of data.edges){
+        s.beginPath();s.moveTo(...points[a]);s.lineTo(...points[b]);s.stroke()
+      }
+    }
+    state.last=index
+    ctx.drawImage(base,0,0,w,h)
+    if(route.length){
+      ctx.beginPath();ctx.moveTo(...points[index]);for(const i of route)ctx.lineTo(...points[i])
+      ctx.strokeStyle='#ffcb79';ctx.lineWidth=3;ctx.stroke()
+    }
+    for(const [i,[x,y]] of points.entries()){
+      const goalHere=i===goal
+      ctx.fillStyle=goalHere?'#ffd796':'#a0f4e3'
+      ctx.strokeStyle='#10242b';ctx.lineWidth=1.5
+      ctx.beginPath();ctx.arc(x,y,goalHere?8:mini?2.7:5,0,7);ctx.fill();ctx.stroke()
+    }
+    ctx.save()
+    ctx.translate(...points[index]);ctx.rotate(yaw*rad)
+    const length=mini?36:55
+    const g=ctx.createRadialGradient(0,0,0,0,0,length)
+    g.addColorStop(0,'#83ffddc9');g.addColorStop(1,'#83ffdd10')
+    ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,length,-2.36,-.78);ctx.fill()
+    ctx.fillStyle='#fff';ctx.strokeStyle='#10242b';ctx.lineWidth=2.2
+    ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(8,9);ctx.lineTo(0,6);ctx.lineTo(-8,9);ctx.closePath();ctx.stroke();ctx.fill()
+    ctx.restore()
+    if(!mini){
+      const meters=[100,50,20,10,5,1].find(m=>m*scale<84)
+      ctx.font='600 11px DM,sans-serif';ctx.fillStyle='#fff'
+      ctx.fillText(meters+' m',14,h-21);ctx.fillRect(14,h-15,meters*scale,2)
+      ctx.fillText('N',w-23,24);ctx.fillRect(w-20,29,1,13)
+    }
+  }
+  if(choose)canvas.onclick=e=>{
+    const distance=i=>Math.hypot(points[i][0]-e.offsetX,points[i][1]-e.offsetY)
+    choose(points.reduce((best,p,i)=>distance(i)<distance(best)?i:best,0))
+  }
+  const obs=new ResizeObserver(redraw)
+  obs.observe(canvas)
+  return {update(index,yaw,goal,route=[]){state={index,yaw,goal,route,last:state?.last};redraw()},stop(){obs.disconnect()}}
+}
