@@ -128,6 +128,28 @@ async function textures(ctx){
   }else{
     await add('sign',svg(144,248,'<rect width="144" height="248" rx="12" fill="#ffc14a"/><rect x="11" y="11" width="122" height="226" rx="5" fill="#1a3842"/><path stroke="#fff9cd" stroke-width="8" fill="none" d="M36 197L59 159M109 197L85 159M47 64H97Q108 64 108 76V147H36V76Q36 64 47 64ZM36 110H108M65 64L85 37H54"/><circle cx="72" cy="129" r="9" fill="#fff9cd"/>'))
   }
+  if(transit.kind==='tram'){
+    await add('vista',await azulejos(input,ctx.raster))
+    // A cutout arch frames the mouth of the railway tunnel. Its crown
+    // clears both the roof of the tram and the suspended contact wire.
+    const arch='M0 0H646V520H425V232A191 191 0 0 0 43 232V520H0Z'
+    const masonry=Array.from({length:19},(_,i)=>
+      '<path d="M43 232H11L12 198L45 202Z" fill="'+['#aa9f83','#ccba9c','#cdc2ad'][i%3]+'" stroke="#615a4d" stroke-width="2" transform="rotate('+(i*180/19)+' 234 232)"/>').join('')
+    await add('arch',svg(646,520,'<path d="'+arch+'" fill="#afa08d"/><path d="M26 520V232M442 520V232" stroke="#dac4a4" stroke-width="30"/>'+masonry+'<path d="M433 215H646M433 229H646M0 215H40M0 229H40M0 37H646" stroke="#746355" stroke-width="8"/>'))
+  }else{
+    await add('brass',material([196,146,81]))
+    await add('slabs',ctx.raster(640,512,(x,y)=>{
+      const u=x/96,v=y/94
+      const stone=(ctx.noise(floor(u),floor(v))-.5)*17
+      const c=(min(fract(u),fract(v))<.021?47:101)+stone+31*(ctx.noise(x,y)-.5)
+      return [c*.99,c,c*1.04]
+    }))
+    const dots=Array.from({length:28},(_,i)=>'<circle cx="'+(15+i*29)+'" cy="33" r="6" fill="#ffffcd"/>').join('')
+    await add('bulbs',svg(812,146,'<rect width="812" height="146" fill="#382726"/>'+dots+'<g transform="translate(0 79)">'+dots+'</g><path fill="none" stroke="#eec179" stroke-width="4" d="M0 74h355l49 -23 49 23h359 M355 74l49 23 49 -23"/>'))
+    const grid=Array.from({length:16},(_,i)=>'<path d="M'+64*i+' 128V0L'+64*(i+1)+' 128" fill="none" stroke="#2b3437" stroke-width="7"/>').join('')
+    await add('girder',svg(1024,128,grid))
+    await add('ties',svg(256,627,Array.from({length:5},(_,i)=>'<rect x="'+(51*i)+'" width="38" height="627" fill="#3c4444"/>').join('')))
+  }
   await furnish(add,ctx)
   await add('plant',sharp(input.plant).resize(512).modulate({brightness:.91,saturation:.9}))
   await add('bulb',bulb())
@@ -165,8 +187,13 @@ function block(g,scene,bank){
     const lip=front-.26*side
     const z0=s-step/2
     const roof=n*floorH+shopH
-    plane('shop-'+id,front,s,-.034,step,shopH+.034,light,1)
-    if(screens.includes(j)){
+    const store=scene.store,open=store&&abs(front-store.x)<.001&&abs(s-store.s)<.001
+    if(open){
+      assert(abs(step-store.width)<.001&&abs(shopH-.083-store.height)<.001)
+      // Interior owns the complete opening. No painted facade or cross-sill.
+      face('base',[front,store.height,z0],[0,0,step],[-side*1.42,0,0],.79)
+    }else plane('shop-'+id,front,s,-.034,step,shopH+.034,light,1)
+    if(!open&&screens.includes(j)){
       plane('shutter',front-side*.04,s,.066,step*.82,shopH*.763,.78*light,1)
       for(let i=0;i<=4;i++)plane('metal',front-side*.062,s+(i-2)*step*.211,.005,.041,shopH*.761,.83)
       box('metal',front-side*.07,s,.05,.083,step*.846,.129)
@@ -194,9 +221,9 @@ function block(g,scene,bank){
     }
     plane('base',lip,s,roof-.13,step,.25,.71)
     face('metal',[front,roof-.14,z0],[0,0,step],[-side*.26,0,0],.67)
-    plane('base',front-side*.16,s,.01,step,.103,light)
-    face('trim',[front,.11,z0],[0,0,step],[-side*.236,0,0],.85)
-    if(canopies.includes(j)){
+    if(!open)plane('base',front-side*.16,s,.01,step,.103,light)
+    if(!open)face('trim',[front,.11,z0],[0,0,step],[-side*.236,0,0],.85)
+    if(!open&&canopies.includes(j)){
       const depth=1.46,at=front-side*depth
       const y=shopH-.319,w=step*.906
       face('cloth',[front,y,s-w/2],[0,0,w],[-side*depth,-.501,0],.96)
@@ -255,6 +282,103 @@ async function furnish(add,ctx){
     .resize(184,130).composite([{input:await cup.png().toBuffer(),blend:'dest-in'}]))
 }
 
+// The ceramic picture uses the same bay as the distant view. Regenerate its
+// cobalt glaze and grout from that source so it belongs to this imaginary site.
+async function azulejos(input,raster){
+  const w=1680,h=480
+  const luminance=await sharp(input.sky).extract({left:38,top:209,width:1900,height:531})
+    .resize(w,h,{fit:'fill'}).greyscale().raw().toBuffer()
+  return raster(w,h,(x,y)=>{
+    const i=x+y*w,v=luminance[i],next=luminance[i+(x<w-3?2:-2)]
+    const brush=clip((v-28)/208-abs(next-v)*.008)
+    const edge=min(x%40,y%40,39-x%40,39-y%40)
+    const shade=.97+.03*sin(x*.132+y*.144)*cos(x*.042-y*.09)
+    if(edge===0)return [99,107,117]
+    return [26+brush*221,57+brush*188,124+brush*111].map(c=>c*shade+(edge<2?9:0))
+  })
+}
+
+// A deep, tiled loggia between two blocks, a separate pause before the vista.
+// Keep the mural in full view from the walking axis, with seats on the sides.
+function gallery(g,scene,layout){
+  const {face,box,wire}=g,[a,b]=layout.gallery
+  const x=-6.17,z=(a+b)/2,d=b-a
+  box('base',x-.03,z,.012,.188,d,2.69)
+  box('trim',x+.066,z,2.692,.376,d,.158)
+  box('trim',x+.066,z,.014,.361,d,.25,.78)
+  face('vista',[x+.08,2.331,z-3.5],[0,0,7],[0,-2,0],.95)
+  for(const s of [-1,1]){
+    const t=z+s*5.7
+    face('mural',[x+.094,1.078,t-2.125],[0,0,4.25],[0,-.766,0],1.04)
+    box('trim',x+.18,t,1.087,.311,4.27,.109)
+    box('trim',x+.205,z+s*3.59,.204,.331,.17,2.495,.92)
+    box('trim',x+.202,z+s*7.83,.21,.361,.25,2.5)
+    box('mural',x+.158,z+s*3.59,.185,.29,.892,.112)
+    const tx=-3.512
+    box('base',tx,t,.08,.23,.234,3.55)
+    box('trim',tx,t,.001,.376,.361,.346)
+    box('trim',tx,t,3.15,.42,.424,.152)
+  }
+  for(const y of [.301,2.389])box('trim',x+.186,z,y-.052,.259,7.27,.106)
+  for(const u of [x+.152,-3.512])box('base',u,z,3.311,.22,d,.203)
+  for(let i=0;i<19;i++)box('base',x+1.384,a+.169+i*.86,3.5,3.311,.109,.154,.789)
+  wire(-3.512,z-5.7,-3.512,z+5.7,3.324,.428,8)
+  for(const s of [z-3,z-1,z+1,z+3])scene.pools.push([-5.04,s,.91])
+}
+
+// Elevated tracks carried on steel bents outside both taxi lanes. Draw the
+// steel web in its true plane so the openings reveal the scene behind it.
+function viaduct(g,scene,z){
+  const {face,box}=g
+  for(const d of [-1,1]){
+    const s=z+2.013*d
+    box('metal',4.72,s,6.016,25,.141,.812)
+    box('accent',4.72,s,5.965,25,.44,.105)
+    box('accent',4.72,s,6.824,25,.44,.084)
+    for(let i=0;i<=24;i++)box('accent',-7.22+i,s,6.025,.06,.287,.801,.83)
+    for(const x of [2.28,10.96]){
+      box('metal',x,s,.021,.189,.37,5.93)
+      box('accent',x,s,.019,.55,.62,.49)
+      for(const q of [-1,1]){
+        box('accent',x+.134*q,s,.052,.082,.48,5.89)
+        face('accent',[x,4.644,s],[q*1.336,1.338,0],[0,0,.25],.85)
+      }
+      box('accent',x,s,5.82,1.241,.592,.161)
+      scene.pools.push([x,s,.88])
+    }
+    for(const x of [.976,9.296]){
+      face('girder',[x-4.16,7.939,s+d*.273],[8.32,0,0],[0,-1.052,0],.82)
+      box('metal',x,s+d*.276,7.947,8.35,.034,.057)
+    }
+  }
+  for(let i=0;i<16;i++){
+    const x=-6.686+i*1.473
+    face('ties',[x,6.73,z-1.911],[1.477,0,0],[0,0,3.822],.73)
+    face('metal',[x,6.76,z-1.92],[0,-.344,0],[0,0,3.84],.88)
+  }
+  for(const x of [-1,2,5,8,11])scene.pools.push([x,z,2.413])
+}
+
+function marquee(g,scene,[x,s,w]){
+  const {face,box,light}=g
+  const y=3.022
+  box('metal',x+1.46,s,y,3.23,w,.64)
+  for(const k of [-1,1]){
+    face('bulbs',[x+3.082,y+.646,s+k*(w/2+.011)],[-3.09,0,0],[0,-.646,0])
+    face('bulbs',[x+3.091,y+.646,s+w*k/4+w*.25],[0,0,-w*.5],[0,-.646,0])
+    for(const h of [y+.065,y+.561])box('brass',x+1.522,s+k*(w/2+.023),h,3.09,.064,.043)
+    box('brass',x+.743,s+w*.358*k,.014,.081,.083,y)
+    box('metal',x+.743,s+w*.358*k,.021,.201,.205,.405)
+    for(let i=0;i<=4;i++){
+      const t=s+(i-2)*1.99,u=x+1.503+k*.776
+      light(u,t,y-.088,.74)
+      scene.lights.push([u,t,.946])
+    }
+  }
+  box('brass',x+3.116,s,y+.087,.034,w,.044)
+  box('brass',x+3.116,s,y+.552,.034,w,.054)
+}
+
 function belvedere(g,scene,layout){
   const {face,box}=g
   const {s,left,right}=layout.landing
@@ -291,13 +415,25 @@ function belvedere(g,scene,layout){
     face('roof',[left,h,roofS],[7.94,0,0],[0,.76,2.21],.95)
     face('roof',[left,h+.76,roofS+2.21],[7.94,0,0],[0,-.76,2.21],.72)
   }
-  face('flat-2',[1.86,8.35,55.231],[6.46,0,0],[0,-3.18,0],.93)
-  face('metal',[1.848,5.189,55.219],[6.55,0,0],[0,-.343,0],.7)
-  face('base',[1.841,4.873,55.221],[6.54,0,0],[0,0,2.06],.34)
-  face('metal',[1.84,4.91,57.16],[6.55,0,0],[0,-4.944,0],.27)
+  const tunnel=s+21.131
+  face('arch',[1.861,5.174,tunnel-.116],[6.46,0,0],[0,-5.20,0],.85)
+  face('arch',[1.861,5.174,tunnel+1.91],[6.46,0,0],[0,-5.20,0],.46)
+  face('shop-1',[6.469,4.76,tunnel-.14],[1.82,0,0],[0,-4.76,0],.83)
+  face('flat-2',[1.86,8.35,tunnel],[6.46,0,0],[0,-3.18,0],.93)
+  face('metal',[1.848,5.189,tunnel-.012],[6.55,0,0],[0,-.343,0],.7)
+  face('base',[1.841,4.873,tunnel-.01],[6.54,0,0],[0,0,2.06],.34)
+  face('metal',[1.84,4.91,tunnel+3.929],[6.55,0,0],[0,-4.944,0],.27)
+  for(const k of [0,1,2]){
+    const depth=tunnel+k*1.154
+    face('accent',[2,4.719,depth],[6.523,0,0],[0,-.125,0],.82)
+    for(const x of [2.44,6.25]){
+      g.light(x,depth-.067,4.284,.84)
+      box('metal',x,depth,4.366,.089,.092,.402)
+    }
+  }
   // Pole support over the open end. Wires remain attached as the camera moves.
-  for(const z of [-12,-1,12,23,35,48]){
-    const anchor=z>=35?1.86:-3.3
+  for(const z of [-12,-1,12,23,35,48,60,72,84,95]){
+    const anchor=z>=35?1.86:-3.46
     if(z>=35){
       box('metal',anchor,z,.032,.106,.106,5.314)
       box('base',anchor,z,1.178,.181,.181,.399)
@@ -305,7 +441,7 @@ function belvedere(g,scene,layout){
     box('metal',(anchor+8.87)/2,z,5.219,8.87-anchor,.035,.041)
     box('metal',rail,z,4.846,.027,.027,.39)
   }
-  box('metal',rail,17,4.833,.029,79,.029)
+  box('metal',rail,(tunnel-16)/2,4.833,.029,tunnel+16,.029)
 }
 
 function crossing(g,scene,z,side){
@@ -338,7 +474,7 @@ function avenue(g,scene,layout){
     }
     // Short side returns into an adjoining block.
     for(const [side,u] of [[-1,-8.7],[1,18.028]]){
-      face('metal',[u,.008,z-2.85],[-side*7.85,0,0],[0,0,5.7],1.6)
+      face('slabs',[u,.008,z-2.85],[-side*5.82,0,0],[0,0,5.7],.97)
       face('flat-1',[u,8.62,z+side*4.08],[0,0,-side*8.16],[0,-9,0],.48)
       for(let i=0;i<4;i++)face('flat-1',[u,3.5*(i+1),z+side*2.57],[0,0,-side*5.14],[0,-3.5,0],.53,1)
     }
@@ -371,6 +507,9 @@ function avenue(g,scene,layout){
     }
     scene.pools.push([x,z,.733],[x-.29,z-.814,.78])
   }
+  if(layout.gallery)gallery(g,scene,layout)
+  if(layout.marquee)marquee(g,scene,layout.marquee)
+  if(layout.bridge)viaduct(g,scene,layout.bridge)
   if(layout.landing)belvedere(g,scene,layout)
   if(kind==='tram'){
     box('metal',x,s,.021,.078,.073,3.08)
@@ -383,10 +522,10 @@ function avenue(g,scene,layout){
     // outside the navigable sidewalk and clear of both traffic lanes.
     // Sidewalk edges disappear towards the photographic vanishing point.
     for(const [side,u] of [[-1,-3.2],[1,12.5]]){
-      for(const depth of [61,67])for(let i=0;i<7;i++)
+      for(const depth of [104.04,110.04])for(let i=0;i<7;i++)
         face('flat-'+(i%3),[u,3.5*(i+1),depth+side*3],[0,0,-side*6],[0,-3.5,0],.74,1)
-      for(const v of [3.01,10.26]){
-        for(const z of side>0?[53,63]:[46,58]){
+      for(const v of side<0?[3.01]:[10.26]){
+        for(const z of side>0?[81,96]:[85,103]){
           const hx=v+.032
           face('metal',[hx,4,z],[.12,0,0],[0,-4,0])
           light(v,z,4.01,1.41)

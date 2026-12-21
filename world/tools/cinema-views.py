@@ -39,7 +39,7 @@ test = """async ([city,low,output,actors])=>{
   const W=low?288:640,H=low?512:360
   const frames=[]
   function render(pose,time=0){
-    const lens={...pose,pitch:-.02,fov:low?74:59}
+    const lens={pitch:-.02,...pose,fov:low?74:59}
     if(space.animate)space.animate(lens,time,W,H)
     else {space.view(lens,W,H);space.compose()}
     if(actors&&space.set.people?.length){
@@ -57,11 +57,17 @@ test = """async ([city,low,output,actors])=>{
     for(let i=0;i<a.length;i+=4)delta+=Math.abs(a[i+1]-b[i+1])
     return delta/(W*H)
   }
-  const route=space.set.route
+  const {route,rooms,store}=space.set
+  const cameras=route.slice()
+  if(store){
+    const [x,s,heading]=rooms[0].target
+    cameras.push({x:store.x,s,heading,y:1.56+rooms[0].height/2},
+                 {x,s,heading,y:1.56+rooms[0].height,pitch:-.054})
+  }
   const first=render(route[0])
   let traffic=null
   try{
-    for(const pose of route){
+    for(const pose of cameras){
       const pixels=render(pose)
       if(output)frames.push(canvas.toDataURL('image/jpeg',.91))
       const moved=render({...pose,x:pose.x+.68})
@@ -83,7 +89,7 @@ test = """async ([city,low,output,actors])=>{
     space.stop()
     gl.getExtension('WEBGL_lose_context')?.loseContext()
   }
-  return {frames,traffic,count:route.length,min:Math.min(...samples.flat()).toFixed(2)}
+  return {frames,traffic,count:cameras.length,min:Math.min(...samples.flat()).toFixed(2)}
 }"""
 
 with sync_playwright() as pw:

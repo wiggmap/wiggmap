@@ -111,6 +111,7 @@ function materials(atlas){
   const strap=map(32,24,(u,v,x,z)=>leather(1312+5*x,row+294+14*v)||0x8e5736,true)
   const tex={linen:linen(atlas),skirt,sleeve,skin,hand,grip,calf,shoe,sole,bag,strap,
     body:clothBuffer(350,740),palm:clothBuffer(140,140)}
+  atlas.wardrobe?.weave(tex)
   poses.set(atlas,tex)
   return tex
 }
@@ -184,7 +185,7 @@ function outfit(cam,tex,pose,left,right){
   const pleats=shell(tex.skirt,n,true)
   for(const v of [0,.046,.09,.16,.23,.31,.4,.5,.61,.7,.8,.9,.96,1]){
     const h=v*v,opening=smooth(v),k=sin(PI*v)
-    const w=.118+.084*v+.031*sin(PI*sqrt(v))
+    const w=.118+(cam.cut?.flare??.084)*v+.031*sin(PI*sqrt(v))
     const z=.102+.077*v+.037*k+abs(left.z-right.z)*.364*opening
     const cx=sway*(1-.5*v)+.019*sin(phase-1.6*v)*h
     const cz=-.014+.055*v+(left.z+right.z)*.31*v
@@ -194,7 +195,7 @@ function outfit(cam,tex,pose,left,right){
       const pressure=max(0,front*(l*left.z+(1-l)*right.z))*k
       const perturb=.009*v*cos(fold)+.009*h*sin(2*phase-4*a)+.027*pressure
       const raise=(.007*sin(fold)+.012*sin(phase-2*a)+.022*sin(phase-v)*side+.21*(l*left.lift+(1-l)*right.lift))*h
-      const y=-1.028+.709*v+bob*(1-.36*v)-raise
+      const y=-1.028+(cam.cut?.length??.709)*v+bob*(1-.36*v)-raise
       const light=1.06+.21*sin(fold)+.03*front+.072*sin(phase-1.2*v+a)+.39*pressure
       pleats.push(point(cx+(w+perturb)*side,y,cz+(z+perturb)*front,u,v,light))
     }
@@ -247,9 +248,14 @@ function armature(t,d,depth,angle,grip){
   const target=grip?[grip[0]*inv*ca-near*sa,(grip[1]+1.56)*inv-1.56,grip[0]*inv*sa+near*ca]:[-.415,-1.07,.145]
   const [x,y,z]=plus(target,shoulder,-1)
   const radius=hypot(x,y,z),u=x/radius,v=y/radius,w=z/radius
-  const forward=(.244**2-.315**2+radius*radius)/(2*radius)
+  // A pedestrian hooks a bent wrist over the strap at chest height.
+  // The straight-reaching grip is preserved for the bicycle.
+  const strap=grip?.[3]==='strap'
+  const reach=strap?.263:.315
+  const forward=(.244**2-reach**2+radius*radius)/(2*radius)
   const bend=sqrt(max(0,.244**2-forward**2))
-  const pole=[-.64,.92,-.65],dot=pole[0]*u+pole[1]*v+pole[2]*w
+  const pole=strap?[-.32,1,-.12]:[-.64,.92,-.65]
+  const dot=pole[0]*u+pole[1]*v+pole[2]*w
   const a=pole[0]-u*dot,b=pole[1]-v*dot,c=pole[2]-w*dot
   const k=bend/hypot(a,b,c)
   const elbow=[shoulder[0]+u*forward+a*k,shoulder[1]+v*forward+b*k,shoulder[2]+w*forward+c*k]
@@ -267,12 +273,17 @@ function grasp(cam,tex,{wrist,target}){
 }
 function sleeve(cam,tex,a,b,wrist,guide){
   const n=cam.detail?14:10
-  cam.limb(tex.sleeve,a,b,[
+  cam.limb(tex.sleeve,a,b,cam.cut?.cuff?[
+    [-.174,.014,.021,.12],[-.133,.03,.044,.14],[-.03,.051,.054,.17],
+    [.14,.054,.062,.22],[.44,.05,.058,.47],[.72,.046,.054,.63],
+    [.83,.048,.052,.68],[.97,.048,.05,.7],[1.08,.041,.045,.71]
+  ]:[
     [-.174,.014,.021,.12],[-.133,.03,.044,.14],[-.03,.051,.054,.17],
     [.14,.054,.062,.22],[.44,.05,.058,.47],[.72,.046,.054,.71],
     [.76,.054,.055,.78],[.82,.047,.05,.84],[.86,.052,.054,.9],[.955,.05,.053,.98],[.98,.039,.047,1,.76]
   ],forward,n)
   cam.limb(tex.skin,b,wrist,[[-.16,.026,.025,0,.62],[-.08,.033,.031,0,.84],[0,.037,.037,0,.94],[.26,.036],[.58,.029],[.8,.023],[1.04,.019]],guide,n)
+  if(cam.cut?.cuff)cam.limb(tex.sleeve,b,wrist,cam.cut.cuff,guide,n)
 }
 function shoulders(cam,tex,pose,left){
   const {shoulder,elbow,wrist,lean,bob}=pose
@@ -303,7 +314,7 @@ function shoulders(cam,tex,pose,left){
 function satchel(cam,tex,pose){
   const {lean,bob,phase}=pose
   const latch=[lean-.184,-1.05+bob*1.12,-.065+.024*cos(phase-.5)]
-  const bottom=[lean-.193,-.806+bob*1.36,-.068+.042*cos(phase-1.05)]
+  const bottom=[lean-.193,-.806+(cam.cut?.bagLift??0)+bob*1.36,-.068+.042*cos(phase-1.05)]
   cam.limb(tex.bag,latch,bottom,[[0,.013,.012],[.07,.017,.024],[.27,.035,.072],[.63,.045,.103],
     [.84,.047,.096],[.94,.035,.07],[1,.018,.04]],forward,14)
   for(const sign of [-1,1]){
@@ -328,6 +339,7 @@ export function rider(ctx,atlas,t,d,depth,angle,grip,shadow){
   const {lean,bob}=pose
   const {a,b}=ctx.getTransform(),px=min(hypot(a,b),max(108,920/depth))
   const cam=camera(depth,angle,px)
+  cam.cut=atlas.wardrobe
   const left=step(d,-1),right=step(d,1)
   left.x=-left.x;right.x=-right.x
   ctx.save()

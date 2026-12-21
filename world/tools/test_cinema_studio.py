@@ -71,6 +71,22 @@ def visit(browser,city,config,tier,pano):
     check(p,tag+'-notes')
     p.keyboard.press('Escape')
     p.wait_for_selector('dialog',state='hidden')
+    if 'store' in recipe:
+        store=recipe['store']
+        p.locator('#enter').click()
+        p.wait_for_selector('#scene[data-indoors="true"]')
+        note=next(v for v in stories[city] if v.get('indoor'))
+        assert p.locator('#story').inner_text()==note['title'][lang]
+        assert p.locator('h1').inner_text()==store['name'][lang]
+        if pano: p.wait_for_selector('#preview[data-station="room"]')
+        check(p,tag+'-room')
+        p.locator('#story').click()
+        assert p.locator('#facts h3').first.inner_text()==note['title'][lang]
+        p.keyboard.press('Escape')
+        p.locator('#enter').click()
+        p.wait_for_selector('#scene[data-indoors="false"]')
+        stops.first.click()
+        p.wait_for_selector('#route button:first-child[aria-current]')
     p.locator('#settings').click()
     assert p.locator('#quality').input_value()==tier
     assert p.locator('#display').input_value()==('360' if pano else '3d')

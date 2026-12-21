@@ -6,6 +6,7 @@ Kyoto already has matching stills from its offline ray tracer.
 """
 import argparse
 import base64
+import json
 import pathlib
 import shutil
 from playwright.sync_api import sync_playwright
@@ -42,7 +43,12 @@ capture = """async ([city,covers])=>{
     space.compose()
     frames.push(canvas.toDataURL('image/webp',.79))
     if(covers||city==='kyoto')return frames
-    for(const point of space.set.route){
+    const shots=[...space.set.route]
+    if(space.set.store){
+      const {target:[x,s],height}=space.set.rooms[0]
+      shots.push({x,s,y:1.56+height})
+    }
+    for(const point of shots){
       for(const [i,[yaw,tilt]] of views.entries()){
         space.view({...point,heading:yaw*Math.PI/2,pitch:tilt*Math.PI/2,fov},n,n)
         space.compose()
@@ -99,11 +105,12 @@ with sync_playwright() as pw:
         open_scene(page, root)
         frames = page.evaluate(capture,[city,args.covers])
         dest = (args.output or workshop)/city/'panorama'
+        route = json.loads((workshop/city/'set.json').read_text())['route']
         dest.mkdir(exist_ok=True,parents=True)
         for i, frame in enumerate(frames):
             assert frame.startswith('data:image/webp;')
             content = base64.b64decode(frame.split(',',1)[1])
-            file='cover.webp' if i==0 else f'{i-1}.webp'
+            file='cover.webp' if i==0 else 'room.webp' if i>len(route) else f'{i-1}.webp'
             (dest/file).write_bytes(content)
             print(city,file,len(content),'bytes',flush=True)
         page.close()

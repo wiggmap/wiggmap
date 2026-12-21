@@ -1,7 +1,8 @@
 // Both cameras use the authored station coordinates and the same sight lines.
 // A station panorama can be explored before 3D is ready or without WebGL2.
 import {streetSpace} from './cinema-space.js'
-import {joystick,stride} from './cinema-drive.js'
+import {joystick,stride,corridors,floorRise} from './cinema-drive.js'
+import {advance,pathTo,shopEye,direction} from './cinema-path.js'
 import {lightLens} from './kyoto-light.js'
 
 export const budgets={high:2120000,medium:1060000,low:510000}
@@ -14,18 +15,27 @@ const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x))
 const keys=['KeyW','KeyS','KeyA','KeyD','ArrowLeft','ArrowUp','ArrowDown','ArrowRight']
 const $=s=>document.querySelector(s)
 
-export function room({set,quality,initial,stationOnly,update,changed,focus,failed}){
+export function room({set,quality,initial,indoorStart=false,stationOnly,update,changed,focus,failed,sign}){
   const scene=$('#scene'),canvas=$('#real'),preview=$('#preview')
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   const controls=new AbortController(),{signal}=controls
-  const {route,bounds}=set
+  const {route,store}=set
+  const bounds=store?corridors(set.bounds,set.rooms):set.bounds
   const lens=lightLens(preview,false,true)
-  const pose={...route[initial],pitch:-.02,fov:59}
+  const pose={...route[initial],pitch:-.02,fov:59,...(indoorStart?shopEye(set):null)}
+  let inside=indoorStart
   const held=new Set()
   let mode='loading',space,index=initial,drag,flight
   let frame=0,last=0,clock=0,night=0,targetNight=0,motion=!reduced.matches
   let sound=false,loading=0,active=-1,timer,ready=false
-  const pad=joystick($('.c-stick'),signal,wake)
+  const stick=$('.c-stick')
+  let tap=false
+  stick.addEventListener('pointerdown',()=>{tap=true},{capture:true,signal})
+  const pad=joystick(stick,signal,()=>{
+    if(Math.hypot(pad.x,pad.y)>.2)tap=false
+    flight=null
+    wake()
+  })
   let constrained=false,frameCost=0,samples=0,settle=0,moving=false
   const immersive=()=>!!space&&!!set.ambience&&mode==='3d'
   const animated=()=>immersive()&&typeof space.animate==='function'
@@ -49,14 +59,19 @@ export function room({set,quality,initial,stationOnly,update,changed,focus,faile
   }
   function station(i){
     index=i
-    update(i)
+    scene.dataset.indoors=String(inside)
+    update(i,inside)
   }
   function render(){
     const w=scene.clientWidth,h=scene.clientHeight
     if(!w||!h)return false
     pose.fov=w<h?74:Math.min(59,2*Math.atan(1.35*h/w)*180/Math.PI)
+    if(store){
+      pose.y=1.56+floorRise(pose.x,pose.s,set.rooms)
+      sign(direction(pose,store,w,h,set.slope),inside,!!flight||mode==='loading')
+    }
     if(mode!=='3d'){
-      if(active>=0)lens.aim(pose,null,!drag&&!held.size)
+      if(active!==-1)lens.aim(pose,null,!drag&&!held.size)
       return false
     }
     // Keep the material set. Lower only the number of shaded pixels when
@@ -70,39 +85,51 @@ export function room({set,quality,initial,stationOnly,update,changed,focus,faile
     space.compose()
     return false
   }
-  async function loadSphere(i,keepHeading=false){
+  async function loadSphere(i,keepHeading=false,indoor=false,exit=false){
     const ticket=++loading
     const img=new Image()
-    img.src=sphere(set.id,i)
+    const key=indoor?'room':i
+    img.src=sphere(set.id,key)
     try{
       await img.decode()
       if(ticket!==loading||signal.aborted||mode==='3d')return
-      if(!keepHeading)Object.assign(pose,route[i],{pitch:-.02})
-      else Object.assign(pose,{x:route[i].x,s:route[i].s})
-      lens.install('station-'+i,img,pose.heading)
-      active=i
+      const target=indoor?shopEye(set):route[i]
+      if(!keepHeading)Object.assign(pose,{pitch:-.02},target)
+      else Object.assign(pose,{x:target.x,s:target.s})
+      if(exit)pose.heading=0
+      inside=indoor
+      lens.install('station-'+key,img,pose.heading)
+      active=key
       station(i)
       preview.hidden=false
       render()
-      preview.dataset.station=String(i)
+      preview.dataset.station=String(key)
       canvas.hidden=true
       if(!ready)setMode(mode)
     }catch{
       if(ticket===loading&&mode==='360'&&!signal.aborted)failed()
     }
   }
-  function go(i){
-    if(i<0||i>=route.length)return
+  function go(i,indoor=false,exit=false){
+    if(mode==='loading'||i<0||i>=route.length||indoor&&i!==store?.stop)return
     reset()
-    if(mode!=='3d')return loadSphere(i)
-    const {heading,x,s}=route[i],a=heading-pose.heading
-    flight={from:{...pose},x,s,rotation:Math.atan2(Math.sin(a),Math.cos(a)),start:performance.now(),
-      duration:Math.min(2400,650+Math.abs(s-pose.s)*130)}
+    if(mode!=='3d')return loadSphere(i,false,indoor,exit)
+    flight=pathTo(set,{...pose},i,indoor,exit)
+    wake()
+  }
+  function reverse(){
+    if(mode!=='3d')return
+    reset()
+    // Pivot about the current eye, even mid-crossing. Two half-turns
+    // must frame exactly the same part of the street.
+    const from={...pose},to={...pose,heading:pose.heading+Math.PI}
+    flight=[{from,to,yaw:Math.PI,duration:.85,pivot:0,elapsed:0}]
     wake()
   }
   const pressed=(...codes)=>Number(codes.some(key=>held.has(key)))
   function walk(side,forward,distance){
-    Object.assign(pose,stride(pose,side,forward,distance,bounds,space.crowd))
+    const step=store&&pose.x<bounds.x[0]+.37?distance*.6:distance
+    Object.assign(pose,stride(pose,side,forward,step,bounds,space.crowd))
   }
   function tick(now){
     frame=0
@@ -138,18 +165,15 @@ export function room({set,quality,initial,stationOnly,update,changed,focus,faile
       wake()
     }
     if(flight){
-      const {from,x,s,rotation,start,duration}=flight
-      const k=reduced.matches?1:clamp((now-start)/duration,0,1)
-      const mix=k*k*(3-2*k)
-      pose.x=from.x+(x-from.x)*mix
-      pose.s=from.s+(s-from.s)*mix
-      pose.heading=from.heading+rotation*mix
-      pose.pitch=from.pitch+(-.02-from.pitch)*mix
-      if(k<1)wake()
+      if(advance(pose,flight,dt,reduced.matches))wake()
       else flight=null
     }
-    const closest=near()
-    if(index!==closest)station(closest)
+    const entered=!!store&&pose.x<store.x
+    const closest=entered?store.stop:near()
+    if(index!==closest||inside!==entered){
+      inside=entered
+      station(closest)
+    }
     if(immersive()){
       if(motion)clock+=dt
       if(night!==targetNight){
@@ -167,6 +191,22 @@ export function room({set,quality,initial,stationOnly,update,changed,focus,faile
   window.addEventListener('keydown',e=>{
     if($('dialog').open||e.ctrlKey||e.altKey||e.metaKey||!ready)return
     if(e.code==='Escape'&&document.body.classList.contains('focus'))return focus(false)
+    if(e.code==='KeyR'&&mode==='3d'&&!e.repeat){
+      e.preventDefault()
+      reverse()
+      return
+    }
+    if(e.code==='KeyP'&&animated()&&!e.repeat){
+      e.preventDefault()
+      $('#animate').checked=motion=!motion
+      wake()
+      return
+    }
+    if(store&&mode!=='loading'&&e.code==='KeyE'&&!e.repeat){
+      e.preventDefault()
+      go(store.stop,!inside,inside)
+      return
+    }
     if(!keys.includes(e.code))return
     e.preventDefault()
     if(mode!=='3d'&&!['ArrowRight','ArrowLeft'].includes(e.code)){
@@ -215,12 +255,7 @@ export function room({set,quality,initial,stationOnly,update,changed,focus,faile
       focus(!document.body.classList.contains('focus'))
   },{signal})
   scene.addEventListener('lostpointercapture',e=>{if(e.pointerId===drag?.id)drag=null},{signal})
-  $('.c-stick').onclick=e=>{
-    if(e.detail||mode!=='3d')return
-    flight=null
-    for(let i=0;i<5;i++)walk(0,1,.13)
-    wake()
-  }
+  stick.onclick=e=>{if(!e.detail||tap)reverse();tap=false}
   function mute(){
     if(sound)space?.audio(false)
     sound=false
@@ -237,7 +272,7 @@ export function room({set,quality,initial,stationOnly,update,changed,focus,faile
     release()
     reset()
     setMode('360')
-    if(active!==index)loadSphere(index,true)
+    if(active!==(inside?'room':index))loadSphere(index,true,inside)
     else{
       preview.hidden=false
       canvas.hidden=true
@@ -260,7 +295,7 @@ export function room({set,quality,initial,stationOnly,update,changed,focus,faile
     station(initial)
     if(stationOnly)return fallback()
     // Only decode the still when texture transfer is perceptible.
-    timer=setTimeout(()=>loadSphere(initial),200)
+    timer=setTimeout(()=>loadSphere(initial,false,inside),200)
     try{
       const renderer=await streetSpace(canvas,'media/workshop/'+set.id+'/set.json',{
         set,low:quality!=='high',quality,signal,onLoad:p=>{$('progress').value=p}
@@ -279,6 +314,7 @@ export function room({set,quality,initial,stationOnly,update,changed,focus,faile
   setup()
   return {
     go,reset,wake,
+    door(){if(store)go(store.stop,!inside,inside)},
     motion(enabled){motion=enabled;wake()},
     light(enabled){targetNight=enabled?1:0;wake()},
     async audio(enabled){

@@ -19,8 +19,8 @@ for(const id of fs.readdirSync(base)){
   assert(/(?:stone|pavement)\.webp$/.test(scene.textures[1]))
   const used=new Set(scene.panels.map(row=>row[9]))
   for(let i=2;i<scene.textures.length;i++)assert(used.has(i),id+' unused '+scene.textures[i])
-  const transfer=id==='kyoto'?[7600000,1950000]:[7000000,1700000]
-  const pixels=id==='kyoto'?[27000000,5700000]:[24000000,5000000]
+  const transfer=id==='kyoto'?[7600000,1950000]:scene.store?[8100000,2150000]:[7000000,1700000]
+  const pixels=id==='kyoto'?[27000000,5700000]:scene.store?[34000000,7800000]:[24000000,5000000]
   for(const [tier,files] of [scene.textures,scene.lowTextures].entries()){
     const rows=ledger.textures.filter(t=>files.includes(t.file))
     assert.equal(rows.length,files.length)
@@ -63,6 +63,15 @@ for(const id of fs.readdirSync(base)){
     s=>s.people[0].stop=-1,
     s=>s.people[0].skin[2]=NaN,
     s=>delete s.people[0][s.people[0].kind==='coat'?'coat':'knit']
+  )
+  if(scene.store)invalid.push(
+    s=>delete s.rooms,
+    s=>s.store.stop=900,
+    s=>s.store.s-=.1,
+    s=>s.rooms[0].target[0]=-120,
+    s=>s.rooms[0].bounds[0][1]-=.1,
+    s=>s.panels.push([s.store.x,2,s.store.s-1,0,0,2,0,-2,0,2,1,1]),
+    s=>s.people.find(p=>p.kind==='stroll').face=8
   )
   for(const change of invalid){
     const copy=structuredClone(scene)

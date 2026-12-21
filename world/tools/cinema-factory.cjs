@@ -35,14 +35,14 @@ function validate(s){
     assert(Array.isArray(s.people)&&s.people.length<=8)
     for(const person of s.people){
       const {kind,face,x,pace,size,at,dir,stop,pause,pants,skin}=person
-      assert(kind==='coat'||kind==='pack')
-      assert(Number.isInteger(face)&&face>=0&&face<=3)
+      assert(['coat','pack','stroll'].includes(kind))
+      assert(Number.isInteger(face)&&(kind==='stroll'?face>=4&&face<=6:face>=0&&face<=3))
       assert([x,pace,size,at,dir,stop,pause].every(Number.isFinite))
       assert(x>=limit.x[0]&&x<=limit.x[1]&&Math.abs(dir)===1)
       assert(size>=.8&&size<=1.2&&pace>=.4&&pace<=2&&pause>=0&&pause<=30)
       assert(stop>=limit.s[0]&&stop<=limit.s[1]&&(stop-at)*dir>=0)
       assert(s.floor&&at>=s.floor[2]&&at<=s.floor[3])
-      for(const rgb of [pants,skin,kind==='coat'?person.coat:person.knit]){
+      for(const rgb of kind==='stroll'?[]:[pants,skin,kind==='coat'?person.coat:person.knit]){
         assert(Array.isArray(rgb)&&rgb.length===3&&rgb.every(c=>Number.isFinite(c)&&c>0&&c<=4))
       }
     }
@@ -61,7 +61,30 @@ function validate(s){
   }
   assert(s.sun.length===4&&s.sun.every(Number.isFinite)&&s.sun[3]>=0&&s.sun[3]<=1)
   assert(s.textures.length>2&&s.lowTextures.length===s.textures.length)
-  assert(s.panels.length>0&&s.panels.length<2500)
+  assert(s.panels.length>0&&s.panels.length<(s.store?4700:2500))
+  const passages=[]
+  if(s.store){
+    const {x,s:z,stop,name,width,height}=s.store
+    assert([x,z,width,height].every(Number.isFinite)&&width>2&&height>2)
+    assert(translations(name)&&Number.isInteger(stop)&&x<limit.x[0])
+    assert(s.route[stop]?.s===z&&Math.abs(s.route[stop].heading+Math.PI/2)<.00001)
+    assert(Array.isArray(s.rooms)&&s.rooms.length===1)
+    const room=s.rooms[0]
+    assert(room.threshold===x&&room.height>=0&&room.height<=.12)
+    assert(Array.isArray(room.target)&&room.target.length===3&&room.target.every(Number.isFinite))
+    const [eye,at,yaw]=room.target
+    assert(at===z&&eye<x&&Math.abs(yaw)<=Math.PI)
+    assert(Array.isArray(room.bounds)&&room.bounds.length>0)
+    let reach=limit.x[0]
+    for(const zone of room.bounds){
+      assert(Array.isArray(zone)&&zone.length===4&&zone.every(Number.isFinite))
+      const [a,b,c,d]=zone
+      assert(a<reach&&b>=reach&&b<=limit.x[0]&&c<=z-.37&&d>=z+.37&&d-c<=width)
+      reach=a
+      passages.push({x:[a+.02,b-.02],s:[c+.02,d-.02]})
+    }
+    assert(reach<eye-.1)
+  }
   assert(new Set([...s.textures,...s.lowTextures]).size===s.textures.length*2)
   for(const name of [...s.textures,...s.lowTextures])
     assert(/^(?:\.\.\/\.\.\/kyoto\/free\/)?(?:low\/)?[a-z0-9-]+\.webp$/.test(name),'Unexpected texture path')
@@ -76,6 +99,7 @@ function validate(s){
     if(type===0||type===1||type===5){
       const inAxis=(start,u,v,[lo,hi])=>start+Math.min(0,u)+Math.min(0,v)<hi&&start+Math.max(0,u)+Math.max(0,v)>lo
       assert(!(inAxis(x,a,d,limit.x)&&inAxis(z,c,f,limit.s)&&inAxis(y,b,e,[.1,1.94])),'Obstacle in walking area: '+p)
+      for(const r of passages)assert(!(inAxis(x,a,d,r.x)&&inAxis(z,c,f,r.s)&&inAxis(y,b,e,[.17,1.92])),'Blocked threshold: '+p)
     }
   }
   for(const p of [...s.lights,...s.pools])assert(p.length===3&&p.every(Number.isFinite)&&p[2]>0)
@@ -119,7 +143,12 @@ async function prepare(id,check){
       scene.textures.push(relative(dir,path.join(folder,file)))
       scene.lowTextures.push(relative(dir,path.join(folder,'low',file)))
     }
-  }else await require('./cinema-sets.cjs')({scene,input,encode,spec})
+  }else{
+    const sets=require('./cinema-sets.cjs')
+    const ctx={scene,input,encode,spec}
+    await sets(ctx)
+    if(spec.store)await require('./cinema-shop.cjs')({...ctx,...sets.helpers})
+  }
   validate(scene)
   for(const files of [scene.textures,scene.lowTextures]){
     for(const [i,file] of files.entries()){

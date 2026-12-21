@@ -1,5 +1,7 @@
 # Passages · Des lanternes de Kyoto aux rails de Lisbonne
 
+> Version archivée. Pour les trois rues prolongées et leurs commerces accessibles, consulter [Trois rues ouvertes](rues-ouvertes.md).
+
 Étude du 21 décembre 2026 sur `codex/cinema-passages`. Les rues, les personnages et les commerces sont fictifs, composés à partir d’illustrations générées et de volumes texturés. Les dimensions décrivent les décors. Les [19 notes documentées](cinema-sources.md) décrivent des réalités distinctes. Les liens de cette page supposent le [pilote local](../pilot/server.py) sur le port 3000.
 
 ## Le seuil

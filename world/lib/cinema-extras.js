@@ -1,8 +1,10 @@
 // Fictional studio performers. All timings and marks belong to the sets,
 // not to the geography or people of the real districts. World +s is north.
-import {costume,relative,tangentMatrix} from './kyoto-procession.js'
+import {studioFigure,linenDress} from './cinema-stroll.js'
+import {pavement} from './cinema-pavement.js'
+import {relative,tangentMatrix} from './kyoto-procession.js'
 import {portraitDetail} from './cinema-head.js'
-const {abs,min,max,sin,cos,atan2,PI}=Math
+const {abs,min,max,cos,PI}=Math
 const clip=x=>min(1,max(0,x))
 const smooth=x=>clip(x)**2*(3-2*clip(x))
 
@@ -80,103 +82,35 @@ function dress(fit,friends,original,passers){
   return {friends:sheet,original:back}
 }
 
-function lane(fit,s){
-  return fit.x+.105*sin(.53*s+fit.face)+.045*sin(.84*s)
-}
-
-// The integral of an eased stop. During the brief rest both feet are in
-// contact with the paving. Gaze and breathing continue independently.
-function track(actor,lo,hi){
-  const {pace,dir,stop,size,at,pause}=actor
-  const length=hi-lo,duration=length/pace+pause+1
-  const initial=(dir>0?at-lo:hi-at)/pace+(dir*(at-stop)>0?1+pause:0)
-  return seconds=>{
-    const clock=initial+seconds
-    const lap=Math.floor(clock/duration)
-    const sign=lap%2?-dir:dir
-    const rest=sign>0?stop-lo:hi-stop
-    const t=clock-lap*duration
-    const u=t-rest/pace+.5
-    let walked=t
-    if(u>0&&u<1)walked-=u*u/2
-    else if(u>=1&&u<=1+pause)walked=rest/pace
-    else if(u>1+pause&&u<2+pause)walked=rest/pace+(u-1-pause)**2/2
-    else if(u>=2+pause)walked-=1+pause
-    const travel=walked*pace
-    const s=sign>0?lo+travel:hi-travel
-    const d=(travel-rest)/size+1.28*(actor.kind==='coat'?-.192:-.021)
-    const x=lane(actor,s)
-    const slope=.05565*cos(.53*s+actor.face)+.0378*cos(.84*s)
-    return {s,x,d,sign,lap,slope,travel,opacity:smooth(min(travel,length-travel)/1.46)}
-  }
-}
-
-// Plan a gentle bypass one time, in ground coordinates. A turn of the
-// viewer's head cannot move a performer or reverse their stride.
-function around(who,pose,actor,fit){
-  const {s,sign,lap,travel}=actor
-  const gap=(pose.s-s)*sign
-  if(who.pass?.lap!==lap)who.pass=null
-  if(!who.pass&&gap>(who.seen?1.3:-.7)&&gap<3.36){
-    // Choose the side at the meeting point, not at the start of the bend.
-    // Leave the central path open until the visitor enters this lane.
-    const x=lane(fit,pose.s),offset=pose.x-x
-    if(abs(offset)<.72){
-      const side=Math.sign(x)
-      const out=side*pose.x<.94
-      const dx=offset+(out?.74:-.74)*side
-      // When the studio opens beside someone, begin mid-bend instead of
-      // starting a visible dodge or spawning them inside the camera.
-      const span=max(gap,1.3)
-      who.pass={lap,start:travel+gap-span,span,dx}
-    }
-  }
-  who.seen=true
-  if(who.pass){
-    const {start,span,dx}=who.pass
-    const forward=travel-start
-    const back=forward>span+.62
-    const u=back?1-(forward-span-.62)/3.3:forward/span
-    if(u<0)who.pass=null
-    else{
-      actor.x+=dx*smooth(u)
-      actor.slope+=sign*dx*6*clip(u)*(1-clip(u))/(back?-3.3:span)
-    }
-  }
-  actor.heading=atan2(sign*actor.slope,sign)
-}
-
-function performer(fit,atlas,range,low,mark){
-  const figure=costume(fit.kind,low,low?172:278)
-  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d')
-  canvas.width=figure.box[2];canvas.height=figure.box[3]
-  canvas.dataset.actor='passer-'+fit.face
-  const layer={canvas,ctx,distance:Infinity}
-  const scale={...figure,scale:figure.scale/fit.size}
-  const route=track(fit,range[0]-2.75,range[1]+2.75)
-  const who={pass:null}
-  let stamp=-Infinity,lastAngle=0
-  return (pose,t,w,h,slope)=>{
-    const actor=route(t)
-    around(who,pose,actor,fit)
-    // Keep the obstacle even when it leaves the field of view. Reading
-    // this pose from the renderer avoids a second clock or a second path.
-    mark.x=actor.x
-    mark.s=actor.s
+// Keep two independent texture budgets. A sustained approach or retreat
+// changes band once. Gentle head motion cannot toggle the material size.
+function performer(fit,assets,low,sun){
+  const figures=[]
+  let atlas,band=0,stamp=-Infinity,lastAngle=0
+  return (pose,t,w,h,slope,actor)=>{
     const view=relative(actor,pose.s,null,pose.x)
     const bearing=view.yaw-pose.heading
     const field=Math.atan(Math.tan(pose.fov*PI/360)*w/h)
-    if(!actor.opacity||view.depth>30||cos(bearing)<cos(field+Math.atan(.58/max(.15,view.depth))))return
-    const alpha=actor.opacity*smooth((view.depth-.32)/.32)*smooth((30-view.depth)/6)
+    if(!actor.opacity||view.depth>29||cos(bearing)<cos(field+Math.atan(.58/max(.15,view.depth))))return
+    const alpha=actor.opacity*smooth((29-view.depth)/6)
     if(alpha<=.001)return
+    if(!atlas){
+      atlas=fit.kind==='stroll'?linenDress(fit,assets[3],assets[4]):dress(fit,...assets)
+    }
+    const near=view.depth<(band&&t>stamp?4.7:4.08)
+    if(near!==!!band){
+      band=near?1:0
+      stamp=-Infinity
+    }
+    const px=near?(low?225:368):(low?122:186)
+    const {layer,geometry,paint}=figures[band]??=studioFigure(fit,px)
     const eye={...pose,y:(pose.y??1.56)-view.ds*slope}
-    layer.matrix=tangentMatrix(w,h,eye,view,scale)
+    layer.matrix=tangentMatrix(w,h,eye,view,geometry)
     layer.canvas.style.opacity=String(alpha)
-    const refresh=low?1/18:1/26
-    if(t-stamp>=refresh||t<stamp||abs(view.angle-lastAngle)>.025||abs(view.depth-layer.distance)>.09){
-      ctx.clearRect(...figure.box)
-      figure.paint(ctx,atlas,t+fit.face*1.351,actor,{...view,depth:view.depth/fit.size})
-      layer.portrait=portraitDetail(ctx)
+    const refresh=1/(near?(low?20:30):view.depth>11?13:low?16:24)
+    if(t-stamp>=refresh-.001||t<stamp||!t||abs(view.angle-lastAngle)>.025||abs(view.depth-layer.distance)>.09){
+      paint(atlas,t+fit.face*1.351,actor,view,sun)
+      layer.portrait=portraitDetail(layer.ctx)
       layer.distance=view.depth
       stamp=t
       lastAngle=view.angle
@@ -188,21 +122,23 @@ function performer(fit,atlas,range,low,mark){
 export async function extras(canvas,set,low,signal){
   const people=set.people
   if(!people?.length)return ()=>[]
-  const assets=await Promise.all(['kyoto/crossing/friends','transit/strap','transit/passers']
-    .map(file=>source(file,signal)))
-  const marks=people.map(fit=>({kind:fit.kind,x:fit.x,s:fit.at}))
-  const actors=people.map((fit,i)=>performer(fit,dress(fit,...assets),set.bounds.s,low,marks[i]))
+  const garments=['kyoto/crossing/friends','transit/strap','transit/passers']
+  if(people.some(fit=>fit.kind==='stroll'))garments.push('kyoto/crossing/rider','transit/people-stroll')
+  const assets=await Promise.all(garments.map(file=>source(file,signal)))
+  const {crowd,move}=pavement(people,set.bounds.s)
+  const actors=people.map(fit=>performer(fit,assets,low,set.sun||[.174,.32,.931]))
   const drawPeople=(pose,seconds)=>{
     if(signal?.aborted)return []
+    move(pose,seconds)
     const w=canvas.clientWidth,h=canvas.clientHeight
     if(!w||!h)return []
     const layers=[]
-    for(const draw of actors){
-      const layer=draw(pose,seconds,w,h,set.slope||0)
+    for(const [i,draw] of actors.entries()){
+      const layer=draw(pose,seconds,w,h,set.slope||0,crowd[i])
       if(layer)layers.push(layer)
     }
     return layers.sort((a,b)=>b.distance-a.distance)
   }
-  drawPeople.crowd=marks
+  drawPeople.crowd=crowd
   return drawPeople
 }

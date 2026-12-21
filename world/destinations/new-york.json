@@ -2,9 +2,37 @@
   "id": "new-york",
   "edition": "avenue",
   "ambience": "new-york",
-  "people":[
-    {"kind":"coat","face":2,"x":-1.02,"pace":1.33,"size":1.061,"at":10.1,"dir":-1,"stop":5.6,"pause":0.7,"coat":[0.82,1.04,0.91],"pants":[0.92,0.98,1.13],"skin":[0.59,0.48,0.41]},
-    {"kind":"pack","face":3,"x":0.9,"pace":1.16,"size":0.992,"at":-2.3,"dir":1,"stop":16.5,"pause":1.08,"knit":[0.72,0.36,0.25],"pants":[0.94,0.97,1.08],"skin":[0.82,0.74,0.64]}
+  "people": [
+    {
+      "kind": "coat",
+      "face": 2,
+      "x": -1.02,
+      "pace": 1.33,
+      "size": 1.061,
+      "at": 10.1,
+      "dir": -1,
+      "stop": 5.6,
+      "pause": 0.7,
+      "coat": [0.82,1.04,0.91],
+      "pants": [0.92,0.98,1.13],
+      "skin": [0.59,0.48,0.41]
+    },
+    {
+      "kind": "pack",
+      "face": 3,
+      "x": 0.9,
+      "pace": 1.16,
+      "size": 0.992,
+      "at": -2.3,
+      "dir": 1,
+      "stop": 16.5,
+      "pause": 1.08,
+      "knit": [0.72,0.36,0.25],
+      "pants": [0.94,0.97,1.08],
+      "skin": [0.82,0.74,0.64]
+    },
+    {"kind": "stroll", "x": -0.94, "face": 6, "pace": 1.22, "size": 1.038, "at": 38, "dir": -1, "stop": 25, "pause": 1.7},
+    {"kind":"pack","face":0,"x":1.02,"pace":1.38,"size":0.97,"at":53.2,"dir":-1,"stop":42,"pause":1.9,"knit":[0.89,0.75,0.59],"pants":[1.27,1.22,1.18],"skin":[0.91,0.86,0.83]}
   ],
   "motion": [
     {
@@ -14,7 +42,7 @@
       "dx": 0,
       "ds": -1,
       "speed": 6,
-      "span": 81
+      "span": 168
     },
     {
       "kind": "taxi",
@@ -23,7 +51,7 @@
       "dx": 0,
       "ds": 1,
       "speed": 7,
-      "span": 105
+      "span": 183
     }
   ],
   "publication": "blocked",
@@ -44,24 +72,27 @@
     "es": "Avenida ficticia inspirada en Manhattan. Ilustraciones generadas. Los comercios y la entrada del metro no tienen dirección real."
   },
   "assets": {
+    "shop": "cinema/shop-new-york.webp",
+    "shopGoods": "cinema/shop-new-york-goods.webp",
+    "shopHost": "cinema/shop-new-york-host.webp",
     "sky": "cinema/new-york-horizon.webp",
     "elevation": "cinema/new-york-front.webp",
     "plant": "kyoto/crossing/source/garden/pot.webp",
     "tree": "kyoto/crossing/source/garden/maple.webp",
     "beans": "cinema/rio-home.webp"
   },
-  "floor": [-4,15,-26,68],
+  "floor": [-4,15,-26,110],
   "bounds": {
     "x": [-1.5,1.5],
-    "s": [0,30]
+    "s": [0,72]
   },
   "sun": [0.15,0.24,0.959,0.15],
   "stops": [
     [0,0,0.125,"Sur l’avenue","On the avenue","En la avenida"],
-    [0,6,-1.16,"Un café à emporter","Coffee to go","Café para llevar"],
-    [0,12,0.86,"L’entrée du métro","Subway entrance","La boca del metro"],
-    [0,21,0.84,"Le passage piéton","The crosswalk","El paso de peatones"],
-    [0,30,0.21,"Entre les tours","Between the towers","Entre las torres"]
+    [0,7.125,-1.5707963267948966,"Un café à emporter","Coffee to go","Café para llevar"],
+    [0,32,0.86,"L’entrée du métro","Subway entrance","La boca del metro"],
+    [0,56.71,0.68,"Le passage piéton","The crosswalk","El paso de peatones"],
+    [0,72,0.21,"Entre les tours","Between the towers","Entre las torres"]
   ],
   "repeat": [21,10.5],
   "layout": {
@@ -69,7 +100,7 @@
       "surface": "asphalt",
       "edges": [3.38,9.71],
       "rails": [],
-      "crossings": [23.72]
+      "crossings": [23.72,60.5]
     },
     "atlas": {
       "width": 1350,
@@ -131,6 +162,26 @@
         "shade": [0,3],
         "canopies": [2],
         "screens": [1,2,4]
+      },
+      {
+        "x": -3.19,
+        "start": 63.34,
+        "step": 6.23,
+        "fronts": [1,0,2,1,2,0],
+        "storeys": [5,7,8,6,6,9],
+        "shade": [1,4],
+        "canopies": [0],
+        "screens": [2,5]
+      },
+      {
+        "x": 12.54,
+        "start": 63.34,
+        "step": 6.04,
+        "fronts": [0,1,2,0,2,1],
+        "storeys": [7,6,8,7,5,8],
+        "shade": [1,3],
+        "canopies": [1],
+        "screens": [4]
       }
     ],
     "lamps": [
@@ -142,25 +193,40 @@
       [2.73,37],
       [10.46,41],
       [10.51,-4],
-      [2.73,26.67]
+      [2.73,26.67],
+      [10.57,50.64],
+      [2.78,53.42],
+      [2.72,65.6],
+      [10.63,70.45],
+      [2.67,76.21]
     ],
     "plants": [
       [-2.37,2.73,0.93],
-      [-2.32,9.61,0.81],
+      [-2.32,15.26,0.81],
       [11.3,1.2,1.91],
       [11.5,15,1.6],
       [-2.23,17,1.06],
       [-2.09,28.33,1.07],
-      [-2.1,31.7,1.42]
+      [-2.1,31.7,1.42],
+      [-2.26,39.76,1.48],
+      [-2.29,49.99,1.7],
+      [-2.24,55.25,1.11],
+      [-2.41,66.71,1.57],
+      [11.37,63.96,1.78],
+      [11.42,52.84,0.77]
     ],
     "transit": {
       "kind": "subway",
       "x": 2.4,
-      "s": 14.8
+      "s": 34.8
     },
     "tables": [
-      [-2.24,4.8],
-      [-2.24,7.89]
+      [-2.24,2.1],
+      [-2.29,11.3],
+      [-2.51,13.07],
+      [-2.23,29.28],
+      [-2.3,70.31],
+      [-2.26,72.35]
     ],
     "trees": [
       [2.58,-1.62,5.67],
@@ -169,7 +235,24 @@
       [10.49,20.36,5.94],
       [10.52,28.4,6.43],
       [10.98,31.72,6.42],
-      [10.35,41.2,6.7]
-    ]
+      [10.35,41.2,6.7],
+      [2.72,14.25,4.83],
+      [2.59,39.21,7.23],
+      [10.54,48.24,6.25],
+      [2.62,55.41,6.12],
+      [10.55,65.26,6.65],
+      [10.63,68.11,4.73],
+      [2.66,73.21,5.64]
+    ],
+    "bridge": 60.5,
+    "marquee": [-3.04,44.91,9.2]
+  },
+  "store": {
+    "name": {"fr": "Le deli", "en": "The deli", "es": "El deli"},
+    "x": -3.155,
+    "s": 7.125,
+    "width": 6.25,
+    "height": 3.827,
+    "stop": 1
   }
 }

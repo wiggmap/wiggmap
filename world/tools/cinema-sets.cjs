@@ -47,7 +47,7 @@ async function backdrop(input,pier){
   const rear=pier?await sampler(art(input.city,283,3,308,148)):front
   const zenith=pier?[81,116,146]:[6,14,39]
   const bottom=pier?[74,67,48]:[7,13,16]
-  const W=3072,H=W/2,offset=pier?0:44,arc=pier?136:180
+  const W=3072,H=W/2,offset=pier?0:44,arc=pier?103:180
   const vfov=arc*(pier?355/640:772/1795)
   function smooth(a,b,t){
     const f=clip((t-a)/(b-a))
@@ -70,18 +70,25 @@ async function backdrop(input,pier){
     for(let c=0;c<3;c++){
       let p=weight<1?front(sx,sy,c):0
       if(pier&&weight<1){
-        const waterline=.594-.028*sin(PI*u)
-        const shore=front(sx,min(sy,.28),c)
-        const bank=front(sx<.49?.45*sx:.595+.405*sx,sy,c)
-        const waves=front(sx,.762+.229*clip((sy-waterline)/.45),c)
-        p=mix(mix(shore,bank,smooth(.094,.191,sy)),waves,smooth(waterline-.009,waterline+.009,sy))
+        const waterline=.619-.039*sin(PI*u)+.0018*(noise(x,41)-.5)
+        // Keep the skyline at full width. Only the occupied strip below
+        // the flag is replaced, using the two unobstructed sections of bank.
+        // Keep verticals straight on both quays. Keep the wake of the
+        // original bow out of the distance and soften only the waterline.
+        const sideA=front(.442*sx,sy,c),sideB=front(.605+.39*sx,sy,c)
+        const bank=mix(sideA,sideB,smooth(.46,.473,sx))
+        const flag=smooth(.447,.465,sx)*smooth(.539,.516,sx)
+        const shore=mix(p,bank,smooth(.429-flag*.109,.455-flag*.104,sy))
+        const ripple=.004*sin(213*sy+4*sx)+.003*noise(x,y)
+        const waves=front(.742+.25*sx+ripple,.64+.222*clip((sy-waterline)/.25),c)
+        p=mix(shore,waves,smooth(waterline-.002,waterline+.004,sy))
       }
       if(weight>0){
         let q
         if(pier){
           const building=rear(back,sy*1.72-.11,c)
           const wave=front(.69+back*.30,max(.66,sy),c)
-          q=mix(building,wave,smooth(.624,.646,sy))
+          q=mix(building,wave,smooth(.595,.609,sy))
         }else q=rear(.024+.63*back,sy+roll*fade,c)
         p=mix(p,q,weight)
       }
@@ -233,22 +240,79 @@ function terrace(scene,g){
   }
 }
 
+// Between the main hall and the kitchens, the confined aisle opens into a
+// sunlit landing. Lower benches, tensile awnings and a gap in the eaves frame
+// both banks of the river, away from the vendor sight lines.
+function pierTerrace(scene,g){
+  const {face,box,light,wire}=g
+  for(const side of [-1,1]){
+    const x=side*2.424
+    for(const z of side>0?[18.4,22.17,42.84]:[20.55,24.14,40.18,43.32]){
+      for(const q of [-1,1]){
+        box('rail',x,z+q*.846,.009,.468,.108,.445,.69)
+        box('rail',x+side*.192,z+q*.846,.435,.099,.108,.528,.77)
+      }
+      for(let j=0;j<4;j++)box('rail',x+side*(j-1.5)*.123,z,.43,.105,2.38,.06,1.08)
+      for(let j=0;j<2;j++)box('rail',x+side*.194,z,.639+j*.165,.081,2.38,.139,1.08)
+      scene.pools.push([x,z,.76])
+    }
+    for(const z of [16.4,25.89,40.15]){
+      box('metal',x,z,.003,.121,.121,3.396)
+      box('rail',x,z,.003,.207,.207,.534)
+      for(const h of [.458,3.292])box('brass',x,z,h,.228,.228,.056)
+    }
+  }
+  // Individually tensioned cloth bands between transverse supports. Each
+  // edge meets its support and the whole river stays visible underneath.
+  for(const z of [16.4,25.89])box('rail',0,z,3.145,4.981,.129,.135)
+  const h=f=>3.188-.457*4*f*(1-f)
+  for(const [x,w] of [[-2.409,1.453],[-.743,1.221],[.796,1.593]]){
+    for(let i=0;i<8;i++){
+      const f=i/8,v=h(f)
+      face('sail',[x,v,16.4+9.49*f],[w,0,0],[0,h(f+.125)-v,9.49/8],.91+.14*f)
+    }
+    for(const z of [16.4,25.89])face('stripe',[x,3.187,z],[w,0,0],[0,-.224,0],.99)
+  }
+  wire(-2.39,40.15,2.39,40.15,3.046,.438,5)
+  for(const z of [26,30,34,38]){
+    box('metal',0,z,3.13,5.25,.134,.167)
+    for(const side of [-1,1]){
+      const x=2.575*side
+      box('metal',x,z,.032,.144,.123,3.132)
+      box('rail',x,z,.065,.222,.237,.245)
+      face('canvas',[side*3.09,2.985,z],[0,0,4],[-side*3.09,1.254,0],.93)
+      face('stripe',[side*2.115,3.226,z],[0,0,4],[0,-.328,0],.84)
+      face('rail',[x,3.15,z],[-side*2.575,1.062,0],[0,0,.142],.89)
+      box('rail',side*1.074,z,2.888,.036,.086,.311)
+      light(side*1.074,z,2.762,.912)
+      scene.lights.push([side*1.074,z,.773])
+      scene.pools.push([x,z,.56])
+    }
+  }
+  box('rail',0,34,4.219,.211,16.16,.124,.92)
+  // End the pitched roof on a visible rafter.
+  for(const side of [-1,1])face('rail',[side*3.08,2.99,42],[-side*3.08,1.25,0],[0,0,.115])
+}
+
 function pier(scene,g,stalls){
   const {face,box,light,rail,wire}=g
   for(const side of [-1,1]){
     // Never draw the railing through a counter or a person.
-    for(const [a,b] of side<0?[[5,7],[14,18.9]]:[[1,2],[13,18.9]])rail(side*2.92,a,side*2.92,b)
-    for(const z of side<0?[.46,6.51,12.41,16.35]:[1.52,7.86,14.57]){
+    for(const [a,b] of side<0?[[5,6.12],[14,30],[38,48.9]]:[[1,2],[13,26],[34,36],[40,48.9]])rail(side*2.92,a,side*2.92,b)
+    for(const z of side<0?[.46,5.37,12.82,16.35,22.38,29,39.12,45.21]:[1.52,7.86,14.57,19.93,24.24,34.77,41.28,44.82]){
       const x=side*2.46,h=1.05+.24*cos(z*2.11)
       face('plant',[x-.547*h,h,z],[h,0,0],[0,-h,0],.547,3)
       scene.pools.push([x,z,.44])
     }
     for(const z of [-2.88,1,5,9,13,17]){
       const x=side*2.396
-      box('metal',x,z,.005,.111,.111,3.07)
-      box('rail',x,z,.005,.198,.198,.34)
-      box('brass',x,z,2.57,.14,.14,.055)
-      scene.pools.push([x,z,.35])
+      // The portal crosses two joist bays. Leave the post out at its centre.
+      if(side>0||z!==9){
+        box('metal',x,z,.005,.111,.111,3.07)
+        box('rail',x,z,.005,.198,.198,.34)
+        box('brass',x,z,2.57,.14,.14,.055)
+        scene.pools.push([x,z,.35])
+      }
       if(z<14){
         box('rail',x,z+2,2.913,.13,4,.196)
         box('metal',x-side*.43,z+2,3.245,.1,4,.115)
@@ -265,13 +329,35 @@ function pier(scene,g,stalls){
     }
   }
   wire(-2.396,13,2.396,17,3.046,.438,5)
-  rail(-2.92,18.9,2.92,18.9)
+  // Horizontal water under the pier for parallax at walking distance.
+  // The actual deck is the ground shader, so omit every water cell under it.
+  // Alternating texture axes keep the lattice continuous at the borders.
+  for(let i=-5;i<5;i++){
+    const u=i<0?-3+10*i:3+10*i,dx=(i<0?i:i+1)%2?-10:10
+    for(let j=-4;j<4;j++){
+      const dz=j%2?13:-13
+      face('water',[u+(dx<0?10:0),-.714,49+13*j+(dz<0?13:0)],[dx,0,0],[0,0,dz],.89)
+    }
+  }
+  for(let j=0;j<4;j++){
+    const dz=j%2?13:-13
+    face('water',[-3,-.714,49+13*j+(dz<0?13:0)],[6,0,0],[0,0,dz],.89)
+  }
+  for(const x of [-2.966,2.966]){
+    for(let j=0;j<13;j++){
+      face('rail',[x,.007,-3+4*j],[0,0,4],[0,-.55,0],.77)
+      if(x>0||j!==3)box('rail',x,-2.889+4*j,-.973,.142,.137,1.002,.93)
+    }
+  }
+  face('rail',[-3,.007,48.976],[6,0,0],[0,-.5,0],.78)
+  pierTerrace(scene,g)
+  rail(-2.92,48.9,2.92,48.9)
   for(const z of [-1.6,2.4,6.4,10.4]){
     wire(-2.39,z,2.39,z+1.6,3.015,.235,5)
   }
   // Trade at the edge, with drying cloth under the canopy and slatted
   // produce crates standing proud of the recessed kitchen windows.
-  for(const [side,z] of [[-1,1.66],[1,5.25],[-1,8.94],[1,10.92]]){
+  for(const [side,z] of [[-1,1.66],[1,5.25],[1,10.92],[-1,32.88],[1,38.91]]){
     const x=side*1.94
     box('rail',x,z,.02,.52,.86,.27,.68)
     box('weave',x,z,.31,.492,.814,.166,.83)
@@ -333,14 +419,14 @@ function pier(scene,g,stalls){
   }
   for(const side of [-1,1]){
     const x=side*2.48
-    for(const z of [16.12,18.55]){
+    for(const z of [46.12,48.55]){
       box('rail',x,z,.005,.173,.179,1.27)
       box('metal',x,z,1.18,.21,.21,.166)
       box('brass',x,z,1.13,.185,.185,.046)
       scene.pools.push([x,z,.285])
     }
     for(let i=0;i<5;i++){
-      const s=13.1+i*.747
+      const s=43.1+i*.747
       box('rail',x,s,.021,.282,.088,.32)
     }
   }
@@ -385,7 +471,12 @@ module.exports=async function build({scene,input,encode,spec}){
     await add('weave',art(input.scale,88,77,49,94))
     await add('scale',art(input.scale,0,0,622,452))
     await add('soup',art(input.soup,305,0,482,301))
-    await add('cook',art(input.cook,176,43,462,369))
+    await add('cook',art(input.cook,106,43,403,369))
+    await add('dining',art(input.cook,500,118,335,311,1.07))
+    await add('sail',material([224,187,115]))
+    // Lower right-hand strip of the river plate, clear of the vessel, rail
+    // and wake. An elevated sampling ratio counters the foreshortening.
+    await add('water',art(input.sky,603,222,231,141,.929).resize(568,560,{fit:'fill'}))
     await add('market',art(input.scale,339,0,494,304,.78))
     await add('shutters',art(input.cook,754,82,82,168,.91))
     await add('tiles',art(input.cook,604,104,75,139,.81))
@@ -403,3 +494,5 @@ module.exports=async function build({scene,input,encode,spec}){
     terrace(scene,geometry(scene,t))
   }
 }
+
+module.exports.helpers={geometry,svg,material,bulb,art,raster,noise}

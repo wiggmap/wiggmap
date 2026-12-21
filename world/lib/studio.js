@@ -10,7 +10,7 @@ const quality=Object.hasOwn(budgets,query.get('quality'))?query.get('quality'):
 const stationOnly=query.get('mode')==='360'
 const $=s=>document.querySelector(s)
 const dialog=$('dialog')
-let app,city,name,index,mode,set,catalog
+let app,city,name,index,mode,set,catalog,indoors=false,initial
 const facts=new Map()
 
 function label(el,text){
@@ -68,7 +68,7 @@ $('#prototype').textContent=t('Prototype · Fiction IA','Prototype · AI fiction
 $('#status span').textContent=t('Entrée dans le décor…','Entering the set…','Entrando en la escena…')
 label($('progress'),t('Chargement','Loading','Cargando'))
 label($('#route'),t('Étapes','Stops','Paradas'))
-label($('.c-stick'),t('Se déplacer','Move','Desplazarse'))
+label($('.c-stick'),t('Glisser pour marcher, toucher pour faire demi-tour','Drag to walk, tap to turn around','Arrastra para caminar, toca para dar media vuelta'))
 label($('#cities'),t('Villes','Cities','Ciudades'))
 action('close',t('Fermer','Close','Cerrar'),()=>dialog.close())
 dialog.onclose=()=>app?.wake()
@@ -97,6 +97,7 @@ function setupMenu(){
       const next=new URL(location.href)
       next.searchParams.set('city',item.id)
       next.searchParams.delete('stop')
+      next.searchParams.delete('inside')
       a.href=item.id==='kyoto'&&city!=='kyoto'?$('#tour').href:next.href
       const img=add(a,'img','')
       img.alt=''
@@ -152,6 +153,7 @@ function setupPreferences(){
   $('#apply').onclick=()=>{
     const next=new URL(location.href)
     next.search=new URLSearchParams({city,lang:$('#lang').value,quality:$('#quality').value,stop:index})
+    if(indoors)next.searchParams.set('inside','1')
     if($('#display').value==='360')next.searchParams.set('mode','360')
     location.assign(next.href)
   }
@@ -177,7 +179,7 @@ function setupPreferences(){
 }
 
 function updateStory(){
-  const story=facts.get(index)
+  const story=facts.get(indoors?'room':index)
   $('#story').hidden=!story
   if(story)$('#story span').textContent=story.querySelector('h3').textContent
 }
@@ -185,7 +187,7 @@ async function setupJournal(){
   const book=t('Carnet','Field notes','Cuaderno')
   $('#notes span').textContent=book
   function journal(){
-    const current=facts.get(index)
+    const current=facts.get(indoors?'room':index)
     if(current)$('#facts').prepend(current)
     open('journal',book+' · '+name)
   }
@@ -212,14 +214,15 @@ async function setupJournal(){
     a.append(a.firstChild)
   }
   const stories=await read('references/local-life.json')
-  for(const {title,text,source,stop} of stories[city]){
+  for(const {title,text,source,stop,indoor=false} of stories[city]){
+    if(indoor&&!set.store)continue
     const article=add($('#facts'),'article','')
     const p=set.route[stop]
     if(p){
-      facts.set(stop,article)
-      const b=add(article,'button',p.label[lang])
+      facts.set(indoor?'room':stop,article)
+      const b=add(article,'button',indoor?set.store.name[lang]:p.label[lang])
       icon(b,'map-pin')
-      b.onclick=()=>{dialog.close();app.go(stop)}
+      b.onclick=()=>{dialog.close();app.go(stop,indoor)}
     }
     add(article,'h3',title[lang])
     add(article,'p',text[lang])
@@ -235,8 +238,9 @@ async function setupJournal(){
   }
   updateStory()
 }
-function update(i){
+function update(i,inside=false){
   index=i
+  indoors=inside
   if(city==='kyoto')updateWalk()
   const buttons=$('#route').children
   for(const b of buttons)b.removeAttribute('aria-current')
@@ -244,8 +248,34 @@ function update(i){
   $('#prev').disabled=i===0
   $('#next').disabled=i===buttons.length-1
   $('#count').textContent=String(i+1).padStart(2,'0')+' / '+String(buttons.length).padStart(2,'0')
-  $('#label').textContent=set.route[i].label[lang]
+  $('#label').textContent=inside?t('À l’intérieur','Inside','En el interior'):set.route[i].label[lang]
+  $('h1').textContent=(inside?set.store.name:set.title)[lang]
+  if(set.store){
+    $('#enter span').textContent=inside?t('Sortir','Step outside','Salir'):t('Entrer','Step inside','Entrar')
+    label($('#enter'),$('#enter span').textContent+' · '+set.store.name[lang])
+    $('#enter').classList.toggle('leaving',inside)
+  }
   updateStory()
+}
+// A single projected sign rather than an overlay of permanent controls.
+// When the door is just out of frame it docks along the corresponding edge.
+const portal=$('#enter')
+let stamp=''
+function sign(view,inside,travelling){
+  const w=innerWidth,h=innerHeight
+  const compact=h<490
+  const nearby=view.distance<11||inside
+  const x=inside?w-87:Math.min(w-84,Math.max(84,view.x))
+  const y=inside?Math.max(101,h*.32):Math.min(h*(compact?.51:.57),Math.max(compact?85:121,view.y))
+  const key=[nearby,inside,travelling,Math.round(x),Math.round(y),view.x<76,view.x>w-76].join(',')
+  if(key===stamp)return
+  stamp=key
+  portal.hidden=!nearby||travelling
+  if(portal.hidden)return
+  portal.style.left=Math.round(x)+'px'
+  portal.style.top=Math.round(y)+'px'
+  portal.classList.toggle('before',!inside&&view.x<76)
+  portal.classList.toggle('ahead',!inside&&view.x>=76&&view.x<=w-76)
 }
 function changed(next,ambience,animated,motion){
   mode=next
@@ -274,6 +304,9 @@ function changed(next,ambience,animated,motion){
     t('Panoramas à 360° aux étapes du parcours.','360° panoramas at each stop.','Panoramas de 360° en cada parada.'):
     t('La marche utilise les limites du décor imaginé.','Walking stays within the imagined set.','El paseo se limita al escenario imaginado.')
   $('#help').textContent=drag+'. '+(live?move:steps)+'. '+t('Touche la scène pour masquer ou retrouver les commandes.','Tap the scene to hide or show controls.','Toca la escena para ocultar o mostrar los controles.')
+  if(set.store)$('#help').textContent+=' '+t('Le losange repère la boutique. Appuie sur E pour entrer ou sortir.','The diamond marks the shop. Press E to enter or exit.','El rombo indica la tienda. Pulsa E para entrar o salir.')
+  if(live)$('#help').textContent+=' '+t('Touche le centre du joystick ou appuie sur R pour faire demi-tour.','Tap the centre of the joystick or press R to turn around.','Toca el centro de la palanca o pulsa R para dar media vuelta.')
+  if(animated)$('#help').textContent+=' '+t('P suspend ou relance les animations.','Press P to pause or resume motion.','Pulsa P para pausar o reanudar las animaciones.')
   updateWalk()
 }
 
@@ -295,7 +328,12 @@ async function start(){
     b.onclick=()=>app.go(i)
   }
   setupJournal().catch(()=>add($('#facts'),'p',t('Sources indisponibles','Sources unavailable','Fuentes no disponibles')))
-  const initial=Object.hasOwn(set.route,query.get('stop'))&&Number.isInteger(+query.get('stop'))?+query.get('stop'):0
-  app=room({set,quality,initial,stationOnly,update,changed,focus,failed})
+  const indoorStart=!!set.store&&query.get('inside')==='1'
+  initial=indoorStart?set.store.stop:Object.hasOwn(set.route,query.get('stop'))&&Number.isInteger(+query.get('stop'))?+query.get('stop'):0
+  if(set.store){
+    $('#route').children[set.store.stop].classList.add('shop')
+    portal.onclick=()=>app.door()
+  }
+  app=room({set,quality,initial,indoorStart,stationOnly,update,changed,focus,failed,sign})
 }
 start().catch(failed)

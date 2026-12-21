@@ -48,6 +48,7 @@ function district(id){
   const overlays=low=>{
     const files=[...new Set((set.motion||[]).map(m=>'transit/'+(low?'low/':'')+m.kind))]
     if(set.people?.length)files.push('kyoto/crossing/friends','transit/strap','transit/passers')
+    if(set.people?.some(p=>p.kind==='stroll'))files.push('kyoto/crossing/rider','transit/people-stroll')
     return sum(files,file=>fs.statSync(path.join(workshop,'../'+file+'.webp')).size)
   }
   const supplements={fullB:overlays(false),lowB:overlays(true)}

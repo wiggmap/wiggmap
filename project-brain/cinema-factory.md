@@ -1,5 +1,7 @@
 # Studio · Cinq décors et un moteur de promenade
 
+> Les métrages et mesures de cette fiche concernent la première version. Les volumes de marche, les accès aux commerces et les mesures de la version suivante figurent dans [Trois rues ouvertes](rues-ouvertes.md).
+
 Banc d’essai privé sur `codex/cinema-passages`. Ces rues et commerces sont imaginaires. Une distance dans le décor ne mesure aucun trajet réel. Les [repères documentaires](cinema-sources.md) ont leurs propres sources et périmètres.
 
 ## Parcourir

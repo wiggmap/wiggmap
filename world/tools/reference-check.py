@@ -23,8 +23,8 @@ PUBLISHERS = {
     'rio-de-janeiro': {'www.riotur.rio', 'www.metrorio.com.br'},
     'bangkok': {'www.tatnews.org', 'www.chaophrayaexpressboat.com'},
     'lisbon': {'www.visitlisboa.com', 'ovalordotempo.pt', 'www.carris.pt',
-               'www.museusemonumentos.pt', 'ttsl.pt'},
-    'new-york': {'www.nyc.gov', 'www.diningoutnyc.info', 'www.mta.info'},
+               'www.museusemonumentos.pt', 'ttsl.pt', 'manteigaria.com'},
+    'new-york': {'www.nyc.gov', 'www.diningoutnyc.info', 'www.mta.info', 'www.tax.ny.gov'},
 }
 
 
@@ -67,7 +67,10 @@ def numbers(line):
 
 def validate(city, card, record, today):
     key, source = card['id'], card['source']
-    require(set(card) == {'id', 'stop', 'title', 'text', 'source'} and re.fullmatch('[a-z0-9-]+', key), key)
+    if 'indoor' in card:
+        require(card['indoor'] is True, f'{key}: indoor flag')
+    require(set(card) - {'indoor'} == {'id', 'stop', 'title', 'text', 'source'}
+            and re.fullmatch('[a-z0-9-]+', key), key)
     require(set(source) == {'name', 'url', 'consulted', 'scope'} and source['name'].strip(), key)
     translations(card['title'], key)
     translations(card['text'], key)
@@ -109,19 +112,34 @@ def validate(city, card, record, today):
     require(reviewed(card) == record['reviewed_sha256'], f'{key}: wording or citation changed, re-read source')
 
 
+def store_stop(spec):
+    if 'store' not in spec:
+        return None
+    store = spec['store']
+    translations(store['name'], spec['id'])
+    require(type(store['stop']) is int, f"{spec['id']}: invalid shop stop")
+    return store['stop']
+
+
 def check_stops(city, cards, records, route):
-    seen = set()
+    street, inside = set(), set()
     for card in cards:
         key, stop = card['id'], card['stop']
         require(type(stop) is int and 0 <= stop < len(route), f'{key}: invalid stop')
+        seen = inside if card.get('indoor') is True else street
         require(stop not in seen, f'{key}: duplicate stop')
         seen.add(stop)
         label = route[stop]['label']
         translations(label, key)
         require(label['en'] == records[key]['anchor'], f'{key}: scene anchor changed')
-    require(0 in seen, f'{city}: no opening note')
+    require(0 in street, f'{city}: no opening note')
     if city in {'lisbon', 'new-york'}:
-        require(len(seen) == len(route), f'{city}: a stop has no note')
+        require(len(street) == len(route), f'{city}: a stop has no note')
+    # A shop shares the street stop where its door opens. No extra map stop.
+    door = store_stop(read(WORLD / 'destinations' / f'{city}.json'))
+    required = {door} if door is not None else set()
+    require(inside == required, f'{city}: check indoor stops')
+    require(inside <= street, f'{city}: indoor note has no street counterpart')
 
 
 def check_catalog(facts, catalog):
@@ -149,6 +167,7 @@ def workshop(city):
             require(re.search({'fr': 'ficti', 'en': 'fictional|imaginary', 'es': 'ficti'}[lang],
                               label, re.I), f'{city}: fiction disclosure ({lang})')
     require(spec['notice'] == scene['notice'], f'{city}: notice')
+    require(store_stop(spec) == store_stop(scene), f'{city}: compiled door differs')
     require(ledger['id'] == city and ledger['recipe'] == digest(recipe.read_bytes())
             and ledger['set'] == digest((folder / 'set.json').read_bytes()), f'{city}: stale scene')
     require(set(ledger['inputs']) == set(spec['assets'].values()), f'{city}: provenance')

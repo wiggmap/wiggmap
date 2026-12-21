@@ -14,7 +14,8 @@ today = dt.datetime.now(dt.timezone.utc).date()
 class References(unittest.TestCase):
     def setUp(self):
         self.city = 'bangkok'
-        self.card = read(world / 'references/local-life.json')[self.city][-1]
+        self.card = next(card for card in read(world / 'references/local-life.json')[self.city]
+                         if card['id'] == 'bangkok-boat')
         self.record = read(world / 'tools/reference-register.json')[self.card['id']]
 
     def validate(self):
@@ -84,8 +85,11 @@ class PassageNotes(unittest.TestCase):
         route = checks['authored_route'](city)
         checks['check_stops'](city, self.cards[city], self.records, route)
 
+    def card(self, city, key):
+        return next(card for card in self.cards[city] if card['id'] == key)
+
     def validate_edit(self, city, key, old, new, error):
-        card = next(c for c in self.cards[city] if c['id'] == key)
+        card = self.card(city, key)
         for lang, line in card['text'].items():
             self.assertIn(old, line)
             card['text'][lang] = line.replace(old, new)
@@ -111,9 +115,38 @@ class PassageNotes(unittest.TestCase):
         self.validate_edit('new-york', 'new-york-cafe', '15 ', '12 ', 'clearance')
 
     def test_missing_stop(self):
-        self.cards['lisbon'].pop()
+        self.cards['lisbon'].remove(self.card('lisbon', 'lisbon-tagus'))
         with self.assertRaisesRegex(ValueError, 'has no note'):
             self.check_route('lisbon')
+
+    def test_indoor_flag_is_optional_but_strict(self):
+        card = self.card('new-york', 'new-york-deli')
+        for value in [False, 'true', 1, None]:
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'indoor flag'):
+                card['indoor'] = value
+                checks['validate']('new-york', card, self.records[card['id']], today)
+
+    def test_missing_indoor(self):
+        self.cards['lisbon'].remove(self.card('lisbon', 'lisbon-pastelaria'))
+        with self.assertRaisesRegex(ValueError, 'check indoor stops'):
+            self.check_route('lisbon')
+
+    def test_indoor_cannot_fill_missing_street_note(self):
+        self.cards['bangkok'].remove(self.card('bangkok', 'bangkok-canal'))
+        with self.assertRaisesRegex(ValueError, 'no street counterpart'):
+            self.check_route('bangkok')
+
+    def test_duplicate_indoor(self):
+        self.cards['bangkok'].append(self.card('bangkok', 'bangkok-noodles').copy())
+        with self.assertRaisesRegex(ValueError, 'duplicate stop'):
+            self.check_route('bangkok')
+
+    def test_changed_door(self):
+        card = self.card('new-york', 'new-york-deli')
+        card['stop'] = 3
+        self.records[card['id']]['anchor'] = self.records['new-york-taxi']['anchor']
+        with self.assertRaisesRegex(ValueError, 'check indoor stops'):
+            self.check_route('new-york')
 
     def test_out_of_bounds(self):
         for value in [-1, 2000, True, 1.0, '0', None]:

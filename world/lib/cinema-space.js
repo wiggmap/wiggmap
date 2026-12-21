@@ -71,7 +71,7 @@ void main(){
   vec2 edge=min(uv,1.-uv);
   if(type==4.)a*=min(1.,min(edge.y*10.,edge.x*5.));
   if(type==2.)a*=smoothstep(0.,1.,min(min(uv.y*3.35,(1.-uv.y)*10.),edge.x*6.));
-  if(a<(type==2.||type==4.?.006:.14))discard;
+  if(a<((type>=2.&&type<=4.)?.006:.14))discard;
   if(type==1.||type==5.){
     float s=eye.z+local.z;
     float light=.92+.08*sin(s*1.1+.5*uv.y)+.065*sin(s*.63+uv.y*1.7);
@@ -305,11 +305,16 @@ export async function streetSpace(canvas,url,{low=false,onLoad,signal,software=f
       }
     }
     await Promise.all(Array.from({length:low?2:4},read))
-    let life,traffic,walkers,time=0,lastPose
+    let life,traffic,walkers,time=0,lastPose,steam
+    const source=set.store&&set.rooms[0].steam
+    if(source){
+      const {vapor}=await import('./cinema-steam.js')
+      steam=vapor({gl,shader,common:head+view,point:source})
+    }
     if(set.motion?.length){
       const {transit,soundstage}=await import('./cinema-traffic.js')
       traffic=await transit({gl,set,shader,common:head+view,allocate,texture,load:loadMaterial,low,sampler,signal})
-      life=soundstage(set.motion)
+      life=soundstage(set.motion,set.store,set.id)
       dispose.push(()=>life.close())
     }
     if(quality&&set.people?.length){
@@ -374,6 +379,7 @@ export async function streetSpace(canvas,url,{low=false,onLoad,signal,software=f
       }
       gl.bindVertexArray(null)
       traffic?.(aim,time)
+      if(steam&&!flip&&Math.abs(s-source[2])<12)steam(aim,time)
     }
     const sheets=new Map()
     function compose(layers=walkers?.(lastPose,time)||[]){

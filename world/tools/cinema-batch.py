@@ -48,6 +48,8 @@ def sources(city):
     files += [local(f) for f in spec['assets'].values()]
     if spec['edition'] != 'existing':
         files.append(tools/'cinema-sets.cjs')
+        if spec.get('store'):
+            files.append(tools/'cinema-shop.cjs')
         if spec['edition'] == 'avenue':
             files.append(tools/'cinema-avenue.cjs')
     else:
@@ -76,12 +78,16 @@ def report(city):
         mid.append(compact)
     if data.get('people'):
         shared.extend(local(f) for f in ['transit/passers.webp','transit/strap.webp','kyoto/crossing/friends.webp'])
+        if any(p['kind']=='stroll' for p in data['people']):
+            shared.extend(local(f) for f in ['kyoto/crossing/rider.webp','transit/people-stroll.webp'])
     stills = [folder/'panorama/cover.webp']
     if city == 'kyoto':
         stills.extend(media/'kyoto/crossing/sphere'/f'{s}.webp'
                       for s in ['start','curtain','cross','kiln','tower'])
     else:
         stills.extend(folder/'panorama'/f'{i}.webp' for i in range(len(data['route'])))
+        if data.get('store'):
+            stills.append(folder/'panorama/room.webp')
     all_files = set(base + high + low + shared + stills)
     if any(not f.is_relative_to(media) for f in all_files):
         raise ValueError('Asset outside local media')
@@ -125,7 +131,8 @@ def main():
     dirty = []
     panoramas = []
     renderer = {str(f.relative_to(world)):digest(f) for f in
-                [world/'lib/cinema-space.js',world/'lib/cinema-traffic.js',tools/'cinema-panorama.py',tools/'cinema_local.py']}
+                [world/'lib/cinema-space.js',world/'lib/cinema-traffic.js',world/'lib/cinema-steam.js',
+                 tools/'cinema-panorama.py',tools/'cinema_local.py']}
     for city in ids:
         prior = previous.get('scenes',{}).get(city,{})
         if config.rebuild or inputs[city]!=prior.get('sources') or not valid(prior.get('outputs')):
