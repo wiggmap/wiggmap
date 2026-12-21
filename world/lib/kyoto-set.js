@@ -10,7 +10,8 @@ export function production(){
   function source(name,folder){
     const img=new Image()
     img.src='media/kyoto/'+folder+'/'+name+'.webp'
-    return img.decode().then(()=>img,()=>null)
+    const timer=setTimeout(()=>img.removeAttribute('src'),18000)
+    return img.decode().then(()=>img,()=>null).finally(()=>clearTimeout(timer))
   }
   function actors(){
     return cast??=Promise.all([source('figures','presence'),source('rider','crossing'),source('friends','crossing')])
@@ -21,6 +22,7 @@ export function production(){
       })
   }
   return {
+    actors,
     async view(plate,record){
       const {key}=plate
       const id=key.split('-')[0]

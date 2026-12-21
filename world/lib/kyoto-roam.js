@@ -1,4 +1,5 @@
-import {nearest,norm,bearing,distance,towards,allowed} from './kyoto-plan.js'
+import {byId,nearest,norm,bearing,distance,towards,allowed} from './kyoto-plan.js'
+import {joystick,stride} from './cinema-drive.js'
 import {lens} from './lens.js'
 import {kyotoSound} from './kyoto-sound.js'
 import {closestPlate,lightLens,lift} from './kyoto-light.js'
@@ -15,7 +16,9 @@ const motion=matchMedia('(prefers-reduced-motion: reduce)')
 const lite=()=>navigator.connection?.saveData||navigator.deviceMemory<=2||navigator.hardwareConcurrency<=2
 const hd=new Set('start lantern curtain lattice paper cross knot cotton kiln bell tower door tea sill shop garden garden1 garden2 garden3 water water1 water2 water3 bank bridge gate cedar'.split(' '))
 function capable(){
-  const gl=document.createElement('canvas').getContext('webgl2',{failIfMajorPerformanceCaveat:true})
+  let gl
+  try{gl=document.createElement('canvas').getContext('webgl2',{failIfMajorPerformanceCaveat:true})}
+  catch{return false}
   if(!gl)return false
   const flag=gl.getExtension('WEBGL_debug_renderer_info')
   const ok=!flag||!/swiftshader|llvmpipe|software|softpipe/i.test(gl.getParameter(flag.UNMASKED_RENDERER_WEBGL))
@@ -25,17 +28,18 @@ function capable(){
 
 // Walk in world coordinates. The light client uses the same camera model and
 // bearings but makes discrete cuts at the surveyed stops of this fictional set.
-export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad,onKey}){
+export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad,onKey,onReplay}){
   const audio=kyotoSound(),events=new AbortController(),bind=(target,type,fn,opts={})=>
     target.addEventListener(type,fn,{signal:events.signal,...opts})
-  let cinema=engine==='light'||engine==='gl'
+  let freeStreet=engine==='free'
+  let cinema=freeStreet||engine==='light'||engine==='gl'
   const height=p=>cinema?lift(p):elevation(p)
   const pose={x:start.x,z:start.z,heading,pitch:height(start),fov:60,t:2,y:1.56}
   const keys=new Set(),cache=new Map()
   let at=start,canvas,render,projector,paused=false,here=true,muted=true,ready=false
   let raf,prev=0,tween,loading=0,generation=0,dirty=true,quality=1,frames=[],stepTime=0,retry
   const hardware=engine!=='360'&&capable()
-  let is3d=engine==='3d',gpu=cinema&&(hardware||engine==='gl')
+  let is3d=engine==='3d',gpu=!freeStreet&&cinema&&(hardware||engine==='gl')
   let light,shift,preload,weather,actors,continuity,heldFrame=false
   const set=production()
   const saving=navigator.connection?.saveData
@@ -44,6 +48,74 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
   const pressed=new Map()
   let zoom=0,drag,pinch,turnKey=0,locked=false
   const touch=new Map()
+  let live=false,space,ground,atlas,settle,orbit
+  const bounds={x:[-2.31,2.31],s:[0,40]}
+  const stick=surface.parentElement.querySelector('.c-stick')
+  const pad=joystick(stick,events.signal,()=>{
+    if(!live||locked||loading)return
+    if(tween)tween=null
+    wake()
+  })
+  const inStreet=p=>freeStreet&&places.includes(p.id)
+  const anchor=()=>byId[places[clamp(Math.round((20-pose.z)/4),0,places.length-1)]]
+  function follow(){
+    const next=anchor()
+    if(next!==at)visit(next)
+    dirty=true
+  }
+  function unhook(){
+    orbit=null
+    surface.removeAttribute('data-orbit')
+  }
+  function subject(pair){
+    const [walker,pack,coat]=actors.crowd()
+    if(!pair)return walker&&{...walker,rx:1.38,rs:1.38}
+    if(!pack||!coat)return
+    // Keep both friends in frame, even close to the wooden screens.
+    const x=(pack.x+coat.x)/2
+    return {x,s:(pack.s+coat.s)/2,rx:Math.min(1.7,x-bounds.x[0]),rs:1.7}
+  }
+  function circle(kind='walker'){
+    if(orbit){unhook();return}
+    if(!live||locked||loading)return
+    const pair=kind!=='walker'
+    let a=subject(pair)
+    if(!a||a.s>40-a.rs||Math.hypot(a.x-pose.x,a.s-20+pose.z)>14){
+      if(pair)return false
+      actors.replay(0)
+      a=subject(false)
+      onReplay?.()
+    }
+    const dx=pose.x-a.x,ds=20-pose.z-a.s
+    orbit={pair,angle:Math.atan2(dx/a.rx,ds/a.rs),from:{...pose},elapsed:0,yaw:pose.heading,
+      duration:clamp((Math.hypot(dx,ds)-1.4)*.36,.62,4.6),auto:!motion.matches}
+    surface.dataset.orbit='true'
+    keys.clear();tween=null;wake()
+    return true
+  }
+  function arc(dt,spin){
+    const o=orbit
+    const a=subject(o.pair)
+    if(!a||a.s>40-a.rs){unhook();return false}
+    o.elapsed+=dt
+    const f=ease(Math.min(1,o.elapsed/o.duration))
+    if(spin)o.auto=false
+    if(f===1&&o.auto){
+      const u=(o.elapsed-o.duration)/12
+      o.angle+=dt*(tau/10.8)*clamp(Math.min(u,1-u)*10,0,1)
+      if(u>=1)o.auto=false
+    }
+    o.angle+=spin*dt*1.23
+    const dx=Math.sin(o.angle)*a.rx,ds=Math.cos(o.angle)*a.rs
+    o.yaw+=norm(Math.atan2(-dx,-ds)-o.yaw)
+    pose.x=o.from.x+(a.x+dx-o.from.x)*f
+    pose.z=o.from.z+(20-a.s-ds-o.from.z)*f
+    pose.heading=norm(o.from.heading+(o.yaw-o.from.heading)*f)
+    if(f<1||!o.arrived)pose.pitch=o.from.pitch+(-.112-o.from.pitch)*f
+    o.arrived=f===1
+    follow()
+    return true
+  }
   const resize=()=>{
     if(!here||!canvas)return
     const w=surface.clientWidth,h=surface.clientHeight
@@ -84,7 +156,31 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
     return record
   }
   function expose(p,img){
-    light.install(p.id,img,pose.heading)
+    live=!!space&&inStreet(p)
+    if(ground)ground.hidden=!live
+    canvas.hidden=live
+    surface.dataset.space=String(live)
+    stick.hidden=!live
+    if(live){
+      light.suspend()
+      actors.enter(p.id,atlas,space.compose)
+      drawStreet(p,false)
+    }else{
+      clearTimeout(settle);unhook();pad.reset()
+      light.install(p.id,img,pose.heading)
+      light.aim(pose,null,true)
+    }
+  }
+  function drawStreet(p,moving){
+    const w=surface.clientWidth,h=surface.clientHeight
+    if(!live||!w||!h)return
+    const budget=moving?(hardware?(lite()?408000:1080000):164000):(lite()?945000:2150000)
+    const scale=Math.min(devicePixelRatio,1.8,Math.sqrt(budget/(w*h)))
+    space.view({...pose,s:20-pose.z},Math.ceil(w*scale),Math.ceil(h*scale))
+    actors.ground(p.id,pose,moving)
+    ground.dataset.ready='true'
+    clearTimeout(settle)
+    if(moving)settle=setTimeout(()=>{if(here&&live)drawStreet(at,false)},hardware?145:310)
   }
   function visit(point){
     at=point;dirty=true
@@ -93,7 +189,9 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
       clearTimeout(preload)
       preload=setTimeout(()=>{
         const next=towards(at,pose.heading)
-        if(next&&!loading&&!tween&&!document.hidden)fetchView(next)
+        if(!next||loading||tween||document.hidden)return
+        if(!inStreet(next))fetchView(next)
+        else if(!space&&!lite())prepareStreet()
       },650)
     }else if(!is3d&&!sharper&&!saving){
       const next=towards(at,pose.heading)
@@ -109,6 +207,30 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
     projector=lens(canvas,img,true)
     projector.aim(pose.heading,pose.pitch,pose.fov,true)
   }
+  let building
+  async function prepare(token){
+    ground=document.createElement('canvas')
+    ground.setAttribute('aria-hidden','true')
+    ground.hidden=true;canvas.after(ground)
+    try{
+      const {streetSpace}=await import('./cinema-space.js')
+      if(!here||token!==generation)return
+      const images=set.actors()
+      const prepared=await streetSpace(ground,'media/kyoto/free/set.json',{
+        low:lite()||surface.clientWidth<720,signal:events.signal,onLoad,software:!hardware})
+      atlas=await images
+      if(!here||token!==generation){prepared.stop();return}
+      space=prepared
+      if(!atlas)throw Error('Texture:cast')
+      if(ground.getContext('webgl2').isContextLost())throw Error('WebGLContextLost')
+      bind(ground,'webglcontextlost',()=>{if(token===generation&&here)recover('context')})
+    }catch(e){
+      if(!here||token!==generation)return
+      freeStreet=false;space?.stop();space=null;ground.remove();ground=null
+      onError(false,reason(e))
+    }
+  }
+  const prepareStreet=()=>building??=prepare(generation)
   async function load(){
     const token=++generation
     ready=false
@@ -120,18 +242,21 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
       try{
         const {createView}=await import('./kyoto-render.js')
         if(!here||token!==generation)return
-        const world=await createView(canvas,{low:!hardware||lite()||matchMedia('(pointer:coarse)').matches,progress:onLoad})
+        const world=await createView(canvas,{low:!hardware||lite()||matchMedia('(pointer:coarse)').matches,progress:onLoad,signal:events.signal})
         if(!here||token!==generation){world.dispose();return}
         render=world;render.render(pose)
         bind(canvas,'webglcontextlost',()=>fallback('context'))
-      }catch{if(token===generation)fallback('startup');return}
+      }catch(e){if(here&&token===generation)fallback(reason(e));return}
     }else{
-      detail(closestPlate(at.id,pose.heading))
-      const img=await fetchView(at)
+      if(freeStreet&&saving){freeStreet=false;onError(false,'data')}
+      if(inStreet(at)&&!space)await prepareStreet()
       if(!here||token!==generation)return
-      if(!img){retry=load;onError(true);return}
+      if(!inStreet(at))detail(closestPlate(at.id,pose.heading))
+      const img=inStreet(at)?null:await fetchView(at)
+      if(!here||token!==generation)return
+      if(!img&&!inStreet(at)){retry=load;onError(true);return}
       if(cinema){
-        if(!saving)actors=cast(surface,lite(),motion,audio,continuity)
+        if(!saving)actors=cast(surface,lite()||freeStreet&&!hardware,motion,audio,continuity)
         try{light=lightLens(canvas,gpu,lite(),detail,actors)}
         catch{
           actors?.stop()
@@ -140,7 +265,6 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
         }
         if(gpu)bind(canvas,'webglcontextlost',()=>{if(token===generation)recover()})
         expose(at,img)
-        light.aim(pose,null,true)
         if(!saving)weather=air(surface,lite(),motion)
         actors?.hold(heldFrame);actors?.pause(paused)
         weather?.pause(heldFrame||paused)
@@ -157,11 +281,20 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
     surface.removeAttribute('style')
     surface.classList.remove('k-cut','k-shifting')
   }
-  function recover(){
-    if(!here||!gpu)return
+  function reason(e){
+    if(e.message==='WebGL2')return 'software'
+    if(e.message==='WebGLContextLost')return 'context'
+    if(e.message?.startsWith('Texture:')||e.name==='EncodingError')return 'textures'
+    return 'startup'
+  }
+  function recover(why='software'){
+    if(!here||!gpu&&!freeStreet)return
     continuity=actors?.checkpoint()
+    clearTimeout(settle);live=freeStreet=false;unhook();pad.reset()
+    space?.stop();space=null;ground=null;stick.hidden=true
+    surface.dataset.space='false'
     gpu=false;light?.stop();light=null;weather?.stop();weather=null;reset()
-    onError(false,'software')
+    onError(false,why)
     load()
   }
   function fallback(reason){
@@ -181,7 +314,8 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
     return !muted
   }
   function paint(){
-    if(render)render.render(pose)
+    if(live)drawStreet(at,true)
+    else if(render)render.render(pose)
     else if(light)light.aim(pose,shift,motion.matches)
     else projector?.aim(pose.heading,pose.pitch,pose.fov)
   }
@@ -190,6 +324,7 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
   }
   function look(delta,tilt=0){
     if(!ready||loading)return
+    if(orbit&&delta){orbit.angle+=delta;orbit.auto=false;delta=0}
     pose.heading=norm(pose.heading+delta);pose.pitch=clamp(pose.pitch+tilt,cinema?-.88:-1.05,1.18)
     if(tween?.arrive){
       if(tween.base)tween.arrive=null
@@ -199,25 +334,33 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
     dirty=true;wake()
   }
   function turn(delta,pitch=pose.pitch){
+    unhook()
     if(tween?.street&&Math.abs(delta)===Math.PI){
       tween.arrive=()=>turn(delta,pitch)
       return
     }
     if(!ready||loading||tween||Math.abs(delta)+Math.abs(pitch-pose.pitch)<.002)return
-    if(light&&Math.abs(delta)>.75)detail(closestPlate(at.id,pose.heading+delta))
+    if(light&&!live&&Math.abs(delta)>.75)detail(closestPlate(at.id,pose.heading+delta))
     if(motion.matches){look(delta,pitch-pose.pitch);return}
     tween={from:{...pose},delta,tilt:pitch-pose.pitch,elapsed:0,duration:clamp(Math.abs(delta)*.3,.32,.82)}
     wake()
   }
   async function jump(to,angle,immediate=false){
     if(!here||loading||!ready||!to)return
+    unhook();pad.reset()
     if(tween?.base||shift)reset()
     loading=1;tween=null;keys.clear()
-    detail(closestPlate(to.id,angle))
     const token=generation
-    const img=is3d?null:await fetchView(to)
+    if(inStreet(to)&&!space){
+      surface.setAttribute('aria-busy','true')
+      await prepareStreet()
+      if(!here||token!==generation)return
+      surface.removeAttribute('aria-busy')
+    }
+    if(!inStreet(to))detail(closestPlate(to.id,angle))
+    const img=is3d||inStreet(to)?null:await fetchView(to)
     if(!here||token!==generation)return
-    if(!img&&!is3d){loading=0;retry=()=>jump(to,angle,immediate);onError(true);return}
+    if(!img&&!is3d&&!inStreet(to)){loading=0;retry=()=>jump(to,angle,immediate);onError(true);return}
     const cut=!immediate&&!motion.matches
     if(cut){
       surface.classList.add('k-cut')
@@ -225,7 +368,7 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
     }
     if(!here||token!==generation)return
     Object.assign(pose,{x:to.x,z:to.z,y:1.56,heading:norm(angle),pitch:height(to)})
-    if(light){expose(to,img);light.aim(pose,null,true)}
+    if(light)expose(to,img)
     else if(render)paint();else showStill(img)
     visit(to);stamp();dirty=false;setSound(false)
     surface.classList.remove('k-cut')
@@ -250,7 +393,7 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
   }
   function walk(to,back=false){
     if(!ready||loading||!to||tween?.to||tween?.arrive||!at.links.includes(to))return
-    tween=null
+    tween=null;unhook()
     const h=bearing(at,to)+(back?Math.PI:0)
     const reveal=!cinema&&to.id==='tea'&&!back?-.64:0
     const delta=norm(h-pose.heading),dist=distance(pose,to)
@@ -258,7 +401,11 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
       // Keep the gaze on the same side of the street. Explicit branches turn
       // before advancing. A backward step never forces a half-turn.
       const swing=Math.abs(delta)<.7854?0:delta
-      if(motion.matches)jump(to,pose.heading+swing,true)
+      if(live&&inStreet(to)&&!motion.matches){
+        const pivot=Math.min(.76,Math.abs(swing)*.31)
+        tween={to,from:{...pose},delta:swing,elapsed:0,pivot,duration:pivot+clamp(dist*.31,.58,1.8),street:true}
+        wake()
+      }else if(live||inStreet(to)||motion.matches)jump(to,pose.heading+swing,motion.matches)
       else track(to,swing,back)
       return
     }
@@ -288,7 +435,7 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
       if(tr.tilt)pose.pitch=tr.from.pitch+tr.tilt*ease(q)
       if(tr.to){
         const leaveDetail=['tea','shop','tower'].includes(at.id)
-        const toPitch=tr.base&&!leaveDetail&&Math.abs(tr.from.pitch-height(at))>.08?tr.from.pitch:height(tr.to)
+        const toPitch=(live||tr.base)&&!leaveDetail&&Math.abs(tr.from.pitch-height(at))>.08?tr.from.pitch:height(tr.to)
         pose.pitch=tr.from.pitch+(toPitch-tr.from.pitch)*ease(q)
       }
     }
@@ -301,7 +448,7 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
         if(u<split){b=a;a=tr.from;f=u/split}else f=(u-split)/(1-split)
       }
       pose.x=a.x+(b.x-a.x)*f;pose.z=a.z+(b.z-a.z)*f
-      pose.y=1.56+.019*Math.sin(u*6*Math.PI)*Math.sin(u*Math.PI)
+      pose.y=live?1.56:1.56+.019*Math.sin(u*6*Math.PI)*Math.sin(u*Math.PI)
       if(tr.base){
         // Change source at the midpoint. For the common set, both sides
         // describe the same eye position, even when crossing a pedestrian.
@@ -324,6 +471,23 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
   function manual(dt){
     const move=held('w','z','arrowup')-held('s','arrowdown')
     const tilt=held('pageup')-held('pagedown')
+    if(live&&!locked&&!loading){
+      const side=held('d')-held('a','q')+pad.x
+      const spin=held('arrowright')-held('arrowleft')
+      if(move||Math.abs(pad.y)>.25)unhook()
+      if(orbit)return arc(dt,spin+side)
+      if(spin||tilt)look(spin*dt*1.72,tilt*dt)
+      if(!move&&!side&&!pad.y)return false
+      const next=stride({...pose,s:20-pose.z},side,move+pad.y,dt*3.1,bounds,actors.crowd())
+      if(Math.abs(next.x)>=bounds.x[1]&&move+pad.y>.6&&Math.sin(pose.heading)*next.x>1.8){
+        const exit=towards(at,pose.heading)
+        if(exit&&exit.x&&Math.abs(pose.z-exit.z)<1.36){walk(exit);return false}
+      }
+      if(pose.x===next.x&&20-pose.z===next.s)return false
+      pose.x=next.x;pose.z=20-next.s
+      follow()
+      return true
+    }
     const turn=held('d','arrowright')-held('a','q','arrowleft')
     if(turn||tilt)look(turn*dt*1.72,tilt*dt)
     if(!move||!is3d||motion.matches||tween||locked)return false
@@ -358,7 +522,7 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
     if(free||dirty)paint()
     setSound(moving)
     dirty=false
-    if(free||tween||keys.size)wake()
+    if(free||tween||keys.size||live&&(pad.x||pad.y||orbit&&(orbit.auto||!orbit.arrived||!heldFrame&&!motion.matches)))wake()
     else prev=0
   }
   function handleKey(e){
@@ -373,17 +537,17 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
         if(move||k.includes('page'))look(0,['arrowup','w','z','pageup'].includes(k)?.07:-.07)
         else look(['a','q','arrowleft'].includes(k)?-.083:.083)
       }
-    }else if(move&&(!is3d||motion.matches)){
+    }else if(move&&!live&&(!is3d||motion.matches)){
       const back=k==='s'||k==='arrowdown'
       if(!e.repeat||e.timeStamp-turnKey>435){
         turnKey=e.timeStamp
         walk(towards(at,pose.heading+(back?Math.PI:0)),back)
       }
-    }else if(direction&&motion.matches){
+    }else if(direction&&motion.matches&&!live){
       if(k.includes('page'))look(0,k==='pageup'?.16:-.16)
       else look(['arrowleft','a','q'].includes(k)?-.26:.26)
     }else if(move||direction){
-      if(tween&&!tween.base){tween=null;visit(nearest(pose))}
+      if(tween&&!tween.base){tween=null;visit(live?anchor():nearest(pose))}
       if(!e.repeat)pressed.set(k,e.timeStamp)
       keys.add(k);wake()
     }
@@ -411,8 +575,10 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
     drag.x=point.x;drag.y=point.y
   })
   bind(surface,'pointerup',e=>{
-    if(!locked&&drag?.id===e.pointerId&&drag.travel<7){
+    if(!locked&&!orbit&&drag?.id===e.pointerId&&drag.travel<7){
       const rect=surface.getBoundingClientRect()
+      const person=live&&actors.pick(e.clientX-rect.left,e.clientY-rect.top)
+      if(person&&circle(person)){drag=null;touch.delete(e.pointerId);return}
       const a=Math.atan((e.clientX-rect.left-rect.width/2)*2/rect.height*Math.tan(pose.fov*tau/720))
       const next=towards(at,pose.heading+a)
       if(next)walk(next)
@@ -426,7 +592,18 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
   bind(window,'keyup',e=>{
     const k=e.key.toLowerCase()
     if(!keys.delete(k)||paused||loading)return
-    if(e.timeStamp-pressed.get(k)<128){
+    // Let a quick tap survive at least one render on a slower device.
+    // A letter nudges the eye. The direction arrows also offer guided steps.
+    const down=pressed.get(k),heldFor=e.timeStamp-down
+    if(live&&!orbit&&!locked&&['q','a','d','w','z','s'].includes(k)&&heldFor<85){
+      keys.add(k)
+      setTimeout(()=>{
+        if(pressed.get(k)===down){keys.delete(k);pressed.delete(k)}
+      },85-heldFor)
+      wake()
+      return
+    }
+    if(heldFor<128&&!orbit&&(!live||!['q','a','d','w','z','s'].includes(k))){
       if(['arrowup','arrowdown','w','s','z'].includes(k)){
         const back=k==='s'||k==='arrowdown'
         walk(towards(at,pose.heading+(back?Math.PI:0)),back)
@@ -439,32 +616,35 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
   })
   bind(window,'blur',()=>keys.clear())
   bind(document,'visibilitychange',()=>{
-    prev=0;keys.clear()
+    prev=0;keys.clear();pad.reset()
     weather?.pause(heldFrame||paused||document.hidden)
     actors?.pause(paused||document.hidden);wake()
   })
   bind(motion,'change',()=>{dirty=true;wake()})
   load()
   return {
-    sound,walk,jump,turn,retry:()=>retry?.(),
+    sound,walk,jump,turn,circle,retry:()=>retry?.(),
     lock(value){
       locked=value
       if(value){
-        tween=null;keys.clear();pose.x=at.x;pose.z=at.z
+        tween=null;keys.clear();unhook();pad.reset();pose.x=at.x;pose.z=at.z
         zoom=0;resize()
       }
     },
     print(){
+      if(live){drawStreet(at,false);return ground}
       if(render)paint()
       else if(light){light.aim(pose,null,true);light.snapshot()}
       else projector?.aim(pose.heading,pose.pitch,pose.fov,true)
       return canvas
     },
     hold(v){heldFrame=v;actors?.hold(v);weather?.pause(paused||v)},
-    replay(heading){actors?.replay(heading)},
-    pause(v){paused=v;keys.clear();weather?.pause(v||heldFrame);actors?.pause(v);prev=0;setSound(false);if(!v)wake()},
+    replay(heading){unhook();actors?.replay(heading)},
+    pause(v){paused=v;keys.clear();pad.reset();weather?.pause(v||heldFrame);actors?.pause(v);prev=0;setSound(false);if(!v)wake()},
     dispose(){
       here=false;generation++;events.abort();cache.clear();obs.disconnect()
+      surface.removeAttribute('aria-busy')
+      clearTimeout(settle);space?.stop();stick.hidden=true;unhook();delete surface.dataset.space
       weather?.stop()
       surface.classList.remove('k-cut','k-shifting')
       surface.style.filter=''

@@ -21,8 +21,19 @@ export function district({THREE:T,scene,texture},park){
     obj.castShadow=true;obj.receiveShadow=true
     return obj
   }
-  const block=(p,c,x,y,z,w,h,d,r=0)=>model(p,new T.BoxGeometry(w,h,d),c,x,y,z,r)
-  const face=(p,c,x,y,z,w,h,ang=0)=>model(p,new T.PlaneGeometry(w,h),c,x,y,z,0,ang)
+  // Thousands of beams and panels share these unit meshes until assemble()
+  // bakes their transforms into the final street batches.
+  const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry()
+  function block(p,c,x,y,z,w,h,d,r=0){
+    const o=model(p,cube,c,x,y,z,r)
+    o.scale.set(w,h,d)
+    return o
+  }
+  function face(p,c,x,y,z,w,h,ang=0){
+    const o=model(p,plane,c,x,y,z,0,ang)
+    o.scale.set(w,h,1)
+    return o
+  }
   function beam(p,a,b,r,c,round=7){
     const delta=b.clone().sub(a)
     const o=model(p,new T.CylinderGeometry(r,r,delta.length(),round),c,...a.clone().lerp(b,.5).toArray())

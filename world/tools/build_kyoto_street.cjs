@@ -1,4 +1,5 @@
 // Offline, from repo root: node world/tools/build_kyoto_street.cjs [id ...]
+// Interactive set: node world/tools/build_kyoto_street.cjs --web (no compiler)
 // Needs a C++17 compiler, Node and sharp. Output is ordinary WebP. Nothing
 // from this module is served to the visitor as a runtime dependency.
 const path=require('node:path')
@@ -12,16 +13,16 @@ const output=process.env.KYOTO_OUT||path.join(root,'crossing')
 const textures=[],panels=[],lights=[],pools=[]
 const deg=Math.PI/180
 const media=(key,group='detail')=>sharp(path.join(root,group,key+'.webp'))
-function add(data,width,height){
+function add(data,width,height,name){
   if(data.length!==4*width*height)throw Error('Missing alpha or wrong size')
-  return textures.push({data,width,height})-1
+  return textures.push({data,width,height,name})-1
 }
-async function raw(q){
+async function raw(q,name){
   const {data,info}=await q.ensureAlpha().raw().toBuffer({resolveWithObject:true})
-  return add(data,info.width,info.height)
+  return add(data,info.width,info.height,name)
 }
-function rgb(data,width,height){
-  return raw(sharp(data,{raw:{width,height,channels:3}}))
+function rgb(data,width,height,name){
+  return raw(sharp(data,{raw:{width,height,channels:3}}),name)
 }
 function rect(img,o,u,v,gain=1,type=0){
   panels.push([...o,...u,...v,img,type,gain])
@@ -45,18 +46,18 @@ async function merchant(){
       for(let f=0;f<3;f++)crop[k+f]=screen[k+f]
     }
   }
-  return rgb(crop,480,609)
+  return rgb(crop,480,609,'blind')
 }
 
 async function architecture(){
   const {sky,tower}=await require('./kyoto-dome.cjs')()
-  await rgb(sky.data,sky.width,sky.height)
-  await raw(media('stone','crossing/source/lane'))
-  const eaves=box=>raw(media('eaves','crossing/source/lane').extract(box))
-  const tile=await eaves(region(0,0,1536,257)),edge=await eaves(region(0,845,1536,179))
-  const loft=await eaves(region(0,245,1536,570))
-  const timber=await eaves(region(14,289,25,517))
-  const ceiling=await eaves(region(0,926,1536,98))
+  await rgb(sky.data,sky.width,sky.height,'sky')
+  await raw(media('stone','crossing/source/lane'),'stone')
+  const eaves=(box,name)=>raw(media('eaves','crossing/source/lane').extract(box),name)
+  const tile=await eaves(region(0,0,1536,257),'tile'),edge=await eaves(region(0,845,1536,179),'edge')
+  const loft=await eaves(region(0,245,1536,570),'loft')
+  const timber=await eaves(region(14,289,25,517),'timber')
+  const ceiling=await eaves(region(0,926,1536,98),'ceiling')
   const blind=await merchant()
   const walls=await require('./kyoto-walls.cjs')()
   for(const [i,p] of walls.entries()){
@@ -64,7 +65,7 @@ async function architecture(){
     const stall=start===2.4&&side===-1
     const span=end-start,s=(start+end)/2
     const x=stall?-2.56:side*3.25
-    const src=stall?blind:await rgb(p.data,p.width,p.pixelsHigh)
+    const src=stall?blind:await rgb(p.data,p.width,p.pixelsHigh,p.key)
     const isDoor=s===8||s===32,mask=stall?0:(s===8&&side===-1||s===32&&side===1)?5:1
     vertical(src,x,s,0,span,height,-90*side,stall?1:isDoor?1.05:1,mask)
     if(stall){
@@ -104,14 +105,14 @@ async function architecture(){
   }
   // The doors at the end of the lane and the side streets. These are
   // distant backdrops, behind solid returns on both sides of each gap.
-  const gate=await raw(media('tower').extract(region(543,629,505,196)))
+  const gate=await raw(media('tower').extract(region(543,629,505,196)),'gate')
   vertical(gate,0,48,0,14,3.04,0,1.06)
-  const spire=add(tower.data,tower.width,tower.height)
+  const spire=add(tower.data,tower.width,tower.height,'spire')
   vertical(spire,0,69,4.75,21.4,30.4,0,1.07)
-  const lower=await raw(media('start-south').extract(region(289,41,995,638)))
+  const lower=await raw(media('start-south').extract(region(289,41,995,638)),'start-south')
   vertical(lower,0,-5.7,-.12,8.8,5.63,180,1,2)
   for(const [key,side,s] of [['start-east',1,0],['start-west',-1,0],['cross-east',1,20],['garden3',-1,20],['tower-south',1,40],['garden2',-1,40]]){
-    const src=await raw(media(key).extract(region(324,0,938,708)))
+    const src=await raw(media(key).extract(region(324,0,938,708)),key)
     vertical(src,side*4.85,s,-.12,7.56,5.36,-90*side,1,2)
     for(const sign of [-1,1]){
       if(s===20||s===0&&sign===1||s===40&&sign===-1)continue
@@ -119,10 +120,29 @@ async function architecture(){
       vertical(loft,side*3.27,s+sign*(2.39+length*.5),0,length,3.72,-90*side,.73)
       vertical(edge,side*3.18,s+sign*(2.39+length*.5),3.57,length,.44,-90*side,.84)
       vertical(loft,side*4.83,s+sign*2.42,0,3.18,3.78,0,.83)
+      // The free eye sees above and behind these two returns. Carry the
+      // eaves around the corner and cover the old exposed edge of the loft.
+      if(process.argv[2]==='--web'){
+        const z=s+sign*2.42
+        const e=z-sign*.38
+        const x=side*2.87
+        const centre=side*4.65
+        rect(tile,[x,3.96,e],[side*3.56,0,0],[0,.48,sign*1.6],.97)
+        rect(ceiling,[x,3.68,e],[side*3.56,0,0],[0,0,sign*.55],.53)
+        vertical(edge,centre,e,3.62,3.56,.36,0,.82)
+        vertical(edge,x,e+sign*(length+.4)*.5,3.62,length+.4,.36,90,.85)
+        rect(ceiling,[x,3.68,z],[side*.46,0,0],[0,0,sign*length],.48)
+        vertical(timber,side*3.22,z-sign*.03,0,.19,3.68,0,.58)
+        vertical(timber,side*3.15,z,0,.16,3.68,90,.65)
+        for(let i=1;i<=7;i++){
+          vertical(timber,side*(3.22+i*.4),z-sign*.045,0,.05,3.62,0,.71)
+        }
+        vertical(edge,centre,z-sign*.056,.03,3.26,.19,0,.69)
+      }
     }
   }
-  const lantern=await raw(media('lantern','crossing/source/garden'))
-  const ochre=await raw(media('light','crossing/source/garden'))
+  const lantern=await raw(media('lantern','crossing/source/garden'),'lantern')
+  const ochre=await raw(media('light','crossing/source/garden'),'light')
   for(const [x,z,red,h] of [[2.56,3.6,0,.83],[-2.68,10.36,0,.64],[2.65,11.86,1,.76],[-2.64,14,1,.73],[-2.65,23.71,1,.8],[2.6,25.9,0,.85],[2.65,33.94,1,.69],[-2.59,35.65,0,.83],[-2.65,16.33,1,.6],[2.65,15.17,0,.63]]){
     const y=3.08
     vertical(timber,x,z,y-.47,.04,.47,0,.64)
@@ -132,7 +152,7 @@ async function architecture(){
   }
   const plants={}
   for(const key of ['maple','pine','branch','pot'])
-    plants[key]=await raw(media(key,'crossing/source/garden'))
+    plants[key]=await raw(media(key,'crossing/source/garden'),key)
   function plant(key,x,z,h,angle=0){
     const anchor={maple:.454,pine:.496,pot:.547}[key]
     const span=h*(key==='pot'?1:.81)
@@ -200,6 +220,10 @@ async function render(bin){
   if((await finished)[0]!==0||i!==shots.length)throw Error('Incomplete render')
 }
 ;(async()=>{
+  if(process.argv[2]==='--web'){
+    await architecture()
+    return require('./kyoto-export.cjs')(process.env.KYOTO_OUT||path.join(root,'free'),{textures,panels,lights,pools})
+  }
   const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'kyoto-ray-'))
   const bin=path.join(tmp,'ray')
   try{

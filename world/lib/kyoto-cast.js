@@ -1,13 +1,14 @@
 // Sub-scenes are tiny independently rendered transparent canvases. Use the
 // exact homography of the detail camera, including pitch. No screen-space
 // offsets or device breakpoints. The large environment stays idle.
-import {pedestrians,relative,startOfWalk,costume,tangentMatrix} from './kyoto-procession.js'
+import {pedestrians,passing,relative,startOfWalk,costume,tangentMatrix} from './kyoto-procession.js'
 import {onSet} from './kyoto-set.js'
 import {byId} from './kyoto-plan.js'
 import {pour,pourBounds} from './kyoto-pour.js'
 import {brush,brushBounds} from './kyoto-brush.js'
 import {blind,blindBounds} from './kyoto-blind.js'
 import {projectPatch} from './kyoto-project.js'
+import {portraitDetail} from './cinema-head.js'
 
 const {sin,cos,tan,PI,min,max,abs}=Math
 const jobs={
@@ -37,7 +38,7 @@ export function screenMatrix(w,h,pose,plate,box,travel){
     }
     if(plate.kiosk){
       const north=2.4+2.6*(x-65)/480-plate.station
-      const lateral=-2.56,high=3.3*(856-y)/609-1.56
+      const lateral=-2.56-(plate.eye||0),high=3.3*(856-y)/609-1.56
       rx=c*lateral+s*north-dx;rz=c*north-s*lateral-dz
       const depth=cp*rz+sp*high
       return [w*.5*depth+focus*rx,h*.5*depth-focus*(cp*high-sp*rz),0,depth]
@@ -82,7 +83,7 @@ export function aperture(w,h,pose,lateral){
 export function cast(surface,small,reduce,audio,continuity){
   const software=/AppleWebKit/.test(navigator.userAgent)&&!/Chrom(e|ium)\//.test(navigator.userAgent)
   let pose,travel,passage,prev,raf,point,atlas,station,wait,paused=false,still=false
-  let clock=continuity?.clock??0,since,frame,lateral
+  let clock=continuity?.clock??0,since,frame,lateral,compositor,driven=false
   passage=continuity?.passage
   function time(){
     return clock+(since==null?0:(performance.now()-since)/1000)
@@ -108,7 +109,7 @@ export function cast(surface,small,reduce,audio,continuity){
     if(software){source.width=w;source.height=h}
     const ctx=source.getContext('2d',{willReadFrequently:software})
     ctx.translate(-x,-y)
-    const scene={canvas,ctx,plate,box,figure,patch:software?projectPatch(ctx,canvas,small):null}
+    const scene={canvas,ctx,plate,box,figure,patch:software&&!compositor?projectPatch(ctx,canvas,small):null}
     layers.set(kind,scene)
     ;(frame||surface).append(canvas)
   }
@@ -134,6 +135,7 @@ export function cast(surface,small,reduce,audio,continuity){
     canvas.hidden=!(visible(1,w,0)&&visible(-1,w,0)&&visible(1,h,1)&&visible(-1,h,1))
     if(canvas.hidden)return false
     if(hidden)delete canvas.dataset.painted
+    if(compositor){scene.matrix=matrix;return true}
     if(scene.patch)scene.patch.aim(matrix,w,h)
     else canvas.style.transform='matrix3d('+matrix.join(',')+')'
     return !canvas.hidden
@@ -144,7 +146,7 @@ export function cast(surface,small,reduce,audio,continuity){
   }
   function stage(){
     if(!atlas)return
-    if(!lateral&&station<=12)layer('shopkeeper',{kiosk:true,station,h:0,v:0},blindBounds)
+    if(compositor||!lateral&&station<=12)layer('shopkeeper',{kiosk:true,station,h:0,v:0},blindBounds)
     for(const kind of ['walker','coat','pack']){
       if(layers.has(kind))continue
       // WebKit's CPU projection copies the source pixels back on each
@@ -153,13 +155,28 @@ export function cast(surface,small,reduce,audio,continuity){
       layer(kind,null,f.box,f)
     }
   }
+  function resolution(scene,kind,near){
+    if(!scene.normal)scene.normal={ctx:scene.ctx,box:scene.box,figure:scene.figure}
+    if(near&&!scene.close){
+      const source=document.createElement('canvas')
+      const figure=costume(kind,false,small?352:424)
+      const box=figure.box
+      source.width=box[2];source.height=box[3];source.dataset.performer=kind
+      scene.close={ctx:source.getContext('2d'),box,figure}
+    }
+    const level=near?scene.close:scene.normal
+    if(level.ctx!==scene.ctx){
+      Object.assign(scene,level)
+      delete scene.canvas.dataset.painted
+    }
+  }
   function paint(now,forced=false){
     if(!forced)raf=0
     const run=!paused&&!still&&!document.hidden&&!reduce.matches
     if(!run&&!forced)return
     if(!forced&&now-prev<(small?48:30)&&prev){wake();return}
     const elapsed=time(),w=surface.clientWidth,h=surface.clientHeight
-    let active=false,waiting=false
+    let active=false,waiting=false,removed=false
     const animate=!forced||!prev||now-prev>=(small?48:30)
     if(animate)prev=now
     for(const [kind,scene] of layers){
@@ -181,17 +198,20 @@ export function cast(surface,small,reduce,audio,continuity){
       canvas.dataset.painted='true'
     }
     if(atlas){
-      passage??={origin:startOfWalk(lateral?station-8:station,pose.heading),start:elapsed}
+      passage??={origin:startOfWalk(!compositor&&lateral?station-8:station,pose.heading),start:elapsed}
       const t=elapsed-passage.start
-      const crowd=pedestrians(passage.origin,t)
+      const eye=compositor&&!driven&&run&&!surface.dataset.orbit?{x:lateral,s:station}:null
+      const crowd=passing(pedestrians(passage.origin,t),passage.paths??=[],eye)
       for(const actor of crowd)actor.view=relative(actor,station,travel,lateral)
       crowd.sort((a,b)=>b.view.depth-a.view.depth)
       for(const [order,actor] of crowd.entries()){
         const {kind,s,view}=actor
         const scene=layers.get(kind)
         if(!scene)continue
+        if(compositor)resolution(scene,kind,!driven&&view.depth<2.8&&(!run||!small))
         const {ctx,canvas,box,patch,figure}=scene
         if(s>=45){
+          removed=true
           canvas.remove();layers.delete(kind)
           continue
         }
@@ -202,30 +222,68 @@ export function cast(surface,small,reduce,audio,continuity){
         const side=abs(view.angle)<.87?'front':abs(view.angle)>2.24?'back':'profile'
         if(canvas.dataset.side!==side)canvas.dataset.side=side
         canvas.style.opacity=String(min(1,(45-s)/2.8))
-        if(animate||!canvas.dataset.painted||view.depth!==scene.distance){
+        if(animate||!canvas.dataset.painted||view.depth!==scene.distance||scene.angle!==view.angle){
           ctx.clearRect(...box)
           figure.paint(ctx,atlas,t,actor,view)
-          scene.distance=view.depth
+          if(compositor)scene.portrait=portraitDetail(ctx)
+          scene.distance=view.depth;scene.angle=view.angle
           canvas.dataset.painted='true'
           if(kind==='walker'&&run&&actor.speed>0)audio.passer(actor.d,view.ds,view.x,actor.speed)
         }
         patch?.draw()
       }
     }
+    if(compositor&&(forced||active||waiting||removed)){
+      const visible=[...layers.values()].filter(l=>l.matrix&&!l.canvas.hidden&&l.canvas.dataset.painted)
+      compositor(visible.sort((a,b)=>Number(a.canvas.style.zIndex)-Number(b.canvas.style.zIndex)))
+    }
     if(active&&run)wake()
     else{
       stop()
-      if(waiting&&run)wait=setTimeout(wake,120)
+      if(waiting&&run&&!driven)wait=setTimeout(wake,120)
     }
   }
   function wake(){
     clearTimeout(wait)
-    if(!raf&&pose&&!paused&&!still&&!document.hidden&&!reduce.matches&&layers.size)
+    if(!driven&&!raf&&pose&&!paused&&!still&&!document.hidden&&!reduce.matches&&layers.size)
       raf=requestAnimationFrame(now=>paint(now))
   }
   return {
     checkpoint(){return {clock:time(),passage,timers:[...timers]}},
+    pick(x,y){
+      // Invert the homogeneous projection. Empty pixels pass through.
+      if(!compositor)return
+      const sorted=[...layers.values()].filter(l=>l.figure&&l.matrix&&!l.canvas.hidden)
+      for(const {matrix:m,ctx} of sorted.sort((a,b)=>a.distance-b.distance)){
+        const a=m[0]-x*m[3],b=m[4]-x*m[7],c=x*m[15]-m[12]
+        const d=m[1]-y*m[3],e=m[5]-y*m[7],f=y*m[15]-m[13]
+        const det=a*e-b*d
+        if(Math.abs(det)<1e-8)continue
+        const u=(c*e-b*f)/det,v=(a*f-c*d)/det
+        if(u<0||u>=ctx.canvas.width||v<0||v>=ctx.canvas.height)continue
+        if(ctx.getImageData(u,v,1,1).data[3]>160)return ctx.canvas.dataset.performer
+      }
+    },
+    crowd(){
+      return passage?passing(pedestrians(passage.origin,time()-passage.start),passage.paths??=[]).filter(a=>a.s<45):[]
+    },
+    enter(id,images,compose){
+      clear();views.clear();point=id;atlas=images;compositor=compose
+      station=20-byId[id].z;lateral=0;pose=null;travel=null
+      stage()
+    },
+    ground(id,view,moving){
+      // During travel the eye owns the frame clock. Avoid painting once
+      // against yesterday's depth buffer and again with the new camera.
+      if(moving&&!driven)stop()
+      driven=moving
+      point=id;pose=view;station=20-view.z;lateral=view.x
+      const shop=layers.get('shopkeeper')
+      if(shop){shop.plate.eye=lateral;shop.plate.station=station}
+      reset()
+    },
     install(id){
+      if(compositor){clear();atlas=null;compositor=null;driven=false}
       views.clear();pose=null;point=id;station=20-byId[id].z
       const prior=lateral
       lateral=byId[id].x

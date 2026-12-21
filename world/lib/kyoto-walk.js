@@ -13,11 +13,14 @@ import {title as detail,goals,filmGoals,introduction,aim,print} from './kyoto-fo
 const pi=Math.PI,deg=180/pi
 const modelAngle=p=>({tea:-2.21,door:-pi/2,garden:-2.08,shop:pi/2,sill:pi/2,water:.57,bridge:2.55,bank:.6,tower:0,cedar:pi,gate:0})[p.id]??0
 const modes={
+  free:[t('Cinéma libre','Free cinema','Cine libre'),t('Marche libre sur les 40 m de la rue principale. Déplace-toi avec le disque ou ZQSD. O pour tourner autour du vélo, P pour figer les passants. Les autres rues et intérieurs restent en 360°.','Walk freely along the 40 m main street. Use the pad or WASD. O orbits the bicycle, P freezes the walkers. Other streets and interiors remain in 360°.','Camina libremente por los 40 m de la calle principal con el disco o WASD. O para rodear la bicicleta, P para pausar a los peatones. Las otras calles e interiores siguen en 360°.')],
   light:[t('Cinéma','Cinema','Cine'),t('51 vues à 360°. La rue des lanternes et ses passants partagent le même décor. Images générées par IA.','51 views in 360°. Lantern Street and its pedestrians share one set. AI-generated imagery.','51 vistas de 360°. La calle de los faroles y sus peatones comparten un mismo escenario. Imágenes generadas por IA.')],
   '3d':[t('Marche 3D','3D walk','Paseo 3D'),t('Déplacement continu dans la maquette. WebGL 2 requis.','Continuous movement through the model. Requires WebGL 2.','Movimiento continuo por la maqueta. Requiere WebGL 2.')],
   '360':[t('Maquette légère','Light model','Maqueta ligera'),t('51 panoramas fixes du modèle en 3D.','51 still panoramas of the 3D model.','51 panoramas estáticos del modelo en 3D.')]
 }
 const reasons={
+  data:t('Économie de données activée. Visite en 360°.','Data saver is on. Using 360° views.','Ahorro de datos activado. Visita en 360°.'),
+  textures:t('Une texture manque. Reprise en 360°.','A texture is unavailable. Resuming in 360°.','Falta una textura. Continúas en 360°.'),
   context:t('Contexte WebGL perdu. Reprise au même endroit en cinéma 360°.','WebGL context lost. Resuming at the same spot in 360° cinema.','Se perdió el contexto WebGL. Continúas en el mismo sitio en cine 360°.'),
   startup:t('Impossible de démarrer la 3D. Cinéma 360° activé.','3D failed to start. 360° cinema enabled.','No se pudo iniciar el modo 3D. Cine 360° activado.'),
   software:t('Accélération graphique indisponible. Le cinéma continue sans WebGL.','Graphics acceleration unavailable. Cinema continues without WebGL.','Aceleración gráfica no disponible. El cine continúa sin WebGL.')
@@ -119,9 +122,9 @@ export function street({mount,go,notify,share}){
   const params=new URLSearchParams(location.search)
   let at=byId[params.get('at')]||byId.start
   const look=Number(params.get('look'))
-  const use=params.get('engine')||(params.has('lite')?'360':store.read('kyoto-engine','light'))
-  let engine=['light','gl','360','3d'].includes(use)?use:'light',failure='',frozen=false
-  const film=()=>engine==='light'||engine==='gl'
+  const use=params.get('engine')||(params.has('lite')?'360':store.read('kyoto-engine',navigator.connection?.saveData?'light':'free'))
+  let engine=['free','light','gl','360','3d'].includes(use)?use:'light',failure='',frozen=false
+  const film=()=>engine==='light'||engine==='gl'||engine==='free'
   const canPlay=()=>film()&&!navigator.connection?.saveData&&!matchMedia('(prefers-reduced-motion: reduce)').matches
   const holdLabel=()=>frozen?t('Relancer les mouvements','Resume motion','Reanudar movimiento'):
     t('Figer la scène','Freeze the scene','Pausar la escena')
@@ -153,6 +156,12 @@ export function street({mount,go,notify,share}){
       <button class="k-direct" data-k="duo" hidden></button>
       <button class="k-direct" data-k="reverse" aria-keyshortcuts="R" hidden>${icon('rotate-ccw',16)}${t('Demi-tour','Turn around','Dar la vuelta')}</button></div>
     <div class="k-signs"></div>
+    <button class="c-stick" title="${forward}" aria-label="${forward}" hidden><i></i></button>
+    <button class="k-direct k-orbit" data-k="orbit" aria-keyshortcuts="O" hidden>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="10" r="3"/><path d="M5 10C-2 14 4 19 12 19s14-5 7-9m-1 6-1 2.5 3 1"/></svg>
+      <span>${t('Tourner autour','Circle the bicycle','Rodear la bici')}</span>
+      <span>${t('Reprendre la main','Walk freely','Caminar libremente')}</span>
+    </button>
     <button class="k-peek" data-k="peek" hidden></button>
     <div class="k-camera" hidden>
       <div class="k-subject"><span></span>${btn('abort','x',n.close)}</div>
@@ -168,12 +177,13 @@ export function street({mount,go,notify,share}){
       </div>
       <button class="k-mini" data-k="map" aria-label="${mapTitle}" title="${mapTitle}"><span></span><b>${icon('map',15)} ${t('Plan','Map','Plano')}</b></button>
     </div>
-    <div class="k-hint">${icon('hand',16)}${t('Glisse pour regarder autour de toi','Drag to look around','Arrastra para mirar alrededor')}</div>
+    <div class="k-hint">${icon('hand',16)}<span></span></div>
     ${btn('restore','shrink',t('Afficher l’interface','Show interface','Mostrar interfaz'))}
     <div class="k-fail" hidden><span>${retryText}</span>${row('retry','rotate-cw',again)}</div>
     <dialog class="k-sheet"></dialog>
   </section>`
   const ui=get('.k-walk'),modal=get('dialog'),surface=get('.k-scene'),signs=get('.k-signs')
+  get('.c-stick').addEventListener('click',e=>{if(!e.detail)camera.walk(byId[signs.querySelector('.k-ahead')?.dataset.move])})
   let travelTo,layout='',hintTimer,remember
   const peek=key('peek')
   let mission=retained?.mission,framing=false,view,card
@@ -215,6 +225,7 @@ export function street({mount,go,notify,share}){
   function launch(){return roam({
     surface,start:at,heading,engine,
     onVisit,onView,onKey,
+    onReplay:()=>notify(t('Nouveau passage du vélo','Bicycle scene restarted','Nuevo paso de la bicicleta')),
     onLoad:progress=>{if(!disposed)get('progress').value=progress},
     onError:(failed,reason)=>{
       if(disposed)return
@@ -290,6 +301,9 @@ export function street({mount,go,notify,share}){
     if(mission===p.id)frame(mission)
     get('.k-chapter').textContent=number(p)+' / '+points.length
     ui.classList.toggle('k-film',film())
+    get('.k-hint span').textContent=surface.dataset.space==='true'?
+      t('ZQSD pour marcher · Touche un passant pour le suivre','WASD to walk · Tap a pedestrian to follow','WASD para caminar · Toca a un peatón para seguirlo'):
+      t('Glisse pour regarder autour de toi','Drag to look around','Arrastra para mirar alrededor')
     ui.classList.toggle('k-room',p.id==='tea'||p.id==='shop')
     if(get('h1').textContent!==name(p))get('h1').textContent=name(p)
     get('[data-k=story] span').textContent=stories[topic(p)].title
@@ -306,7 +320,7 @@ export function street({mount,go,notify,share}){
     const arrow=signs.querySelector('.k-ahead')
     if(arrow){
       const dest=byId[arrow.dataset.move],correction=film()?sightlines[p.id]?.[dest.id]||0:0
-      const rel=norm(bearing(p,dest)+correction/deg-heading)
+      const rel=norm(bearing(surface.dataset.space==='true'?pose:p,dest)+correction/deg-heading)
       const focal=h/(2*lens)
       const x=w*.5+Math.tan(rel)*focal
       const limit=Math.min(w*.35,Math.max(58,w*.115))
@@ -350,7 +364,9 @@ export function street({mount,go,notify,share}){
     if(get('.k-bearing').textContent!==marker)get('.k-bearing').textContent=marker
     const spot=get('.k-locator')
     if(spot)spot.setAttribute('transform',`translate(${pose.x} ${pose.z}) rotate(${direction})`)
-    const mode=spatial?'3D':film()?modes.light[0]+' 360°':'360°'
+    const continuous=surface.dataset.space==='true'
+    key('orbit').hidden=!continuous||!!target
+    const mode=continuous?modes.free[0]:spatial?'3D':film()?modes.light[0]+' 360°':'360°'
     if(get('[data-k=about] span').textContent!==mode)get('[data-k=about] span').textContent=mode
     const ways=p.links.map(to=>({to,side:waypoint([p,to],heading)}))
     const code=p.id+ways.map(x=>x.side).join('')
@@ -383,11 +399,15 @@ export function street({mount,go,notify,share}){
     else if(k==='h')ui.classList.toggle('k-hidden')
     else if(k==='p'&&canPlay())freeze()
     else if(k==='r')reverse()
+    else if(k==='o'&&!key('orbit').hidden)circle()
     else return false
     return true
   }
   function reverse(){
     camera.turn(pi,film()&&castLocations.includes(at.id)?0:undefined)
+  }
+  function circle(){
+    camera.circle()
   }
   function toggle(){
     const index=marks.indexOf(at.id)
@@ -423,6 +443,7 @@ export function street({mount,go,notify,share}){
       <a target="_blank" rel="noopener noreferrer" href="${esc(s.url)}">${esc(s.source)} ${icon('external-link',15)}</a>
       <small>${t('Consulté le','Accessed','Consultado el')} ${new Intl.DateTimeFormat(lang,{dateStyle:'long',timeZone:'UTC'}).format(new Date(s.date))}</small>
       ${tasting(at.id)}
+      <aside class="k-local"></aside>
       <blockquote>${esc(s.question)}</blockquote>
       ${row('ask','message-circle-heart',t('Préparer cette question dans Connect','Draft this question in Connect','Preparar la pregunta en Connect'))}
       ${row('day','sunrise',n.live)}
@@ -479,11 +500,12 @@ export function street({mount,go,notify,share}){
        <p>${desc} ${t('Flèches ou ZQSD pour marcher et tourner. R pour faire demi-tour, M pour le plan, H pour masquer les repères.','Arrows or WASD to walk and turn. R turns around, M opens the map, H hides the controls.','Flechas o WASD para caminar y girar. R para dar la vuelta, M para el plano, H para ocultar los controles.')}</p>
        ${row('turn','rotate-ccw',t('Faire demi-tour','Turn around','Dar la vuelta'))}
        ${failure?`<p role="status">${failure}</p>`:''}
-       ${['light','3d','360'].map(id=>{
+       ${['free','light','3d','360'].map(id=>{
          const [text,hint]=modes[id]
-         const active=id===(spatial?'3d':film()?'light':'360')
+         const active=id===(engine==='gl'?'light':engine)
          return row('quality',active?'circle-check':'layers',text+'<small>'+hint+'</small>',`data-engine="${id}" aria-pressed="${active}"`)
        }).join('')}
+       ${engine==='free'?`<p>${t('Touche un passant pour le suivre. Glisse pour choisir ton angle, avance pour reprendre la main. Si la passante est déjà loin, « Tourner autour » rejoue son passage.','Tap a pedestrian to follow. Drag to choose your angle and walk forward to leave. If the woman has gone by, “Circle the bicycle” replays her walk.','Toca a un peatón para seguirlo. Arrastra para cambiar el ángulo y avanza para volver a caminar. Si la mujer ya se ha alejado, «Rodear la bici» vuelve a mostrar su paso.')}</p>`:''}
        ${film()?`<p>${t('Remonte la rue vers la pagode. Dépasse la passante au vélo et les deux amis, puis fais demi-tour pour les voir arriver. Tu peux aussi regarder le marchand ajuster son store, entrer prendre le thé et retrouver le potier. Certains personnages du décor restent fixes.',
          'Walk towards the pagoda. Pass the woman with the bicycle and the two friends, then turn around to watch them approach. Look for the shopkeeper adjusting his blind, step inside for tea and find the potter. Some background figures remain still.',
          'Camina hacia la pagoda. Adelanta a la mujer de la bicicleta y a los dos amigos, luego date la vuelta para verlos acercarse. Busca al comerciante que ajusta su persiana, entra a tomar un té y encuentra al alfarero. Algunas figuras del fondo permanecen inmóviles.')}</p>
@@ -497,7 +519,21 @@ export function street({mount,go,notify,share}){
     modal.innerHTML=`<header><div><span>${which==='story'?info:'WiggMap · Kyoto'}</span><h2>${esc(title)}</h2></div>${btn('close','x',n.close)}</header>${content}`
     if(!modal.open)modal.showModal()
     if(which==='map')markPeer(get('.k-plan svg'))
-    if(which==='story')bindTasting(modal)
+    if(which==='story'){
+      bindTasting(modal)
+      const host=get('.k-local')
+      const subject=at.area==='tea'?'tea':['curtain','paper','cotton','bell','lattice'].includes(at.id)?'housing':'facade'
+      fetch('references/local-life.json').then(r=>r.json()).then(data=>{
+        const note=data.kyoto.find(n=>n.id==='kyoto-'+subject)
+        if(!host.isConnected||!note)return
+        const {source}=note
+        if(!source.url.startsWith('https://'))return
+        const date=new Intl.DateTimeFormat(lang,{dateStyle:'long',timeZone:'UTC'}).format(new Date(source.consulted))
+        host.innerHTML=`<h3>${esc(note.title[lang])}</h3><p>${esc(note.text[lang])}</p>
+          <a target="_blank" rel="noopener noreferrer" href="${esc(source.url)}">${esc(source.name)} ${icon('external-link',15)}</a>
+          <small>${esc(source.scope[lang])} · ${t('Consulté le','Accessed','Consultado el')} ${date}</small>`
+      }).catch(()=>host.remove())
+    }
     modal.scrollTop=0;camera.pause(true);key('close').focus({preventScroll:true})
   }
   function close(){
@@ -553,6 +589,7 @@ export function street({mount,go,notify,share}){
     if(k in goTo){resume();close();go(...goTo[k]);return}
     switch(k){
       case 'reverse':reverse();break
+      case 'orbit':circle();break
       case 'freeze':close();freeze();break
       case 'replay':{
         close()

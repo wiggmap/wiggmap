@@ -28,10 +28,12 @@ function assemble(root){
   visit(root)
   for(const {list,mat,wood} of batches.values()){
     const n=list.reduce((s,o)=>s+o.geometry.attributes.position.count,0)
-    const geo=new T.BufferGeometry(),pos=new Float32Array(3*n),idx=[]
+    const geo=new T.BufferGeometry(),pos=new Float32Array(3*n)
+    const count=list.reduce((s,o)=>s+(o.geometry.index?.count??o.geometry.attributes.position.count),0)
+    const idx=n>=65535?new Uint32Array(count):new Uint16Array(count)
     const uv=mat.map?new Float32Array(2*n):null,clr=mat.vertexColors?new Float32Array(3*n):null
     const norm=mat.isMeshLambertMaterial?new Float32Array(3*n):null
-    let i=0
+    let i=0,k=0
     const vector=new T.Vector3(),normalMatrix=new T.Matrix3()
     for(const o of list){
       const g=o.geometry,a=g.attributes,p=a.position
@@ -43,13 +45,13 @@ function assemble(root){
         if(wood)o.material.color.toArray(clr,3*(i+j))
         else if(clr&&a.color)vector.fromBufferAttribute(a.color,j).toArray(clr,3*(i+j))
       }
-      if(g.index)for(const v of g.index.array)idx.push(i+v)
-      else for(let j=0;j<p.count;j++)idx.push(i+j)
+      if(g.index)for(const v of g.index.array)idx[k++]=i+v
+      else for(let j=0;j<p.count;j++)idx[k++]=i+j
       i+=p.count
       o.removeFromParent();discs.add(g)
       if(wood)mats.add(o.material)
     }
-    geo.setIndex(idx);geo.setAttribute('position',new T.BufferAttribute(pos,3))
+    geo.setIndex(new T.BufferAttribute(idx,1));geo.setAttribute('position',new T.BufferAttribute(pos,3))
     if(norm)geo.setAttribute('normal',new T.BufferAttribute(norm,3))
     if(uv)geo.setAttribute('uv',new T.BufferAttribute(uv,2))
     if(clr)geo.setAttribute('color',new T.BufferAttribute(clr,3))
@@ -183,19 +185,90 @@ function kettle(scene){
     uniforms.pixels.value=camera.projectionMatrix.elements[5]*canvas.height*.5
   }
 }
-export async function createView(canvas,{bake=false,low=false,progress=()=>{}}={}){
-  const context=canvas.getContext('webgl2',{alpha:false,antialias:!low,powerPreference:'high-performance',preserveDrawingBuffer:bake})
-  if(!context)throw Error('WebGL2')
-  const renderer=new T.WebGLRenderer({canvas,context,alpha:false})
-  const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.04,170)
-  const textures=new Map(),loading=[],loader=new T.TextureLoader()
+// Avoid a permanent spinner on stalled transfers. One failed request can be
+// retried without rebuilding the entire scene or discarding decoded atlases.
+async function loadMaps(textures,context,signal,progress){
+  const pending=new Set()
   let done=0
+  await new Promise((resolve,reject)=>{
+    const lost=()=>reject(Error('WebGLContextLost'))
+    const abort=()=>reject(signal.reason??new DOMException('Aborted','AbortError'))
+    const canvas=context.canvas
+    canvas.addEventListener('webglcontextlost',lost)
+    signal?.addEventListener('abort',abort)
+    pending.add(()=>{
+      canvas.removeEventListener('webglcontextlost',lost)
+      signal?.removeEventListener('abort',abort)
+    })
+    if(signal?.aborted)return abort()
+    if(context.isContextLost())return lost()
+    if(!textures.size)return resolve()
+    // Bound the number of transfers. A timeout only starts when the atlas
+    // is requested, not while it waits behind the other textures.
+    const queue=textures.entries()
+    function next(){
+      const {value,done:empty}=queue.next()
+      if(empty)return
+      const [name,map]=value
+      const img=new Image()
+      const url=new URL('../media/kyoto/'+name+'.webp',import.meta.url)
+      let timeout,retried=false
+      function stop(){
+        clearTimeout(timeout)
+        img.onload=img.onerror=null
+        img.removeAttribute('src')
+      }
+      function request(){
+        timeout=setTimeout(failed,20000)
+        img.src=url.href
+      }
+      function failed(){
+        clearTimeout(timeout)
+        if(retried)return reject(Error('Texture:'+name))
+        retried=true
+        url.searchParams.set('retry','1')
+        request()
+      }
+      img.onload=()=>{
+        clearTimeout(timeout)
+        img.onload=img.onerror=null
+        pending.delete(stop)
+        map.image=img
+        map.needsUpdate=true
+        try{progress(++done/textures.size)}catch(e){return reject(e)}
+        if(signal?.aborted)return abort()
+        if(context.isContextLost())return lost()
+        if(done===textures.size)resolve()
+        else next()
+      }
+      img.onerror=failed
+      pending.add(stop)
+      request()
+    }
+    for(let i=0;i<4;i++)next()
+  }).finally(()=>{for(const stop of pending)stop()})
+  if(context.isContextLost())throw Error('WebGLContextLost')
+}
+
+export async function createView(canvas,{bake=false,low=false,progress=()=>{},signal}={}){
+  if(signal?.aborted)throw signal.reason??new DOMException('Aborted','AbortError')
+  const options={alpha:false,antialias:!low,powerPreference:'high-performance',preserveDrawingBuffer:bake}
+  let context
+  try{context=canvas.getContext('webgl2',options)}catch{}
+  // A multisampled, high-power surface can be refused under GPU pressure.
+  if(!context){
+    low=true
+    try{context=canvas.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:bake})}catch{}
+  }
+  if(!context)throw Error('WebGL2')
+  let renderer
+  try{renderer=new T.WebGLRenderer({canvas,context,alpha:false})}
+  catch(e){context.getExtension('WEBGL_lose_context')?.loseContext();throw e}
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.04,170)
+  const textures=new Map()
   function texture(name){
     if(!textures.has(name)){
-      let map
-      loading.push(new Promise((resolve,reject)=>{
-        map=loader.load('media/kyoto/'+name+'.webp',()=>{resolve();progress(++done/loading.length)},undefined,reject)
-      }))
+      const map=new T.Texture()
       map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
       textures.set(name,map)
     }
@@ -213,10 +286,7 @@ export async function createView(canvas,{bake=false,low=false,progress=()=>{}}={
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
   renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true
   scene.add(light,new T.HemisphereLight(0xfff6f0,0xbca99d,1.81))
-  const env={THREE:T,scene,texture},park=buildGarden(env)
-  district(env,park);buildRooms(env);assemble(scene)
-  const sky=heavens(scene,texture),water=channel(scene),people=buildPeople(env),dust=wind(scene),steam=bake?null:kettle(scene)
-  let disposed=false
+  let park,sky,water,people,dust,steam,disposed=false
   function dispose(){
     if(disposed)return
     disposed=true
@@ -226,12 +296,20 @@ export async function createView(canvas,{bake=false,low=false,progress=()=>{}}={
       if(o.material){objects.add(o.material);if(o.material.map)objects.add(o.material.map)}
     })
     for(const object of objects)object.dispose()
-    water.dispose();shadow.dispose();renderer.dispose()
+    water?.dispose();shadow.dispose();renderer.dispose()
     if(!context.isContextLost())renderer.forceContextLoss()
   }
-  try{await Promise.all(loading)}catch(e){dispose();throw e}
+  try{
+    const env={THREE:T,scene,texture}
+    park=buildGarden(env)
+    district(env,park);buildRooms(env);assemble(scene)
+    sky=heavens(scene,texture);water=channel(scene);people=buildPeople(env)
+    dust=wind(scene);steam=bake?null:kettle(scene)
+    await loadMaps(textures,context,signal,progress)
+  }catch(e){dispose();throw e}
   function render({x,z,heading,pitch=0,fov=60,t=0,y=1.56}){
     if(disposed)return
+    if(context.isContextLost())return
     const aspect=canvas.width/canvas.height
     renderer.setViewport(0,0,canvas.width,canvas.height)
     camera.aspect=aspect;camera.fov=fov;camera.updateProjectionMatrix()

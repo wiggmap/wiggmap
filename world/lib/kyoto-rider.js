@@ -1,4 +1,4 @@
-import {blink} from './kyoto-gaze.js'
+import {portraitHead} from './cinema-head.js'
 // The pedestrian from the opening view, seen from the other side. Metres,
 // camera at eye level, anatomical right on the left of the front illustration.
 // The same longitudinal displacement drives the step on both sides of a cut.
@@ -11,27 +11,13 @@ const smooth=x=>x*x*(3-2*x)
 const poses=new WeakMap()
 const row=992
 
-// Six calibrated views, split into the pieces attached to individual joints.
-// The second row is the profile from the other side, three-quarter rear, rear.
+// Atlas regions attached to the joints of the shared skeleton.
 const pieces={
-  face:[0,'M271 0 H430 V149 L383 155 L399 167 L350 225 L300 167 L315 147 L278 147Z'],
-  cheek:[0,'M1235 0 H1420 V158 L1354 157 L1358 171 L1330 199 L1290 175 L1280 165 L1236 164Z'],
-  profile:[0,'M656 0 H828 V158 L768 153 L768 182 L725 174 L693 171 L656 174Z'],
-  side:[row,'M218 0 H414 V170 L351 168 L323 171 L288 185 L275 155 L218 155Z'],
-  glance:[row,'M680 0 H855 V169 L796 172 L794 181 L765 171 L736 176 L728 156 L680 156Z'],
-  back:[row,'M1148 0 H1317 V168 L1270 168 L1268 186 L1204 186 L1204 169 L1148 168Z'],
-  front:[0,'M290 150 L315 145 Q348 168 385 147 L421 163 Q455 170 453 214 L427 328 L410 373 286 372 Q268 360 259 300 Q238 197 249 182 L282 162Z'],
-  blouse:[row,'M214 265 L266 187 L277 162 293 177 332 168 369 168 377 225 369 317 356 370 269 372 248 344 225 320Z'],
-  rear:[row,'M1178 186 L1200 160 Q1235 164 1273 161 Q1320 188 1324 208 L1320 247 1302 352 1296 375 1171 375 1160 337 1142 200Z'],
-  sleeve:[0,'M130 303 L183 248 Q221 184 247 178 L261 188 L250 294 L207 358 Q198 362 187 357 Q197 328 167 313 L132 334Z'],
-  cuff:[row,'M1318 206 Q1342 195 1360 235 L1437 304 Q1418 359 1384 363 L1329 309 L1312 264Z'],
-  fore:[0,'M150 306 Q186 309 199 351 L109 400 L89 369Z'],
   reach:[row,'M1387 356 L1415 318 L1479 370 L1481 397 L1446 385Z'],
   hold:[row,'M1460 358 L1524 354 L1524 412 L1472 414 L1450 388Z'],
   fist:[0,'M43 351 L104 359 L117 354 L122 391 L118 418 L40 415Z'],
   left:[row,'M306 212 Q337 179 362 202 Q393 243 357 366 Q360 395 348 415 Q330 394 290 398 L299 352 297 301 Q294 238 306 212Z'],
   hand:[row,'M301 394 Q321 387 342 407 Q326 464 307 501 Q307 520 306 541 L301 574 Q299 586 294 580 Q289 586 285 582 Q281 593 276 591 Q270 596 267 585 Q259 595 259 572 Q255 565 260 545 Q258 534 271 515 L278 490 Q295 449 301 394Z'],
-  strap:[0,'M274 178 L285 183 261 338 247 338Z'],
   tote:[row,'M1310 322 L1323 319 L1403 444 L1390 514 L1340 515 Q1294 433 1300 390 L1306 349Z'],
   calf:[0,'M689 856 L747 856 L753 933 L742 949 L701 946Z'],
   shoe:[0,'M680 933 L710 941 L763 946 L844 959 L843 991 L681 991Z'],
@@ -39,9 +25,40 @@ const pieces={
   ankle:[row,'M1174 872 L1230 873 L1234 953 L1180 957Z'],
   heel:[row,'M1179 955 Q1208 942 1234 947 L1236 991 L1172 991Z']
 }
+// Unwrap one linen shirt around the shoulders. The placket and strap
+// have fixed longitudes. The side seams join the front and back materials.
+function linen(atlas){
+  const c=document.createElement('canvas'),s=c.getContext('2d',{willReadFrequently:true})
+  const h=224
+  c.width=432;c.height=h
+  s.drawImage(atlas,242,155,216,h,0,0,216,h)
+  s.drawImage(atlas,1126,row+155,216,h,216,0,216,h)
+  const src=s.getImageData(0,0,432,h).data
+  const out=new Uint8ClampedArray(368*h*4)
+  for(let i=0;i<368;i++){
+    const a=TAU*(i-184)/366,x=sin(a),z=cos(a)
+    const rear=smooth(cut(.5-z*2.7))
+    for(let j=0;j<h;j++){
+      const v=j/(h-1),shoulder=smooth(cut(v/.155))
+      const half=42+shoulder*(48-24*v)
+      const y=14+v*194+2*x*x
+      // Do not bake the existing bag strap into the flank. The free
+      // lower part hangs from the moving shoulder in strap().
+      const u=(108+x*(x<0?min(half,55+9*v):min(half,72)))|0
+      const r=(322-x*min(half*.95,58-6*v))|0
+      const p=4*((y|0)*432+u),q=4*((y|0)*432+r)
+      const mix=src[p+3]<120?1:src[q+3]<120?0:rear
+      for(let k=0;k<3;k++){
+        const color=src[p+k]*(1-mix)+src[q+k]*mix
+        out[4*(j*368+i)+k]=color||src[4*((y|0)*432+108)+k]
+      }
+    }
+  }
+  return out
+}
 function setup(atlas){
   if(poses.has(atlas))return poses.get(atlas)
-  const cloth={}
+  const cloth={linen:linen(atlas)}
   for(const [key,[y0,path]] of Object.entries(pieces)){
     const nums=path.match(/\d+/g).map(Number),xs=nums.filter((_,i)=>!(i%2)),ys=nums.filter((_,i)=>i%2)
     const x=min(...xs),y=min(...ys),w=max(...xs)-x,h=max(...ys)-y
@@ -50,19 +67,6 @@ function setup(atlas){
     const s=c.getContext('2d')
     s.translate(-x,-y);s.clip(new Path2D(path))
     s.drawImage(atlas,x,y+y0,w,h,x,y,w,h)
-    // Blouse panel underneath the rolled sleeve in the left profile.
-    if(key==='blouse'){
-      const patch=document.createElement('canvas'),mat=patch.getContext('2d')
-      patch.width=100;patch.height=173
-      mat.drawImage(atlas,357,215,66,156,0,0,100,173)
-      mat.globalCompositeOperation='destination-in'
-      for(const [x,y] of [[22,0],[0,62]]){
-        const edge=mat.createLinearGradient(0,0,x,y)
-        edge.addColorStop(0,'transparent');edge.addColorStop(1,'#000')
-        mat.fillStyle=edge;mat.fillRect(0,0,100,173)
-      }
-      s.drawImage(patch,272,205)
-    }
     cloth[key]={c,x,y,key}
   }
   const b=document.createElement('canvas'),s=b.getContext('2d',{willReadFrequently:true})
@@ -70,15 +74,16 @@ function setup(atlas){
   s.drawImage(atlas,155,364,368,501,0,0,368,501)
   cloth.fabric=s.getImageData(0,0,368,501).data
   cloth.c=b;cloth.ctx=s
+  // WebKit can defer a canvas-to-canvas draw until the display list is
+  // flushed. Reusing the skirt surface for the shirt overwrote the chest
+  // with the next garment on the same frame.
+  const shirt=document.createElement('canvas')
+  shirt.width=b.width;shirt.height=b.height
+  cloth.shirt={c:shirt,ctx:shirt.getContext('2d',{willReadFrequently:true})}
   poses.set(atlas,cloth)
   return cloth
 }
-// The lids close over the eyes. Timings are independent of footfalls.
-const eyes={
-  face:[[328,85,11],[366,85,11]],cheek:[[1345,84,10],[1376,85,6]],
-  side:[[263,83,7]],profile:[[798,86,7]]
-}
-function bone(ctx,tile,x0,y0,x1,y1,p,q,thickness=1,lids=0){
+function bone(ctx,tile,x0,y0,x1,y1,p,q,thickness=1){
   const u=x1-x0,v=y1-y0,dx=q[0]-p[0],dy=q[1]-p[1]
   const fore=hypot(dx,dy)/hypot(u,v)
   if(fore<.000025)return
@@ -88,7 +93,6 @@ function bone(ctx,tile,x0,y0,x1,y1,p,q,thickness=1,lids=0){
   ctx.scale(fore,thickness*(p[2]+q[2])/(2*616))
   ctx.rotate(-atan2(v,u))
   ctx.drawImage(tile.c,tile.x-x0,tile.y-y0)
-  if(lids>0)for(const [x,y,r] of eyes[tile.key])blink(ctx,x-x0,y-y0,r,lids)
   ctx.restore()
 }
 function space(depth,angle){
@@ -164,14 +168,48 @@ function skirt(ctx,tex,point,left,right,depth,angle,phase,sway,bob){
       const textureX=edge+(end-edge)*q
       const textureY=370+v*468
       const light=1.03+.16*sin(fold)+.083*cos(a+.4)+.084*sin(phase-1.2*v+a)+.43*pressure
-      row.push({x,y,u:textureX-155,v:textureY-364,light})
+      row.push({x,y,u:textureX-155,v:textureY-364,light,azimuth:a})
     }
     mesh.push(row)
   }
+  drape(ctx,tex,tex.fabric,mesh,x0,y0,x1,y1,false)
+}
+
+// The shoulder ellipses flatten at the collar and carry the chest forward
+// slightly. As for the skirt, only draw the arc between the viewer tangents.
+function blouse(ctx,tex,pose,depth,angle){
+  const {point,lean,bob,sway,phase}=pose
+  const sa=sin(angle),ca=cos(angle),mesh=[]
+  let x0=1,y0=1,x1=-1,y1=-2
+  for(const v of [-.04,-.015,0,.025,.06,.11,.155,.20,.29,.39,.52,.65,.78,.88,.94,1]){
+    const shoulder=smooth(cut(v/.158)),bust=sin(PI*v)
+    const collar=.008+.992*smooth(cut(1+v/.04))
+    const w=collar*.055+shoulder*(.106-.051*v)
+    const z=collar*.041+shoulder*(.041+.024*bust)
+    const cx=lean+(sway-lean)*v,cz=.019*bust-.013*v
+    const ox=(-sa*depth-cx)/w,oz=(ca*depth-cz)/z
+    const normal=atan2(ox,oz),limit=Math.acos(cut(1/hypot(ox,oz)))
+    const row=[]
+    for(let i=0;i<=26;i++){
+      const a=normal+(i/13-1)*limit,side=sin(a),front=cos(a)
+      const fold=.0022*sin(12*a+2*v+cos(phase)*v)*v
+      const up=-1.338+.348*max(0,v)+bob+.011*side*side*shoulder-.006*side*cos(phase)*shoulder
+      const [x,y]=point(cx+(w+fold)*side,up,cz+(z+fold)*front)
+      x0=min(x0,x);y0=min(y0,y);x1=max(x1,x);y1=max(y1,y)
+      const light=.972+.034*front+.031*side+12*fold
+      row.push({x,y,u:184+366*a/TAU,v:max(0,v)*222,light})
+    }
+    mesh.push(row)
+  }
+  drape(ctx,tex.shirt,tex.linen,mesh,x0,y0,x1,y1,true)
+}
+
+function drape(ctx,tex,src,mesh,x0,y0,x1,y1,wrap){
+  const n=mesh[0].length-1,m=mesh.length-1
   const {a,b}=ctx.getTransform()
   const scale=min(362,max(128,hypot(a,b)),362/(x1-x0),496/(y1-y0))
   const width=ceil(scale*(x1-x0))+2,height=ceil(scale*(y1-y0))+2
-  const {ctx:s,c,fabric:src}=tex
+  const {ctx:s,c}=tex
   let data=tex.screen
   if(!data){
     data=tex.screen=s.createImageData(c.width,c.height)
@@ -190,9 +228,15 @@ function skirt(ctx,tex,point,left,right,depth,angle,phase,sway,bob){
     for(let y=top;y<bottom;y++)for(let x=lo;x<hi;x++){
       const p=((x-a.x)*vy-(y-a.y)*vx)/det,q=((y-a.y)*ux-(x-a.x)*uy)/det
       if(p<-.002||q<-.002||p+q>1.002)continue
-      const v=a.v+(b.v-a.v)*p+(d.v-a.v)*q
+      const v=max(0,a.v+(b.v-a.v)*p+(d.v-a.v)*q)
       let u=a.u+(b.u-a.u)*p+(d.u-a.u)*q
-      if(v<24&&ca<.22)u=145+.27*(u-139)
+      if(wrap){
+        if(u<1)u+=366
+        if(u>=367)u-=366
+      }else if(v<24){
+        const angle=a.azimuth+p*(b.azimuth-a.azimuth)+q*(d.azimuth-a.azimuth)
+        u=cos(angle)>0?197+55*sin(angle):145+.27*(u-139)
+      }
       const light=a.light+p*(b.light-a.light)+q*(d.light-a.light)
       const i=u|0,j=v|0,du=u-i,dv=v-j
       let k=1472*y+x*4,l=1472*j+i*4
@@ -248,7 +292,6 @@ function armature(t,d,depth,angle,grip){
   return {point,phase,sway,bob,lean,E,P,G,W}
 }
 function grasp(ctx,tex,{E,P,W,G},angle,onlyHand=false){
-  const sign=angle>1.17?-1:1
   if(!onlyHand){
     if(cos(angle)<-.05){
       // Three-quarter rear occludes the further palm with the upper arm.
@@ -258,10 +301,12 @@ function grasp(ctx,tex,{E,P,W,G},angle,onlyHand=false){
     ctx.beginPath();ctx.moveTo(P[0],P[1]);ctx.lineTo(E[0],E[1]);ctx.stroke()
     ctx.strokeStyle='#ce9877';ctx.lineWidth=.044*(E[2]+W[2])/2
     ctx.beginPath();ctx.moveTo(E[0],E[1]);ctx.lineTo(W[0],W[1]);ctx.lineTo(G[0],G[1]);ctx.stroke()
-    if(cos(angle)<-.05)bone(ctx,tex.reach,1415,340,1469,381,E,W,angle>0?-1:1)
-    else bone(ctx,tex.fore,174,331,108,377,E,W,sign)
-    if(cos(angle)<-.05)bone(ctx,tex.cuff,1331,226,1401,339,P,E,angle>0?-1:1)
-    else bone(ctx,tex.sleeve,249,203,175,333,P,E,sign)
+    const shade=ctx.createRadialGradient(E[0],E[1],0,E[0],E[1],.035*E[2])
+    shade.addColorStop(0,'#deb597');shade.addColorStop(1,'#995f45')
+    ctx.beginPath();ctx.arc(E[0],E[1],.032*E[2],0,TAU)
+    ctx.fillStyle=shade;ctx.fill()
+    bone(ctx,tex.reach,1415,340,1469,381,E,W,1)
+    bone(ctx,tex.left,333,225,323,402,P,E,.96)
   }
   if(!onlyHand&&cos(angle)<-.05)return
   const x=G[0]-W[0],y=G[1]-W[1]
@@ -271,8 +316,8 @@ function grasp(ctx,tex,{E,P,W,G},angle,onlyHand=false){
     U[0]=G[0]-.045*G[2]*x/norm
     U[1]=G[1]-.045*G[2]*y/norm
   }
-  if(cos(angle)<-.05)bone(ctx,tex.hold,1469,381,1496,389,U,G,angle>0?-1:1)
-  else bone(ctx,tex.fist,118,372,89,384,U,G,sign)
+  if(cos(angle)<-.05)bone(ctx,tex.hold,1469,381,1496,389,U,G,1)
+  else bone(ctx,tex.fist,118,372,89,384,U,G,1)
 }
 function loose(ctx,tex,point,left,lean,bob){
   const forward=-cos(TAU*(left.u-.03))
@@ -285,44 +330,43 @@ function loose(ctx,tex,point,left,lean,bob){
   bone(ctx,tex.left,333,225,323,393,P,E)
 }
 function bag(ctx,tex,point,lean,bob,phase){
-  const top=point(lean-.119,-1.290+bob,0)
   const latch=point(lean-.179,-1.05+bob*1.12,-.065+.024*cos(phase-.5))
   const bottom=point(lean-.179,-.806+bob*1.36,-.068+.042*cos(phase-1.05))
-  ctx.strokeStyle='#66381d';ctx.lineWidth=.012*latch[2];ctx.lineCap='round'
-  ctx.beginPath();ctx.moveTo(top[0],top[1]);ctx.lineTo(latch[0],latch[1]);ctx.stroke()
-  bone(ctx,tex.strap,278,181,253,334,top,latch)
   bone(ctx,tex.tote,1318,330,1355,497,latch,bottom,.88)
 }
-function portrait(ctx,tex,pose,angle,t){
-  const {point,lean,bob,sway}=pose
+// The leather passes over the shoulder and falls to the side of the
+// bag. Only the portion on the camera side of the blouse is exposed.
+function strap(ctx,point,lean,bob,phase,angle,behind){
+  const upper=point(lean-.117,-1.289+bob,.003)
+  const latch=point(lean-.179,-1.05+bob*1.12,-.065+.024*cos(phase-.5))
+  for(const sign of [-1,1]){
+    const face=sign*cos(angle)+.35*sin(angle)
+    if(face<-.03)continue
+    ctx.save()
+    ctx.globalAlpha*=smooth(cut((face+.03)/.32))
+    if(!behind)ctx.globalAlpha*=smooth(cut((sin(angle)+.41)/.36))
+    const b=point(lean-.120,-1.265+bob,.058*sign)
+    const c=point(lean-.156,-1.144+bob,.047*sign)
+    ctx.lineWidth=.017*upper[2]
+    ctx.lineCap='round'
+    ctx.strokeStyle='#63351f'
+    ctx.beginPath();ctx.moveTo(upper[0],upper[1])
+    ctx.bezierCurveTo(b[0],b[1],c[0],c[1],latch[0],latch[1]);ctx.stroke()
+    ctx.lineWidth=.010*upper[2]
+    ctx.strokeStyle='#8c5a40';ctx.stroke()
+    ctx.restore()
+  }
+}
+function portrait(ctx,tex,pose,angle,t,atlas,depth){
+  const {point,lean,bob}=pose
   const q=point(lean,-1.332+bob)
-  const p=point(sway,-.956+bob)
-  p[1]+=.010*(1-abs(cos(angle)))
-  const a=abs(angle)
-  ctx.strokeStyle='#d2bdaf'
-  ctx.lineWidth=.050;ctx.lineCap='round'
-  const u=point(lean-.115,-1.250+bob),v=point(lean+.110,-1.256+bob)
-  ctx.beginPath();ctx.moveTo(u[0],u[1]);ctx.lineTo(q[0],q[1]+.045);ctx.lineTo(v[0],v[1]);ctx.stroke()
-  ctx.strokeStyle='#ab7555';ctx.lineWidth=.071
-  ctx.beginPath();ctx.moveTo(q[0],q[1]-.02);ctx.lineTo(q[0],q[1]+.012);ctx.stroke()
-  ctx.strokeStyle='#1f181a';ctx.lineWidth=.058
-  ctx.beginPath();ctx.moveTo(p[0]-.062,p[1]);ctx.lineTo(p[0]+.062,p[1]);ctx.stroke()
-  // The garment rotates at the shoulders before the gaze settles.
-  const taper=1-.15*sin(a)
-  if(a<.97)bone(ctx,tex.front,351,168,351,388,q,p,taper)
-  else if(a<2.18)bone(ctx,tex.blouse,314,172,300,378,q,p,(angle<0?1:-1)*(1+.12*abs(cos(a))))
-  else bone(ctx,tex.rear,1232,170,1232,386,q,p,1-.10*sin(a))
+  ctx.strokeStyle='#ae7656';ctx.lineWidth=.066;ctx.lineCap='round'
+  ctx.beginPath();ctx.moveTo(q[0],q[1]-.025);ctx.lineTo(q[0],q[1]+.016);ctx.stroke()
+  blouse(ctx,tex,pose,depth,angle)
   const top=point(lean+.009*sin(.96*t),-1.576+bob+.003*cos(2*t+.2),.016+.004*cos(2.4*t))
-  const cycle=t%11.67
-  const gap=min(abs(cycle-2.27),abs(cycle-6.72),abs(cycle-10.14))
-  const lids=smooth(cut((.10-gap)*16))
-  if(a<.44)bone(ctx,tex.face,351,166,351,9,q,top,1,lids)
-  else if(a<1.145)bone(ctx,tex.cheek,1320,168,1320,10,q,top,angle>0?1:-1,lids)
-  else if(a<2.18){
-    if(angle<0)bone(ctx,tex.side,321,168,321,8,q,top,1,lids)
-    else bone(ctx,tex.profile,739,171,739,13,q,top,1,lids)
-  }else if(a<2.78)bone(ctx,tex.glance,765,173,765,7,q,top,angle<0?1:-1)
-  else bone(ctx,tex.back,1232,171,1232,10,q,top,.96)
+  // The head turns gently relative to the shoulders as she looks down the road.
+  const glance=smooth(cut((sin(.77*t+1.04)-.64)/.36))
+  portraitHead(ctx,'walker',atlas,angle+.125*glance+.037*sin(.81*t),t,q,top)
 }
 export function rider(ctx,atlas,t,d,depth,angle,grip,shadow){
   const pose=armature(t,d,depth,angle,grip),tex=setup(atlas)
@@ -330,7 +374,8 @@ export function rider(ctx,atlas,t,d,depth,angle,grip,shadow){
   // Rear and front rigs have opposite x axes.
   const left=step(d,-1),right=step(d,1)
   left.x=-left.x;right.x=-right.x
-  const near=sin(angle)>.21
+  const bagSide=smooth(cut((sin(angle)+.10)/.32))
+  const freeSide=smooth(cut((.42-sin(angle))/.4))
   ctx.save()
   const feet=[left,right].sort((a,b)=>point(a.x,0,a.z)[3]-point(b.x,0,b.z)[3])
   if(shadow)for(const foot of feet){
@@ -341,17 +386,26 @@ export function rider(ctx,atlas,t,d,depth,angle,grip,shadow){
     }
   }
   for(const foot of feet)leg(ctx,tex,point,foot,angle)
-  if(near)loose(ctx,tex,point,left,lean,bob)
-  else {
+  if(freeSide<1)loose(ctx,tex,point,left,lean,bob)
+  if(bagSide<1){
+    strap(ctx,point,lean,bob,phase,angle,true)
     bag(ctx,tex,point,lean,bob,phase)
     grasp(ctx,tex,pose,angle)
   }
-  portrait(ctx,tex,pose,angle,t)
+  portrait(ctx,tex,pose,angle,t,atlas,depth)
   skirt(ctx,tex,point,left,right,depth,angle,phase,sway,bob)
-  if(near){
+  strap(ctx,point,lean,bob,phase,angle,false)
+  if(bagSide>0){
+    ctx.save()
+    ctx.globalAlpha*=bagSide
     bag(ctx,tex,point,lean,bob,phase)
     grasp(ctx,tex,pose,angle)
-  }else loose(ctx,tex,point,left,lean,bob)
+    ctx.restore()
+  }
+  if(freeSide>0){
+    ctx.globalAlpha*=freeSide
+    loose(ctx,tex,point,left,lean,bob)
+  }
   ctx.restore()
 }
 export function fingers(ctx,atlas,t,d,depth,angle,grip){

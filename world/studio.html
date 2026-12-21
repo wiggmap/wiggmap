@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07111b">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <link rel="icon" href="media/brand.svg">
+  <link rel="stylesheet" href="cinema-drive.css">
+  <link rel="stylesheet" href="studio.css">
+  <title>WiggMap · Studio</title>
+  <script type="module" src="lib/studio.js"></script>
+</head>
+<body>
+  <main>
+    <canvas tabindex="0" aria-describedby="hint"></canvas>
+    <div id="status" role="status"><span>WiggMap</span><progress max="1"></progress><a hidden></a></div>
+    <section hidden id="controls">
+      <div id="place">
+        <small id="city"></small>
+        <h1></h1>
+      </div>
+      <nav id="route"></nav>
+      <div id="position"><span id="count"></span> <span id="label" aria-live="polite"></span></div>
+      <div id="hint"></div>
+      <button class="c-stick"><i></i></button>
+    </section>
+  </main>
+  <header>
+    <a id="home"><img src="media/brand.svg" alt="" width="31" height="31"><b>WiggMap</b></a>
+    <small id="prototype"></small>
+    <nav id="cities"></nav>
+    <select id="lang"><option>FR</option><option>EN</option><option>ES</option></select>
+    <button id="notes" disabled>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20"/>
+      </svg><span></span>
+    </button>
+  </header>
+  <dialog aria-labelledby="book">
+    <button id="close" autofocus>×</button>
+    <small id="book"></small>
+    <p id="notice"></p>
+    <section id="facts"></section>
+    <a id="walk"></a>
+  </dialog>
+</body>
+</html>

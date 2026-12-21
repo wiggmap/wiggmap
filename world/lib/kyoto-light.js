@@ -261,6 +261,10 @@ export function lightLens(canvas,gpu,lite,fetchTile,actors){
     canvas.dataset.ready='true'
   }
   return {
+    suspend(){
+      clearTimeout(settle);clearTimeout(refineTimer)
+      point=null;loading=null
+    },
     install(id,base,yaw){
       actors?.install(id)
       point=id

@@ -1,3 +1,4 @@
+@import url('./cinema-drive.css');
 /* Passage — let the walk carry the navigation. */
 .k-walk{
   --paper:#fff6e3;--accent:#ffd492;--glass:rgba(21,20,19,.65);--line:1px solid #fff4df55;
@@ -136,7 +137,7 @@
   .k-walk{--pad:18px;--bottom:max(25px,env(safe-area-inset-bottom))}
   .k-top{gap:7px;top:max(18px,env(safe-area-inset-top));align-items:flex-start}
   .k-top [data-k=exit]{font-size:18px;min-height:36px;gap:9px}
-  .k-top [data-k=about]{position:absolute;top:32px;left:0;min-height:30px;font-size:11px;gap:6px}
+  .k-top [data-k=about]{position:absolute;top:44px;left:0;min-height:30px;font-size:11px;gap:6px}
   .k-top [data-k=about]:before{display:none}
   .k-top [data-k=about] span{font-size:10px}
   .k-sky{gap:5px}
@@ -229,7 +230,7 @@
   .k-film:has(.k-actor[data-actor=walker]:not([hidden])) .k-way.k-ahead{top:69%}
 }
 @media(max-width:740px) and (min-height:760px){
-  .k-film:has(.k-actor[data-actor=walker]:not([hidden])) .k-way.k-ahead:not(.k-guide){top:64%}
+  .k-film:has(.k-actor[data-actor=walker]:not([hidden])) .k-way.k-ahead:not(.k-guide){top:60%}
   .k-film:has(.k-actor[data-actor=walker]:not([hidden])) :is(.k-left,.k-right){top:34%}
 }
 .k-film .k-way.k-ahead i{width:64px;height:40px;box-shadow:0 3px 12px #29120a25,inset 0 0 8px #fff3;border:1.6px solid #fff9}
@@ -272,4 +273,42 @@
  .k-film .k-way.k-ahead{top:55%}
  .k-film .k-way.k-left,.k-film .k-way.k-right{top:37%}
  .k-film .k-way.k-ahead.k-doorway span{display:none}
+}
+
+/* Continuous street. The cast is composited against the street depth texture. */
+.k-scene[data-space=true] .k-actor{visibility:hidden}
+body:has(#toast.visible) .k-walk .k-hint{visibility:hidden}
+.k-scene[aria-busy=true]{cursor:progress}
+.k-scene[aria-busy=true]::after{content:"";position:absolute;inset:50% auto auto 50%;width:26px;height:26px;border-radius:50%;border:3px dotted #fffc;border-top-style:solid;box-shadow:0 0 12px #0006}
+@media(prefers-reduced-motion:no-preference){
+ .k-scene[aria-busy=true]::after{animation:k-prepare 1s linear infinite}
+ @keyframes k-prepare{to{rotate:1turn}}
+}
+.k-walk .c-stick{position:absolute;left:var(--pad);bottom:calc(var(--bottom) + clamp(181px,24vh,233px))}
+.k-walk .k-orbit{position:absolute;right:var(--pad);bottom:calc(var(--bottom) + clamp(154px,16vw,215px));font-size:13px;gap:7px;background:#1a1715b8;color:#fff4e2}
+.k-walk:not(:has([data-orbit])) .k-orbit span:last-child,.k-walk:has([data-orbit]) :is(.k-signs,.k-peek,.k-hint,.k-float,.k-orbit span:first-of-type){display:none}
+.k-walk:has([data-orbit]) .k-orbit,.k-walk:has([data-orbit]) .k-orbit:hover:not(:disabled){color:#1b1713;background:var(--paper)}
+.k-walk:is(.k-framing,.k-hidden,:not(.k-ready)) :is(.c-stick,.k-orbit){display:none}
+.k-local:not(:empty){border-top:var(--line);margin-top:24px;padding-top:8px}
+.k-local h3{font:italic 32px/1.1 Instrument,serif;margin:12px 0}
+@media(max-width:740px){
+ .k-walk .c-stick{bottom:calc(var(--bottom) + 145px)}
+ .k-walk .k-orbit{bottom:calc(var(--bottom) + 152px);padding:0 12px;font-size:12px}
+ .k-film:has(.k-behind) .k-way.k-ahead:not(.k-guide,.k-doorway) span{display:none}
+}
+@media(max-width:380px){
+ .k-walk .k-orbit{padding:0 8px;max-width:calc(50vw - 49px);line-height:1.15;justify-content:center}
+ .k-walk .k-orbit svg{display:none}
+}
+@media(max-height:700px) and (max-width:740px){
+ .k-walk .c-stick{--stick:60px;bottom:calc(var(--bottom) + 118px)}
+ .k-walk .k-orbit{bottom:calc(var(--bottom) + 126px)}
+}
+@media(max-height:510px) and (orientation:landscape){
+ .k-walk .c-stick{bottom:18px;left:calc(50% - var(--stick) - 36px)}
+ .k-walk .k-orbit{bottom:18px;right:20%}
+}
+@media(max-height:510px) and (max-width:740px) and (orientation:landscape){
+ .k-walk .k-titles{max-width:calc(50vw - 126px)}
+ .k-walk .k-orbit{right:calc(50% - 34px);translate:100% 0}
 }

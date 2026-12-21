@@ -58,7 +58,7 @@ def savings(browser):
 
 def drag(browser):
     p=page(browser,1120,700,'no-preference')
-    start(p,street+'en')
+    start(p,street+'en&engine=light')
     p.mouse.move(955,350)
     p.mouse.down()
     p.mouse.move(130,350,steps=14)

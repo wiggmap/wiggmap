@@ -69,7 +69,7 @@ function stream(ctx,aim,t){
   }
 }
 const leaf=globalThis.Path2D&&new Path2D('M0 5 L-3 5 -2 3 -6 1 -3 0 -5 -5 -1 -3 0 -8 2 -3 5 -5 4 0 7 1 3 3 4 5 1 5 0 8 Z')
-function drift(ctx,aim,t,seed){
+function drift(ctx,aim,t,seed,eye){
   // Spinning, wind-driven leaves on short arcs around the viewer. Different
   // release times and terminal velocities, fading at ground level.
   for(let i=0;i<16;i++){
@@ -79,7 +79,16 @@ function drift(ctx,aim,t,seed){
     const r=rand(j+Math.floor(age/period)*27),phase=j*1.37+t*2.7
     const yaw=turn*r+.07*cos(phase)+.29*u
     const tilt=.75-u*2.32+.027*sin(phase*1.9)
-    const p=aim(yaw,tilt)
+    let p
+    if(eye){
+      // Leaves drift in the same lane as the cast. Passing a named stop
+      // must not reseed them or attach them to a travelling camera.
+      const x=2.28*sin(yaw)+.28*cos(phase)-eye.x
+      const z=eye.z-21+43*rand(j+6)+u*.96
+      const d=Math.hypot(x,z)
+      if(d<.6||d>12)continue
+      p=aim(Math.atan2(x,z),Math.atan2(3.2-9.16*u,d))
+    }else p=aim(yaw,tilt)
     if(!p)continue
     const s=p.scale*(.00036+.0009*rand(j+27))
     ctx.save();ctx.translate(p.x,p.y)
@@ -119,7 +128,10 @@ export function air(surface,small,reduce){
         const sun=aim(10.6*rad,18.6*rad)
         if(sun)haze(ctx,sun.x,sun.y,sun.scale*.25,.105+.032*sin(t*1.12)+.02*sin(t*2.73),'255,181,96')
       }
-      if(leaf)drift(ctx,aim,t,point.x*4+point.z*11+733)
+      if(leaf){
+        const street=surface.dataset.space==='true'
+        drift(ctx,aim,t,street?733:point.x*4+point.z*11+733,street?pose:null)
+      }
     }
     if(point.area!=='shop')wake()
   }
