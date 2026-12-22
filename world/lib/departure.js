@@ -1,4 +1,5 @@
 import {$,$$,icon,esc,button,t,lang,names as n,clock,db,cities,countries,parent} from './catalog.js'
+import {startHere,crossroads,invite} from './first-step.js'
 import {isReal,realityURL} from './reality-cities.js'
 import {reduce} from './planet.js'
 import {crossingsTitle,two} from './crossings.js'
@@ -48,7 +49,7 @@ const darken=t('Ambiances composées dans le navigateur. Les paysages sont des i
   'Soundscapes are composed in the browser. The landscapes are illustrations generated for WiggMap. The clock shows local time. The sky and globe lighting are artistic choices.',
   'Ambientes sonoros creados en el navegador. Los paisajes son ilustraciones generadas para WiggMap. El reloj marca la hora local. El cielo y la luz del globo son composiciones artísticas.')
 
-export function departure({stage,earth,go,notify,popup,search,share}){
+export function departure({stage,earth,go,notify,popup,search,share,match}){
   let active=0,dead=false,stop,token=0,timer,raf,queued=false
   const url=new URL(location.href)
   const focus=scenes.findIndex(s=>s[0]===url.searchParams.get('scene'))
@@ -85,13 +86,32 @@ export function departure({stage,earth,go,notify,popup,search,share}){
   }
   ready.observe(planet,{attributes:true,attributeFilter:['data-engine']})
   reveal()
-  stage.innerHTML=`<section class="hero departure" data-scale="street" aria-label="WiggMap">
+  stage.innerHTML=`<section class="hero departure welcome" data-scale="street" aria-label="WiggMap">
     <div class="big-sky"></div>
     <div class="streetlight" aria-hidden="true"></div>
     <div class="opening">
-      <div class="edition-label">${icon('compass',19)}${t('Atlas interactif','Interactive atlas','Atlas interactivo')} · ${countries.length} ${t('pays','countries','países')}</div>
+      <div class="edition-label">${icon('compass',19)}${t('Explorer le monde','Explore the world','Explora el mundo')} <i></i> ${countries.length} ${t('pays','countries','países')}</div>
       <h1 id="life-title" aria-live="polite" aria-atomic="true"></h1>
-      <p id="promise"></p>
+      <p id="promise" aria-live="polite"></p>
+      ${startHere()}
+    </div>
+    <div class="local-time"><button id="entry-local"></button><div class="ticker"><span></span><time></time>
+      <button id="behind" aria-label="${info}" title="${info}">${t('IA','AI','IA')} ${icon('info',14)}</button></div>
+    </div>
+    <div class="scene-deck">
+      <div class="revolutions">
+        <div class="frame-controls">${button('previous-scene','chevron-left',last)}<span id="frame-count"></span>${button('following-scene','chevron-right',next)}</div>
+        <div class="locations" role="group" aria-label="${other}">${scenes.map(([asset,id],k)=>`<button data-scene="${k}" aria-label="${placeName(db[id])}" title="${placeName(db[id])}"><img width="74" height="51" src="media/life-${asset}-sm.webp" alt=""></button>`).join('')}</div>
+      </div>
+      <button class="keep-going" id="keep-going">${icon('arrow-down',16)}${t('Idées de départ','Get inspired','Inspiración')}</button>
+      <div class="caption"><button data-action="sound" class="listen" aria-label="${pause}"></button>
+       <button id="altitude" aria-pressed="false"></button></div>
+    </div></section>
+    ${crossroads()}
+    <section class="atlas-streets" tabindex="-1">
+      <header><div><div class="eyebrow">${t('Scènes générées par IA · Photographies d’archives','AI-generated scenes · Archive photographs','Escenas generadas por IA · Fotos de archivo')}</div>
+        <h2>${t('De quel côté <em>de la rue ?</em>','Which side <em>of the street?</em>','¿A qué lado <em>de la calle?</em>')}</h2></div>
+        <button class="text" data-action="random">${icon('shuffle',17)}${surprise}</button></header>
       <div class="street-actions">
         <a id="open-reality" aria-label="WiggMap ${realityName} · ${reality}" href="${esc(realityURL(firstStreet,lang))}">
           <svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -100,26 +120,10 @@ export function departure({stage,earth,go,notify,popup,search,share}){
           </svg>
           <span><small>${realityName}</small>${reality}</span>${icon('arrow-up-right',19)}
         </a>
-        <button class="find" data-action="find">${icon('search',19)}${t('Chercher un lieu','Search places','Buscar un lugar')}</button>
+        <div class="tour-actions"><button id="enter-street"></button><button id="taste"></button>
+          <button id="skyline-link">${icon('mountain-snow',16)}${t('Horizon 360°','360° horizon','Horizonte 360°')}</button>
+        </div>
       </div>
-      <div class="quick flex"><button id="enter-street"></button><button id="taste"></button></div>
-    </div>
-    <div class="local-time"><button id="entry-local"></button><div class="ticker"><span></span><time></time>
-      <button id="behind" aria-label="${info}" title="${info}">${icon('info',15)}</button></div>
-      <button id="skyline-link">${icon('mountain-snow',16)}${t('Horizon 360°','360° horizon','Horizonte 360°')}</button></div>
-    <div class="scene-deck">
-      <div class="revolutions">
-        <div class="frame-controls">${button('previous-scene','chevron-left',last)}<span id="frame-count"></span>${button('following-scene','chevron-right',next)}</div>
-        <div class="locations" role="group" aria-label="${other}">${scenes.map(([asset,id],k)=>`<button data-scene="${k}" aria-label="${placeName(db[id])}" title="${placeName(db[id])}"><img width="74" height="51" src="media/life-${asset}-sm.webp" alt=""></button>`).join('')}</div>
-      </div>
-      <button class="keep-going" id="keep-going">${icon('arrow-down',16)}${t('Au fil des rues','At street level','A pie de calle')}</button>
-      <div class="caption"><button data-action="sound" class="listen" aria-label="${pause}"></button>
-       <button id="altitude" aria-pressed="false"></button></div>
-    </div></section>
-    <section class="atlas-streets" tabindex="-1">
-      <header><div><div class="eyebrow">${t('Scènes générées par IA · Photographies d’archives','AI-generated scenes · Archive photographs','Escenas generadas por IA · Fotos de archivo')}</div>
-        <h2>${t('De quel côté <em>de la rue ?</em>','Which side <em>of the street?</em>','¿A qué lado <em>de la calle?</em>')}</h2></div>
-        <button class="text" data-action="random">${icon('shuffle',17)}${surprise}</button></header>
       <div class="atlas-stops">${['kyoto','rio-de-janeiro'].map((id,i)=>`<button data-street="${id}">
         <img decoding="async" alt="" src="media/cinema/${sets[id].cover}-sm.webp">
         <span>${esc(db[id].name)} · ${esc(parent(db[id]).name)}</span>
@@ -139,6 +143,7 @@ export function departure({stage,earth,go,notify,popup,search,share}){
      <button data-nav="stories">${icon('book-open')} ${t('Les Chroniques','Chronicles','Crónicas')} ${icon('arrow-up-right',19)}</button>
     </div>`
   const here=$('.departure')
+  const leaveWelcome=invite({stage,go,search,match,notify})
   $$('[data-archive]',stage).forEach(btn=>btn.onclick=()=>{
     const doc=btn.dataset.archive
     go('place',doc==='ipanema'?'rio-de-janeiro':'kyoto',false,{scene:'street',stand:doc==='katsura'?5:0,doc})
@@ -153,31 +158,20 @@ export function departure({stage,earth,go,notify,popup,search,share}){
   }
   let orbit=false,travel
   const lite=navigator.connection?.saveData||url.searchParams.has('lite')
-  const streets=[
-    t('à Kyoto ?','in Kyoto?','en Kioto?'),t('à Rio ?','in Rio?','en Río?'),t('aux Lofoten ?','in Lofoten?','en Lofoten?')
-  ]
   const tryIt=t('Vivre une journée','Try a day there','Vivir un día')
-  const goUp=t('Voir depuis l’espace','View from space','Ver desde el espacio')
-  const goDown=t('Voir le paysage','View the landscape','Ver el paisaje')
+  const goUp=t('Voir le globe','View globe','Ver el globo')
+  const goDown=t('Retour sur Terre','Back to Earth','Volver a la Tierra')
   const lift=$('#altitude')
-  function headline(){
-    const before=t('Et si tu vivais','What if you lived','¿Y si vivieras')
-    $('#life-title').innerHTML=orbit?`${heading} <em>${second}</em>`:`${before} <em>${streets[active]}</em>`
-    $('#promise').textContent=orbit?t('Laquelle est la tienne ? Explore les rues à 360° et garde les quartiers où tu te verrais vivre.','Which one is yours? Explore streets in 360° and save the neighbourhoods you could call home.','¿Cuál es la tuya? Recorre las calles en 360° y guarda los barrios donde te gustaría vivir.'):
-      t('Entre dans le paysage, découvre le quotidien sur place et compare ton budget.','Step inside, explore daily life and compare your budget.','Entra en la escena, descubre la vida cotidiana y compara tu presupuesto.')
-  }
+  const compact=matchMedia('(max-width:740px), (max-width:980px) and (max-aspect-ratio:4/5), (max-width:980px) and (max-height:520px)')
+  const inertMini=()=>{planet.inert=compact.matches&&!orbit}
+  compact.addEventListener('change',inertMini)
+  $('#life-title').innerHTML=`${heading} <em>${second}</em>`
   function altitude(change,animate=false){
     const start=animate&&!reduce.matches&&!lite&&planet.getBoundingClientRect()
     travel?.cancel()
     orbit=change
+    inertMini()
     here.dataset.scale=orbit?'orbit':'street'
-    // Keep visual and keyboard order aligned as the view changes.
-    const actions=$('.street-actions',here),lead=$(orbit?'#open-reality':'#enter-street')
-    if(actions.firstElementChild!==lead){
-      $('.quick',here).prepend(actions.firstElementChild)
-      actions.prepend(lead)
-    }
-    headline()
     lift.ariaPressed=String(orbit)
     lift.innerHTML=`${orbit?goDown:goUp} ${icon(orbit?'arrow-down':'arrow-up',17)}`
     if(orbit){
@@ -191,7 +185,7 @@ export function departure({stage,earth,go,notify,popup,search,share}){
       const dx=start.x-end.x+(start.width-end.width)/2
       const dy=start.y-end.y+(start.height-end.height)/2
       const base='translate(-50%,-50%)'
-      if(end.width>0)travel=planet.animate([
+      if(end.width>0&&start.width>0)travel=planet.animate([
         {transform:`${base} translate(${dx}px,${dy}px) scale(${start.width/end.width})`},
         {transform:base}
       ],{duration:930,easing:'cubic-bezier(.22,.72,.24,1)'})
@@ -200,6 +194,7 @@ export function departure({stage,earth,go,notify,popup,search,share}){
     if(earth.renderer)paint(earth)
   }
   lift.onclick=()=>{
+    here.scrollIntoView({block:'start',behavior:'instant'})
     altitude(!orbit,true)
     const link=new URL(location.href)
     if(orbit)link.searchParams.set('band','orbit')
@@ -209,17 +204,15 @@ export function departure({stage,earth,go,notify,popup,search,share}){
   const street=$('.streetlight')
   const effects=()=>{
     const p=db[scenes[active][1]]
-    if(!orbit)headline()
     const primary=$('#enter-street')
     const action=p.zone?t('Entrer à ','Enter ','Entrar en ')+(active?t('Rio','Rio','Río'):p.name):t('Voir la Norvège','See Norway','Ver Noruega')
     primary.innerHTML=`${icon('navigation',21)}${esc(action)} ${icon('arrow-up-right',19)}`
     primary.onclick=()=>p.zone?(orbit?go('globe',p.id,false,{pose:'flyin'}):go('place',p.id,false,{scene:'street'})):go('place',p.id)
+    $('#taste').hidden=!p.zone
     $('#taste').innerHTML=`${icon('sunrise',17)}${tryIt}`
     $('#taste').ariaLabel=tryIt+' · '+placeName(p)
     $('#taste').onclick=()=>go('place',p.id,false,{scene:'trial'})
-    if(!reduce.matches){
-      $('#life-title em').animate([{opacity:0,translate:'0 .14em',filter:'blur(8px)'},{opacity:1,translate:'0',filter:'blur(0px)'}],{duration:560,easing:'cubic-bezier(.16,.73,.32,1)'})
-    }
+
     street.innerHTML=''
     if(!reduce.matches&&!lite){
       for(let i=0;i<16;i++){
@@ -257,10 +250,11 @@ export function departure({stage,earth,go,notify,popup,search,share}){
     const [,id,,,zone]=scenes[active],p=db[id]
     effects()
     const entry=$('#entry-local')
-    entry.innerHTML=`${esc(placeName(p))}<span>, ${esc(parent(p).name)}</span> ${icon('arrow-up-right',18)}`
+    entry.innerHTML=`<i aria-hidden="true"></i>${esc(placeName(p))}<span>, ${esc(parent(p).name)}</span> ${icon('arrow-up-right',18)}`
     entry.onclick=()=>go('place',id)
     const sunrise=$('#skyline-link')
     sunrise.hidden=!p.zone
+    sunrise.ariaLabel=t('Horizon 360°','360° horizon','Horizonte 360°')+' · '+placeName(p)
     sunrise.onclick=()=>go('globe',id,false,{pose:'horizon',at:'rise'})
     const tick=()=>{
       if(dead)return
@@ -310,7 +304,7 @@ export function departure({stage,earth,go,notify,popup,search,share}){
     else img.decode().then(install,()=>{if(!dead&&request===token)notify(t('Image indisponible','Image unavailable','Imagen no disponible'))})
   }
   show(active,true)
-  altitude(url.searchParams.get('band')==='orbit'||(!url.searchParams.has('band')&&focus<0))
+  altitude(url.searchParams.get('band')==='orbit')
   $$('[data-scene]',here).forEach((el,i)=>el.onclick=()=>{
     if(i===active)return reset()
     show(i)
@@ -328,7 +322,7 @@ export function departure({stage,earth,go,notify,popup,search,share}){
   here.addEventListener('pointermove',move,{passive:true})
   const bottom=$('#next-life')
   $('#keep-going').onclick=()=>{
-    const streets=$('.atlas-streets')
+    const streets=$('.crossroad')
     streets.focus({preventScroll:true})
     streets.scrollIntoView({behavior:reduce.matches?'instant':'smooth'})
   }
@@ -364,6 +358,9 @@ export function departure({stage,earth,go,notify,popup,search,share}){
   },{rootMargin:'0px 0px 32px'})
   document.querySelectorAll('.atlas-stops img').forEach(img=>prints.observe(img))
   return {paint,reset,stepDown,scene:()=>scenes[active][1],inSpace:()=>orbit,close(){
+    leaveWelcome()
+    compact.removeEventListener('change',inertMini)
+    planet.inert=false
     scrolled.disconnect()
     prints.disconnect()
     document.body.classList.remove('below-hero')

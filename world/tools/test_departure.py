@@ -47,6 +47,10 @@ def journey(p, lang, width):
     p.goto(url)
     p.wait_for_selector('#planet[data-engine]')
     assert not p.evaluate("performance.getEntriesByType('resource').some(r=>/community[.]js|connect[.]js|\\/ridges\\//.test(r.name))")
+    # The compact screen opens on the landscape. Call up its globe first.
+    if p.locator('#planet').evaluate('el=>el.inert'):
+        p.click('#altitude')
+    p.wait_for_selector('#pins .major:visible')
     assert p.locator('#pins .major:visible').count()==1
     assert p.locator('#pins button:visible').count() <= 5
     for scene,location in [('rio','rio-de-janeiro'),('fjord','norway'),('kyoto','kyoto')]:
@@ -56,10 +60,13 @@ def journey(p, lang, width):
         assert 'scene='+scene in p.url and p.locator('[data-scene][aria-pressed=true]').count()==1
     p.wait_for_timeout(850)
     assert p.locator('.skyline img').count()==1
+    if not p.locator('#behind').is_visible():
+        p.click('#altitude')
     p.click('#behind')
     p.wait_for_selector('dialog[open]')
     p.keyboard.press('Escape')
-    p.click('.find')
+    p.click('#gateway')
+    p.click('#waypoints [role=option]:last-child')
     p.click('.more-results')
     assert p.locator('#results .result[data-open]').count()==36
     p.fill('#search','  Kyôto')
@@ -67,7 +74,8 @@ def journey(p, lang, width):
     p.keyboard.press('Escape')
     p.click('[data-action=menu]')
     await_menu=p.locator('.departure-menu [data-nav]')
-    assert await_menu.count()==9
+    assert await_menu.count()==11
+    assert await_menu.evaluate_all("els => els.some(e=>e.dataset.nav==='reperage')")
     await_menu.last.scroll_into_view_if_needed()
     await_menu.first.scroll_into_view_if_needed()
     await_menu.first.focus()
@@ -135,6 +143,8 @@ def journey(p, lang, width):
         assert left[0]==right[0] and left[1]=='23:55'
         assert p.locator('#walk-ics').is_hidden()
     p.click('.brand')
+    if p.locator('#planet').evaluate('el=>el.inert'):
+        p.click('#altitude')
     p.click('#pins .major')
     p.wait_for_selector('#dossier')
     assert 'id=kyoto' in p.url

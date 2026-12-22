@@ -1,11 +1,47 @@
-import { $, $$, names as n, t, icon, esc, button, db, parent, photo, lang, clock } from './catalog.js'
-import {distance} from './planet.js'
+import { $, $$, names as n, t, icon, esc, button, db, parent, photo, lang, clock, places } from './catalog.js'
+import {distance,project} from './planet.js'
+import {copyPhrase} from './correspondence.js'
+import {intention} from './direction.js'
 import {segments, localMinute, minuteLabel, atDate} from './rhythm.js'
 const topics={
   paper:t('Visas et démarches','Visas & paperwork','Visados y trámites'),
   home:t('Logement','Housing','Vivienda'),
   work:t('Travail','Work','Empleo'),school:t('École et famille','School & family','Escuela y familia'),
   social:t('Vie locale','Local life','Vida local'),cost:t('Budget','Budget','Presupuesto'),transit:t('Transports','Getting around','Transporte')
+}
+// The ordinary picker downloads a photo for every visible result. Avoid
+// leaking an origin through requests for thumbnails or the selected cover.
+export const privateOrigins=except=>places.filter(p=>p!==except).map(p=>({...p,photo:'media/brand.svg'}))
+function originMap(place){
+  const marks=places.flatMap(p=>{
+    const [x,y,z]=project(p,place.lat,place.lon)
+    return z>0?[`<circle cx="${(x*95).toFixed(1)}" cy="${(-y*95).toFixed(1)}" r="1.25"/>`]:[]
+  })
+  return `<svg class="origin-map" aria-hidden="true" viewBox="-100 -100 200 200" fill="currentColor">
+    <g fill="none" stroke="currentColor" stroke-width=".5" opacity=".55">${[20,45,70,95].map(r=>`<circle r="${r}"/>`).join('')}</g>
+    <g opacity=".56">${marks.join('')}</g><circle r="4"/></svg>`
+}
+// Carry the origin across one in-app navigation only. No URL or storage.
+let handoff,timer
+export function prepareMirror(from,to,topic){
+  clearTimeout(timer)
+  handoff={from,to,topic}
+  timer=setTimeout(()=>{handoff=null},15000)
+}
+const matchTopics={housing:'home',transport:'transit',budget:'cost',school:'school',paper:'paper',work:'work'}
+const starters={
+  paper:t('Quelle démarche commencerais-tu avant même le départ, et où la vérifier ?','Which paperwork would you start before leaving, and where would you check the requirements?','¿Qué trámite empezarías antes de salir y dónde consultarías los requisitos?'),
+  home:t('Avant de signer un bail, à quelle heure reviendrais-tu voir la rue et pourquoi ?','Before signing a lease, what time would you go back to see the street, and why?','Antes de firmar un alquiler, ¿a qué hora volverías a ver la calle y por qué?'),
+  work:t('Pour rencontrer des gens de ton métier, par où commencerais-tu ?','Where would you start if you wanted to meet people in your field?','¿Por dónde empezarías para conocer a gente de tu profesión?'),
+  school:t('Qu’aurais-tu aimé savoir avant la première rentrée ?','What do you wish you’d known before the first day of school?','¿Qué te habría gustado saber antes del primer día de clase?'),
+  social:t('Si je pouvais partager deux heures de ton quotidien, où irions-nous ?','If I could join you for two hours of a normal day, where would we go?','Si pudiera compartir dos horas de tu día a día, ¿adónde iríamos?'),
+  cost:t('Quelle dépense ordinaire surprend le plus quand on arrive ?','Which everyday expense most surprises newcomers?','¿Qué gasto cotidiano sorprende más al llegar?'),
+  transit:t('Pour rentrer le soir, quelle correspondance éviterais-tu et pourquoi ?','On the way home at night, which connection would you avoid, and why?','Para volver por la noche, ¿qué transbordo evitarías y por qué?')
+}
+function starter({from,to,ask,offer}){
+  const origin=db[from].name,destination=db[to].name,subject=topics[offer].toLocaleLowerCase(lang)
+  return [t(`Bonjour ! Je me renseigne sur ${destination}.`,`Hi! I’m curious about ${destination}.`,`¡Hola! Me interesa conocer ${destination}.`),starters[ask],
+    t(`En retour, je peux te parler de mon expérience (${origin} · ${subject}).`,`In return, I can share my experience (${origin} · ${subject}).`,`A cambio, puedo contarte mi experiencia (${origin} · ${subject}).`)].join(' ')
 }
 const sectors={'':t('Non précisé','Undisclosed','Sin especificar'),tech:'Tech',education:t('Éducation','Education','Educación'),
   health:t('Santé','Healthcare','Salud'),creative:t('Création','Creative','Creatividad'),trade:t('Commerce','Trade','Comercio'),
@@ -36,10 +72,12 @@ const labels={
  send:t('Envoyer','Send','Enviar')
 }
 const opts=(items,selected)=>Object.entries(items).map(([k,v])=>`<option value="${k}" ${k===selected?'selected':''}>${esc(v)}</option>`).join('')
-async function request(data){
-  const res=await fetch('./api/mirror',{method:'POST',headers:{'Content-Type':'application/json','X-Wigg-Request':'mirror'},body:JSON.stringify(data),cache:'no-store'})
+async function request(payload){
+  const res=await fetch('./api/mirror',{method:'POST',headers:{'Content-Type':'application/json','X-Wigg-Request':'mirror'},body:JSON.stringify(payload),cache:'no-store'})
   if(!res.ok)throw Error(String(res.status))
-  return res.json()
+  const data=await res.json()
+  if(!data||!Object.hasOwn(data,'me')||!Array.isArray(data.matches))throw Error('offline')
+  return data
 }
 function fit(a,b){
   const common=a.langs.filter(code=>b.langs.includes(code)).map(code=>code.toUpperCase())
@@ -97,26 +135,54 @@ function sharedClock(host,a,b,go){
   $('.pair-clock button',host).onclick=()=>go('parallel',a.id,false,{to:b.id})
 }
 export function connect({stage,current,search,notify,popup,go}){
-  let to=current?.id||'kyoto',from=parent(db[to]).id==='france'?'tokyo':'paris'
+  const picked=handoff?.to===current?.id?handoff:null
+  handoff=null
+  clearTimeout(timer)
+  let to=current?.id,from=picked?.from||(to&&parent(db[to]).id==='france'?'tokyo':'paris')
+  let example=!picked
   let session,ready=false,busy=false,expiry
-  const prefs={ask:new URL(location.href).searchParams.get('topic')==='work'?'work':db[to].parent?'home':'paper',offer:'social',sector:'',langs:[lang]}
+  const topic=picked?.topic||new URL(location.href).searchParams.get('topic')
+  const askTopic=topic?(Object.hasOwn(matchTopics,topic)?matchTopics[topic]:'social'):!db[to]?.parent?'paper':({move:'home',visit:'transit',curious:'social'})[intention()]
+  const prefs={ask:askTopic,offer:'social',sector:'',langs:[lang]}
   stage.innerHTML=`<section class="page-heading spread">
     <div><div class="eyebrow">WiggMap Connect</div><h1>${t('Trajets <em>miroirs.</em>','Mirror <em>routes.</em>','Rutas <em>espejo.</em>')}</h1></div>
     <p>${t('Et si quelqu’un préparait le trajet inverse ? Ta routine pourrait répondre à sa première question.','What feels routine to you might answer the first question of someone heading the other way.','Lo que para ti es cotidiano puede resolver la primera duda de alguien que hace el viaje inverso.')}</p>
-    <button class="pill" data-nav="community">${icon('users-round',17)}${t('Les communautés','Communities','Comunidades')}</button>
+    <button class="pill" id="back-hub">${icon('users-round',17)}${t('Les communautés','Communities','Comunidades')}</button>
     </section><div id="connect-area"></div>`
   const area=$('#connect-area')
   const active=()=>area.isConnected
+  $('#back-hub').onclick=()=>go('community',to)
+  function writeExample(root,card){
+    const same=card.from===card.to
+    const box=$('.mirror-note',root)
+    box.hidden=same
+    if(same)return
+    const text=starter(card)
+    $('p',box).textContent=text
+    $('button',box).onclick=()=>copyPhrase(box,text,notify)
+  }
+  const note=`<section class="mirror-note">
+    <div class="eyebrow">${t('Brouillon · premier contact','Draft · first contact','Borrador · primer contacto')}</div>
+    <p></p>
+    <button type="button" class="text">${icon('copy',16)}${t('Copier sans publier','Copy without posting','Copiar sin publicar')}</button>
+  </section>`
   function picture(){
     const pair=[db[from],db[to]]
     return `<div class="mirror-route">
-      ${pair.map((p,i)=>`<button data-stop="${i}" ${session?.me?'data-open="'+p.id+'"':''}>${photo(p)}<span>${origins[i]}</span><b>${esc(p.name)} ${icon(session?.me?'arrow-up-right':'chevron-down',18)}</b>
+      ${pair.map((p,i)=>`<button data-stop="${i}" ${session?.me?'data-open="'+p.id+'"':''}>${i?photo(p):originMap(p)}<span>${origins[i]}</span><b>${esc(p.name)} ${icon(session?.me?'arrow-up-right':'chevron-down',18)}</b>
       <small>${esc(p.parent?parent(p).name:n.country)}${p.zone?' · '+clock(p.zone):''}</small></button>`).join('')}
       <div class="bridge">${icon('arrow-left-right',23)}<small>${distance(...pair).toLocaleString(lang)} km</small></div>
     </div>`
   }
   function editor(){
-    area.innerHTML=`${picture()}<div class="mirror-grid">
+    if(!to){
+      area.innerHTML=`<section class="surface stack"><p>${ready?t('Aucun trajet actif dans ce navigateur.','No active route in this browser.','No hay ruta activa en este navegador.'):closed}</p>
+        <button class="cta" id="connect-start">${icon('search',17)}${t('Choisir ma destination','Choose a destination','Elegir mi destino')}</button></section>`
+      $('#connect-start').onclick=()=>search(p=>go('community',p.id))
+      return
+    }
+    area.innerHTML=`<div id="route-example" ${example?'':'hidden'}>${t('Exemple de départ. Clique sur le lieu de gauche pour choisir le tien.','Example origin. Select the place on the left to change it.','Origen de ejemplo. Selecciona el lugar de la izquierda para cambiarlo.')}</div>
+      ${picture()}<div class="mirror-grid">
       <form class="surface stack" id="join">
         <h3>${t('Ton échange','Your exchange','Tu intercambio')}</h3>
         <div class="split-fields"><label>${offer}<select name="offer">${opts(topics,prefs.offer)}</select></label>
@@ -125,20 +191,30 @@ export function connect({stage,current,search,notify,popup,go}){
         <div class="stack"><label>${t('Langues parlées · 1 à 6','Languages · 1 to 6','Idiomas · 1 a 6')}</label>
           <div class="wrap">${languages.map(l=>`<button type="button" class="chip" data-speak="${l}" aria-pressed="${prefs.langs.includes(l)}" title="${esc(new Intl.DisplayNames(lang,{type:'language'}).of(l))}">${l.toUpperCase()}</button>`).join('')}</div>
         </div>
-        <label class="flex consent"><input type="checkbox" required>${t('J’accepte de montrer cette carte à mes miroirs pendant 24 h maximum.','I agree to show this card to my matches for up to 24h.','Acepto mostrar esta tarjeta a mis contactos por un máximo de 24 h.')}</label>
+        <p id="route-copy" aria-live="polite"></p>
+        <p class="small accent" id="pilot-status" role="status">${ready?notice:closed}</p>
+        ${ready?`<small>${privacy}</small>`:''}
+        <label class="flex consent" ${ready?'':'hidden'}><input type="checkbox" autocomplete="off" required><span></span></label>
         <button class="cta" id="publish" disabled>${icon('radio-tower',18)}${t('Activer mon trajet','Activate my route','Activar mi ruta')}</button>
       </form>
       <aside class="surface stack">
         <h3 class="flex">${icon('handshake',24)}${t('À double sens','Both ways','En ambas direcciones')}</h3>
-        <p id="route-copy"></p>
-        <p class="small">${t('Les pays doivent se croiser. Les villes exactes, sujets, langues communes et le secteur permettent de classer les trajets. Le dialogue commence après accord mutuel.','Countries must be reversed. Exact cities, topics, shared languages and industry rank results. Both sides must agree before messaging.','Los países deben coincidir en sentido inverso. Las ciudades, temas, idiomas y el sector ordenan los resultados. El diálogo requiere aceptación mutua.')}</p>
-        <small>${privacy}</small><p class="small accent" id="pilot-status" role="status">${ready?notice:closed}</p>
+        ${note}
+        <p class="small">${t('Les villes, les sujets, les langues et le secteur servent à classer les trajets. La discussion privée commence après accord mutuel.','Cities, topics, languages and industry help order routes. Private chat requires mutual agreement.','Las ciudades, los temas, los idiomas y el sector ordenan las rutas. El diálogo privado requiere aceptación mutua.')}</p>
         <div id="meet-time"></div>
       </aside></div>`
+    const consent=$('#join input',area)
+    $('#publish',area).hidden=!ready
     function valid(){
-      $('#publish').disabled=!ready||!prefs.langs.length||from===to||busy
+      $('#publish').disabled=!ready||!consent.checked||!prefs.langs.length||from===to||busy
+      $('#route-example').hidden=!example
+      const country=parent(db[from]),abroad=parent(db[to])
+      const reverse=country===abroad?[db[to],db[from]]:[abroad,country]
       $('#route-copy').textContent=from===to?t('Choisis deux lieux différents.','Choose two different places.','Elige dos lugares distintos.'):
-        db[to].name+' → '+db[from].name+' · '+topics[prefs.ask]+' ⇄ '+topics[prefs.offer]
+        t('Trajet recherché','Looking for','Ruta buscada')+' · '+reverse.map(p=>p.name).join(' → ')
+      const route=db[from].name+' → '+db[to].name
+      $('#join .consent span').textContent=t(`Je confirme mon trajet ${route} et j’accepte de montrer ma carte à mes miroirs pendant 24 h maximum.`,`I confirm my ${route} route and agree to show my card to matches for up to 24h.`,`Confirmo mi ruta ${route} y acepto mostrar mi tarjeta a mis contactos durante un máximo de 24 h.`)
+      writeExample(area,{from,to,...prefs})
       const match=$('#meet-time')
       if(match.dataset.pair!==from+'/'+to){
         match.dataset.pair=from+'/'+to
@@ -147,19 +223,21 @@ export function connect({stage,current,search,notify,popup,go}){
     }
     function bind(){
       $$('[data-stop]',area).forEach(b=>b.onclick=()=>search(p=>{
-        if(b.dataset.stop==='0')from=p.id
+        if(b.dataset.stop==='0'){from=p.id;example=false}
         else to=p.id
         $('.mirror-route').outerHTML=picture()
         $('#join input').checked=false;bind();valid()
-      },{title:origins[Number(b.dataset.stop)]}))
+      },{title:origins[Number(b.dataset.stop)],pool:b.dataset.stop==='0'?privateOrigins():undefined}))
     }
+    consent.onchange=valid
     bind();valid()
-    $$('#join select').forEach(el=>el.onchange=()=>{prefs[el.name]=el.value;valid()})
+    $$('#join select').forEach(el=>el.onchange=()=>{prefs[el.name]=el.value;consent.checked=false;valid()})
     $$('[data-speak]').forEach(b=>b.onclick=()=>{
       const k=b.dataset.speak
       if(prefs.langs.includes(k))prefs.langs=prefs.langs.filter(l=>l!==k)
       else if(prefs.langs.length<6)prefs.langs.push(k)
       b.ariaPressed=String(prefs.langs.includes(k))
+      consent.checked=false
       valid()
     })
     $('#join').onsubmit=e=>{
@@ -169,12 +247,12 @@ export function connect({stage,current,search,notify,popup,go}){
   }
   function renderExchange(){
     const {me,matches}=session
-    from=me.from;to=me.to
+    from=me.from;to=me.to;example=false
     const sorted=matches.sort((a,b)=>fit(me,b).rank-fit(me,a).rank)
     area.innerHTML=`${picture()}<div class="spread wrap connection-heading">
       <div><h3>${joined}</h3><p class="small">${topics[me.offer]} ⇄ ${topics[me.ask]} · ${me.langs.join(', ').toUpperCase()} · ${new Date(me.expires*1000).toLocaleString(lang)}</p></div>
       <button class="pill" data-op="read">${icon('refresh-cw',16)}${refresh}</button></div>
-      <div class="stack">${!sorted.length?`<div class="surface stack"><h3>${empty}</h3><p>${notice}</p><div id="meet-time"></div></div>`:sorted.map(p=>{
+      <div class="stack">${!sorted.length?`<div class="surface stack"><h3>${empty}</h3><p>${notice}</p>${note}<div id="meet-time"></div></div>`:sorted.map(p=>{
         const {hits,common}=fit(me,p)
         const tags=[...(hits[0]?[db[from].name]:[]),...(hits[1]?[db[to].name]:[]),...(hits[2]?[topics[p.ask]]:[]),...(hits[3]?[topics[p.offer]]:[]),...common,...(hits[5]?[sectors[p.sector]]:[])]
         const act=(op,label=labels[op],cls='chip')=>`<button class="${cls}" data-op="${op}" data-id="${p.id}">${label}</button>`
@@ -190,7 +268,10 @@ export function connect({stage,current,search,notify,popup,go}){
         </article>`
       }).join('')}
       <p class="small">${privacy}</p><div class="wrap"><button class="text negative" data-op="erase">${icon('trash-2',17)}${remove}</button></div></div>`
-    if(!sorted.length)sharedClock($('#meet-time',area),db[from],db[to],go)
+    if(!sorted.length){
+      writeExample(area,me)
+      sharedClock($('#meet-time',area),db[from],db[to],go)
+    }
     $$('.chat').forEach(el=>el.scrollTop=el.scrollHeight)
     $$('[data-op]').forEach(el=>el.onclick=()=>{
       const op=el.dataset.op
@@ -232,7 +313,7 @@ export function connect({stage,current,search,notify,popup,go}){
       if(!active())return
       if(!session||err.message==='cookie'){
         ready=false;editor()
-        if(err.message==='cookie')$('#pilot-status').textContent=t('Session inaccessible. Les cookies sécurisés sont nécessaires.','Session inaccessible. Secure cookies are required.','Sesión inaccesible. Se necesitan cookies seguras.')
+        if(err.message==='cookie'&&$('#pilot-status'))$('#pilot-status').textContent=t('Session inaccessible. Les cookies sécurisés sont nécessaires.','Session inaccessible. Secure cookies are required.','Sesión inaccesible. Se necesitan cookies seguras.')
       }
       else notify(err.message==='422'?t('Retire les liens et coordonnées.','Remove links and contact details.','Elimina enlaces y datos personales.'):
         err.message==='429'?t('Limite atteinte.','Limit reached.','Límite alcanzado.'):t('Action impossible. Actualise le trajet.','Action unavailable. Refresh your route.','Acción no disponible. Actualiza la ruta.'))

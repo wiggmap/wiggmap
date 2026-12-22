@@ -125,7 +125,8 @@ export function gpu(canvas, gl, images, cells) {
   let previous
   return (state, sun, moving)=>{
     const size = min(moving?850:1680,Math.round(state.size*min(2,state.dpr||globalThis.devicePixelRatio||1)))
-    if(canvas.width!==size)canvas.height=canvas.width=size
+    // A fresh HTML canvas is 300 × 150. A width-only check crops a 300px Earth.
+    if(canvas.width!==size||canvas.height!==size)canvas.height=canvas.width=size
     gl.viewport(0,0,size,size)
     if(previous!==state.palette){
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,256,1,0,gl.RGBA,gl.UNSIGNED_BYTE,state.palette)
@@ -161,7 +162,7 @@ export function software(canvas, images, cells){
   return (s,sun,moving)=>{
     const n=min(moving?220:630,Math.round(s.size)),radius=n*s.zoom/(2*pad)
     const interpolate=!moving&&s.zoom>1.15&&radius>240
-    if(canvas.width!==n) canvas.height=canvas.width=n
+    if(canvas.width!==n||canvas.height!==n) canvas.height=canvas.width=n
     const frame=ctx.createImageData(n,n), ca=cos(s.lat*rad),sa=sin(s.lat*rad)
     for(let i=0;i<n*n;i++){
       const x=(i%n-n/2)/radius,y=(n/2-Math.floor(i/n))/radius,r=x*x+y*y

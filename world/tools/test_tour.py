@@ -9,11 +9,11 @@ from shutil import which
 from playwright.sync_api import sync_playwright
 
 base='http://localhost:3000/world/'
-views='home game globe match compare community place day reader archive stories saved connect relief parallel work seasons crossings'.split()
-selectors={'home':'#planet[data-engine]','place':'#dossier','work':'#work-count:not(:empty)',
+views='home game globe match compare community place reperage day reader archive stories saved connect relief parallel work seasons crossings'.split()
+selectors={'home':'#planet[data-engine]','reperage':'.rp-plan','place':'#dossier','work':'#work-count:not(:empty)',
            'community':'#auth','connect':'#join','match':'.match','day':'#lookout[data-ready]',
            'archive':'.shelf button','reader':'#chapter','relief':'.sculpt[data-engine]',
-           'globe':'#planet[data-engine]','parallel':'#scrub','game':'[data-choice]'}
+           'globe':'#planet[data-engine]','parallel':'#scrub','game':'#play-body #gf-help'}
 errors=[]
 links=set()
 shots=os.environ.get('WIGG_SHOTS')
@@ -28,7 +28,7 @@ with sync_playwright() as pw:
         for k in views:
             if k!='home':
                 p.evaluate("""k=>{
-                  const extra=['compare','community','reader','work','day','place','relief','parallel','connect','seasons','stories'].includes(k)
+                  const extra=['compare','community','reader','work','day','place','reperage','relief','parallel','connect','seasons','stories'].includes(k)
                   history.pushState({},'','?lang='+document.documentElement.lang+'&lite&view='+k+(extra?'&id=lisbon&story=lisbon':''))
                   dispatchEvent(new PopStateEvent('popstate'))
                 }""",k)

@@ -401,3 +401,63 @@ body[data-view=community] #stage{padding:0}
 #tu-chorus {justify-self:start;min-height:38px;gap:8px;color:var(--accent)}
 #tu-chorus:hover {text-decoration:underline}
 #tu-body .walk-entries li.noted {padding-left:12px;border-left:2px solid var(--accent)}
+
+/* Destination before account. Suggestions are real catalogue entries only. */
+.correspondence:has(.penpals){padding-bottom:0}
+.penpals{
+ position:relative;display:grid;grid-template-columns:1.55fr 1fr;gap:12vw;align-items:center;
+ min-height:calc(100svh - var(--head) - var(--nav,0px));padding:60px var(--pad);
+ background:linear-gradient(90deg,#021417e0,transparent 71%,#04181b96),linear-gradient(#05161861,#03161940 46%,#061b20ec),url(media/cinema/kyoto-tea.webp) center 52% / cover
+}
+.penpals h1{font-size:clamp(48px,5.9vw,108px);line-height:1.02;letter-spacing:-.052em;font-weight:510;margin:22px 0}
+.penpals h1 em{display:block;font-size:1.12em;color:#fff4db}
+.pen-intro p{max-width:39ch;color:#fff;line-height:1.55;font-size:clamp(16px,1.3vw,24px);text-wrap:pretty;margin-bottom:26px}
+.pen-places{display:grid;align-self:end;margin-bottom:4svh}
+.pen-places .eyebrow{margin-bottom:20px}
+.pen-places [data-pen]{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #fff6;text-align:left}
+.pen-places [data-pen] span{font:400 clamp(29px,3vw,60px)/1.08 Instrument,serif;letter-spacing:-.02em;overflow-wrap:anywhere}
+.pen-places [data-pen] small{display:block;font:500 13px/1.5 DM,sans-serif;letter-spacing:.04em;margin-top:3px}
+.pen-places [data-pen] svg{flex:none}
+.pen-places [data-pen]:hover{color:var(--mint)}
+.pen-places .text{margin-top:16px;justify-self:start}
+.pen-credit{position:absolute;bottom:15px;left:var(--pad);color:#ebf4f3;letter-spacing:.04em;font-size:12px}
+.correspondence .local-cover:after{background:linear-gradient(180deg,#06152283,transparent 32%,#03181ccc 74%,#08151f),linear-gradient(90deg,#03181c9e,transparent 62%)}
+.dispatch-titles .mirror-invite{max-width:38ch;line-height:1.45;text-wrap:pretty;color:#fff;text-shadow:0 1px 5px #03181c;font-size:clamp(17px,1.35vw,23px)}
+.mirror-invite span{display:block;font-size:.94em;color:#e3efed;margin-top:.25em}
+#mirror-from{margin:21px 0}
+.correspondence .letterhead>#story-door{margin-inline:var(--pad);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 20px;border-bottom:1px solid var(--hair);padding-block:6px}
+.correspondence .letterhead>#story-door .walk-jump{border:0}
+#pen-trip{color:var(--mint);min-height:44px}
+#route-example{margin:0 0 12px;color:#dfedea;font-size:15px}
+#route-copy{font-weight:550;color:var(--mint)}
+#connect-area .mirror-grid>.surface{background:#071d21cc;border:1px solid #bce2ce29}
+#connect-area .mirror-grid aside{order:initial}
+#connect-area .mirror-route b{overflow-wrap:anywhere;max-width:82%}
+#connect-area .mirror-route b svg{flex:none}
+#connect-area .mirror-route button:first-child{text-align:left}
+#connect-area .mirror-grid h3{letter-spacing:-.025em}
+#connect-area .mirror-note{display:grid;gap:12px;padding:clamp(16px,1.7vw,32px);background:#f6edda;color:#132a33;max-width:42rem;--mint:#145a59}
+#connect-area .mirror-note p{font-size:clamp(16px,1.3vw,20px);line-height:1.48;letter-spacing:-.012em;color:#132a33;white-space:pre-line}
+#connect-area .mirror-note .text{color:#145a59;justify-self:start}
+#connect-area .mirror-note .copy-manual{color:#132a33;background:white}
+@media(max-width:820px){
+ .penpals{display:block;padding:36px var(--pad) 50px;background:linear-gradient(100deg,#021417df,#02141740 95%),linear-gradient(transparent,#061b20 67%),url(media/cinema/kyoto-tea.webp) center top / auto 60% no-repeat,#061b20}
+ .pen-places{margin:38px 0 0}
+ .pen-places .eyebrow{margin-bottom:12px}
+ .pen-places [data-pen]{padding:14px 0}
+ .pen-places [data-pen] small{display:inline;margin-left:12px}
+ .penpals h1{margin:15px 0}
+ .pen-intro p{margin-bottom:20px}
+ .dispatch-titles #go-hub{margin:0}
+ #mirror-from{margin:17px 0 12px}
+}
+@media(max-width:380px){
+ .penpals h1{font-size:40px}
+ #mirror-from,#find-place{padding-inline:15px;font-size:14px}
+}
+#results .result img[src="media/brand.svg"]{display:none}
+#connect-area .mirror-route button{overflow:hidden}
+#connect-area .mirror-route [data-stop="0"]{background:linear-gradient(115deg,#154641,#061722)}
+#connect-area .mirror-route .origin-map{position:absolute;height:153%;width:auto;right:-5%;top:-27%;color:#95f5d6;z-index:-1;pointer-events:none}
+#connect-area .mirror-route [data-stop="0"]:after{background:linear-gradient(90deg,#02141f8c,transparent 83%,#071321ef)}
+@media(max-width:550px){#connect-area .mirror-route .origin-map{opacity:.55;height:100%;top:0;left:50%;transform:translateX(-50%)}}

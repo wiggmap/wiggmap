@@ -7,6 +7,7 @@ import {compareFits,alternatives,discoveryPaths} from './decision.js'
 import {pivots,warmerPivot} from './pivot.js'
 import {field} from './result-map.js'
 import {together,togetherTitle,street,walk} from './together.js'
+import {intention} from './direction.js'
 import {prompt,attachSearch} from './life-search.js'
 const calcs=new Map()
 const h=m=>Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')
@@ -153,7 +154,7 @@ export function evaluate(p,dates,home){
   lines.sort((a,b)=>b.w-a.w)
   return {p,lines,at,ok,km,ratio}
 }
-export async function compass({stage,search,go,popup,notify}){
+export async function compass({stage,search,go,popup,notify,phrase=''}){
   const s=settings
   const job=sectorQuery()
   if(job){s.job=job;s.required=true;s.goal='work'}
@@ -170,7 +171,7 @@ export async function compass({stage,search,go,popup,notify}){
   const languages=[...new Set(cities.flatMap(p=>context(p).languages))].sort()
   const langOptions=languages.map(l=>`<button class="chip" data-speech="${l}" aria-pressed="${s.langs.includes(l)}">${esc(language(l))}</button>`).join('')
   holder.innerHTML=`<section class="page-heading match-lead"><div class="match-question"><div class="eyebrow">WiggMatch</div>
-    <h1>${t('Et si tu vivais <em>ailleurs ?</em>','What if you lived <em>elsewhere?</em>','¿Y si vivieras <em>en otro lugar?</em>')}</h1>
+    <h1>${t('Où poser <em>tes valises ?</em>','Where could you <em>feel at home?</em>','¿Dónde te sentirías <em>en casa?</em>')}</h1>
     ${prompt()}</div><div id="city-field"></div></section>
     <div id="life-receipt" role="status"></div>
     <div class="life-layout matchmaking">
@@ -401,7 +402,8 @@ export async function compass({stage,search,go,popup,notify}){
           <button class="text" data-live="${p.id}" data-origin="${home.id}">${icon('sunrise',17)}${t('Rythme quotidien','Daily rhythm','Ritmo diario')}</button>
           <button class="text" data-hub="${p.id}">Connect ↗</button>
         </div></details>
-        <div class="wrap choices-actions">${street(p.id)?`<button class="text accent" data-city-walk="${p.id}">${walk} →</button>`:''}<button class="text accent" data-pair="${p.id}">${t('Comparer les budgets','Compare budgets','Comparar presupuestos')} →</button>
+        <div class="wrap choices-actions"><button class="text accent" data-nav="reperage" data-id="${p.id}">${icon('map-pinned',17)}${intention()==='visit'?t('Préparer mes vacances','Plan my holiday','Preparar mis vacaciones'):t('Faire un repérage','Try this city','Preparar mi visita')}</button>
+        ${street(p.id)?`<button class="text accent" data-city-walk="${p.id}">${walk} →</button>`:''}<button class="text accent" data-pair="${p.id}">${t('Comparer les budgets','Compare budgets','Comparar presupuestos')} →</button>
         <button class="text" data-try-city="${p.id}">${trial} ↗</button>
         ${pair.button(p.id)}
         <button class="text" data-duo="${p.id}">${t('Vies parallèles','Parallel lives','Vidas paralelas')}</button>
@@ -511,4 +513,10 @@ export async function compass({stage,search,go,popup,notify}){
     weights();display()
   }})
   weights();allowances();display()
+  if(phrase){
+    const words=$('#life-words',holder)
+    words.value=phrase
+    words.oninput()
+    words.form.requestSubmit()
+  }
 }

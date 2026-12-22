@@ -21,6 +21,10 @@ def front_door(browser):
         link=p.locator('.street-actions #open-reality')
         link.wait_for()
         assert link.get_attribute('href')=='./reality.html?city='+first+'&lang='+lang
+        # Photography is a secondary entry after the personal city search.
+        assert p.locator('#gateway').is_visible()
+        link.evaluate('el=>el.scrollIntoView({block:"center",behavior:"instant"})')
+        p.wait_for_selector("body.below-hero")
         assert link.evaluate("""e=>{
           const {x,y,width,height}=e.getBoundingClientRect()
           return y>0 && y+height<=innerHeight && e.contains(document.elementFromPoint(x+width/2,y+height/2))

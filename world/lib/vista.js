@@ -3,6 +3,8 @@ import {sunlight,serial,atDate} from './rhythm.js'
 import {sequence,activeTrip,nextStop,routeNames,reliefTitle,two,finish,scenes,withDay,withScene} from './crossings.js'
 import {breeze,score} from './wind.js'
 import {reduce} from './planet.js'
+import {coverFor,placeQuestion,scout} from './guide-city.js'
+import {intention} from './direction.js'
 
 const polar='iceland norway sweden finland greenland canada united-kingdom ireland estonia denmark latvia lithuania'.split(' ')
 const jungle='brazil indonesia thailand philippines vietnam colombia cambodia sri-lanka malaysia costa-rica panama jamaica madagascar singapore'.split(' ')
@@ -22,7 +24,7 @@ export const coordinates=(lat,lon)=>Math.abs(lat).toFixed(2)+'° '+(lat<0?'S':'N
 const stopFX=t('Suspendre les effets','Pause effects','Pausar efectos')
 const sound=t('Paysage sonore composé','Composed soundscape','Paisaje sonoro compuesto')
 const light=t('Durée du jour','Day length','Duración del día')
-const guide=t('Ouvrir l’atlas','Open atlas','Abrir el atlas')
+const guide=t('Découvrir la ville','Explore the city','Explorar la ciudad')
 const again=t('Autres traversées','More crossings','Más travesías')
 const seasonal=t('Saisons de lumière','Seasons of light','Estaciones de luz')
 const dates=opts=>new Intl.DateTimeFormat(lang,{timeZone:'UTC',...opts})
@@ -30,7 +32,7 @@ const month=dates({month:'short'}),date=dates({day:'numeric',month:'short'})
 const dur=m=>Math.floor(m/60)+' h '+two(m%60)
 const pos=(n,len)=>100*n/(len-1)
 const number=t('Jour de l’année','Day of year','Día del año')
-const section=t('Atlas des lieux','Atlas of places','Atlas de lugares')
+const section=t('Carnet local','Local notebook','Cuaderno local')
 const dayTip=t('Estimation au point indiqué, sur horizon plat. La durée du jour va du lever au coucher du soleil. Elle ne dit rien de la couverture nuageuse.',
  'Estimated at the marked coordinates on a level horizon. This measures the time between sunrise and sunset, regardless of cloud cover.',
  'Estimación en el punto indicado con horizonte plano. Se mide el tiempo entre la salida y la puesta del sol, con independencia de las nubes.')
@@ -132,10 +134,21 @@ export function vista(p,{go,popup,notify}){
   const info=graphic(p)
   const child=defaultCity(p)
   const short=Array.from(p.name).length
-  const art=p.zone?`<canvas class="view-print" aria-hidden="true"></canvas><div class="portrait-inset">${photo(p,'',true)}</div>`:photo(p,'view-landscape',true)
+  const cover=coverFor(p)
+  const intent=intention()
+  const lead=p.zone?placeQuestion(p,intent,scenes[p.id]):scenes[p.id]
+  const visit=p.zone&&intent==='visit'
+  const enter=p.zone?guide:t('Découvrir le pays','Explore the country','Explorar el país')
+  const coverImage=cover?`<img alt="" class="view-landscape cover-plate" src="${esc(cover.url)}" fetchpriority="high" decoding="async">`:''
+  const art=p.zone?`<canvas class="view-print" aria-hidden="true"></canvas>${coverImage||`<div class="portrait-inset">${photo(p,'',true)}</div>`}`:photo(p,'view-landscape',true)
+  const atlasCTA=`<button id="to-atlas" class="${visit?'pill':'cta'}">${enter} ${icon('arrow-down',17)}</button>`
+  const second=p.zone?`<button data-nav="reperage" data-id="${p.id}" class="${visit?'cta':'pill'}">${scout} ${icon('arrow-right',17)}</button>`:`<button class="pill" data-nav="compare">${n.compare} ${icon('scale',17)}</button>`
+  const simulated=t('Illustration','Illustration','Ilustración')
+  const painting=t('Voir le dessin','Show drawing','Ver dibujo')
+  const cinema=t('Voir la scène','Show scene','Ver escena')
   node.dataset.theme=theme
   node.dataset.country=q.iso
-  node.className='vista '+(p.zone?'urban':'country')+(short>=15?' expansive':short>=9?' long':'')
+  node.className='vista '+(p.zone?'urban':'country')+(short>=15?' expansive':short>=9?' long':'')+(cover?' with-cover':'')
   node.style.setProperty('--letters',Math.max(4,Math.min(18,Math.max(...p.name.split(/[ -]/).map(s=>s.length)))))
   node.innerHTML=`<div class="picture">${art}</div><div class="view-shade"></div>
     <canvas id="wind" aria-hidden="true"></canvas>
@@ -146,24 +159,37 @@ export function vista(p,{go,popup,notify}){
     <div class="view-story">
       <div class="plot-meta">${p.zone?`<button data-open="${q.id}">${esc(q.name)} ${icon('arrow-up-right',14)}</button><button id="sky-hour" hidden aria-haspopup="dialog"></button>`:`<span>${q.iso}</span><span>${coordinates(p.lat,p.lon)}</span>`}</div>
       <div class="view-headline"><h1>${esc(p.name)}</h1>${p.zone?'':seal(p,theme)}</div>
-      ${scenes[p.id]?`<p class="verse">${scenes[p.id]}</p>`:''}
-      <div class="view-actions flex">
-        <button id="to-trial" class="cta">${tryHere} ${icon('arrow-right',17)}</button>
-        <button id="to-atlas" class="pill" aria-label="${guide}"><span>${guide}</span><b>Atlas</b> ${icon('arrow-down',17)}</button>
-        <button class="pill" data-relief="${p.id}" title="${reliefTitle}" aria-label="${reliefTitle}">${icon('mountain-snow',19)}<span>${reliefTitle}</span></button>
-      </div>
+      ${lead?`<p class="verse">${esc(lead)}</p>`:''}
+      <div class="view-actions flex">${visit?second+atlasCTA:atlasCTA+second}</div>
     </div>
     <div class="view-tail">
       <div class="view-mods flex">${button('sound','audio-lines',sound)}${button('fx','pause',stopFX)}</div>
-      ${info.html}
+      <div class="view-medium">${cover?`<button id="view-lens"></button>`:`<span>${simulated}</span>`}</div>
       <div class="next-view">
        <button id="next-view"><span><small>${next?nextStop:finish}</small><b>${next?esc(db[next].name):again}</b></span>
        ${next?photo(db[next]):''}<i>${icon('arrow-right',20)}</i></button>
       </div>
     </div>`
+  let hourDialog=popup
+  if(cover){
+    const lens=$('#view-lens',node)
+    const drawing=on=>{
+      node.classList.toggle('drawing',on)
+      const medium=on?simulated:cover.generated?t('Illustration IA','AI illustration','Ilustración IA'):t('Visuel d’archive','Archive image','Imagen de archivo')
+      lens.innerHTML=`<span>${medium}</span>${icon('images',16)}<b>${on?cinema:painting}</b>`
+    }
+    lens.onclick=()=>drawing(!node.classList.contains('drawing'))
+    drawing(new URL(location.href).searchParams.has('at'))
+    // Explicit sky-hour choices always take precedence over the fixed film still.
+    hourDialog=(...args)=>{
+      popup(...args)
+      $$('[data-hour]',$('#modal')).forEach(b=>b.addEventListener('click',()=>drawing(true)))
+    }
+  }
+  $('#sun-slot').innerHTML=info.html
   $('#next-view').onclick=()=>next?go('place',next,false,withDay(route.params)):go('crossings')
   const fly=()=>go('relief',p.id,false,withScene(explicit?.params))
-  $('[data-relief]',node).onclick=fly
+  $('#to-trial').innerHTML=icon('sunrise',17)+tryHere
   $('#to-trial').onclick=()=>go('place',p.id,false,withDay({scene:'trial'}))
   $('#to-atlas').onclick=()=>{
     const target=$('.atlas-spread')
@@ -179,7 +205,7 @@ export function vista(p,{go,popup,notify}){
   $('#return-view').onclick=()=>{node.focus({preventScroll:true});window.scrollTo({top:0,behavior:node.classList.contains('still')||reduce.matches?'instant':'smooth'})}
   if(child)$('#atlas-day').innerHTML=`<button class="live-entry" data-live="${child.id}">${icon('sunrise',19)} <span>${t('Vivre une journée à','Spend a day in','Vivir un día en')} <span class="live-city">${esc(child.name)}</span></span> ${icon('arrow-right',16)}</button>`
   $('#atlas-sculpt').onclick=fly
-  const cleanup=breeze(node,p,theme,reduce,popup,go)
+  const cleanup=breeze(node,p,theme,reduce,hourDialog,go)
   const shut=score(node,p,theme,notify)
   const time=$('#local-time',atlas)
   let timer

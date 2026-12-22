@@ -5,6 +5,8 @@ import {storiesTitle} from './stories.js'
 import {landing} from './landing.js'
 import {sets,hasStreet} from './street-places.js'
 import {vista,family} from './vista.js'
+import {localGuide,scout,placeQuestion} from './guide-city.js'
+import {intention} from './direction.js'
 import {reliefTitle,withDay} from './crossings.js'
 import {moveIn,arrivalTitle} from './move-in.js'
 import {evenings} from './after-work.js'
@@ -68,17 +70,31 @@ const topics={
     'Busca una actividad habitual que encaje con tu idioma y horarios. ¿Qué sería fácil seguir haciendo después del primer mes?')]
 }
 const extra={housing:'compare',work:'work',culture:'stories',transport:'parallel'}
-function questions(node,p,go){
+function questions(node,p,go,guide){
   const host=$('.local-questions',node),selector=$('select',host)
   selector.onchange=()=>{
     const k=selector.value
     const to=k==='paper'?parent(p):p
     const link=extra[k]
-    const action=link&&!(link==='parallel'&&!p.zone&&!p.children.length)?`<button class="text" data-nav="${link}">${({compare:n.compare,work:workTitle,stories:storiesTitle,parallel:shared})[link]} ${icon('arrow-up-right',15)}</button>`:''
+    const action=k==='transport'&&p.zone?
+      `<button class="text" data-nav="reperage" data-id="${p.id}" data-mode="${guide.angle==='visit'?'holiday':'move'}">${scout} ${icon('arrow-up-right',15)}</button>`:
+      link&&!(link==='parallel'&&!p.zone&&!p.children.length)?`<button class="text" data-nav="${link}">${({compare:n.compare,work:workTitle,stories:storiesTitle,parallel:shared})[link]} ${icon('arrow-up-right',15)}</button>`:''
     $('.local-check',host).innerHTML=`<p>${topics[k][1]}</p><div class="spread wrap"><button class="text accent" id="ask-here">${icon('messages-square',17)}${ask} · ${esc(to.name)}</button>${action}</div>`
     $('#ask-here',host).onclick=()=>go('community',to.id,false,{topic:k})
   }
-  selector.onchange()
+  const choose=angle=>{
+    const commute=['bangkok','lisbon','new-york','paris','lyon','rio-de-janeiro'].includes(p.id)
+    selector.value={curious:'culture',move:!p.zone?'paper':commute?'transport':'housing',visit:'transport'}[angle]
+    selector.onchange()
+  }
+  choose(guide.angle)
+  localGuide(node,p,guide.angle,angle=>{
+    // Keep this guide in sync without changing the visitor’s global intention.
+    guide.angle=angle
+    $('#vista .verse').textContent=placeQuestion(p,angle)
+    $('#vista [data-nav=reperage]').dataset.mode=angle==='visit'?'holiday':'move'
+    choose(angle)
+  })
 }
 const tabs={
   overview:t('Ici','Here','Aquí'),
@@ -117,7 +133,7 @@ export function dossier({stage,current:p,go,popup,notify}){
     return ()=>{document.body.classList.remove('in-trial');dispose?.()}
   }
   let tab=scene==='move-in'?'move':'overview',stopEvening
-  const eveningState={}
+  const eveningState={},guide={angle:intention()}
   const near=parent(p).children.filter(k=>k!==p)
   const localFrames=isReal(p.id)?frames().filter(f=>tracks[f.track].city===p.id):[]
   const kept=localFrames.find(f=>f.track===params.get('walk')&&String(f.at)===params.get('at'))||localFrames[0]
@@ -126,18 +142,22 @@ export function dossier({stage,current:p,go,popup,notify}){
   stage.innerHTML=`<article id="dossier">
     <header id="vista" tabindex="-1"></header>
     <section class="atlas-spread" data-atlas="${family(p)}" tabindex="-1">
-      <div class="atlas-intro"><header id="atlas-head"></header><div class="atlas-gates">
+      <div class="atlas-intro"><header id="atlas-head"></header>
+        <div class="flex pair"><button class="pill" data-nav="compare">${icon('scale',18)}${n.compare}</button>
+        <button class="pill" data-nav="community">${icon('users-round',18)}${t('Échanger','Ask someone','Conversar')}</button></div>
+      </div>
+      <div class="dossier-body">
+        <div id="tabs">${Object.entries(tabs).map(([k,label])=>`<button data-tab="${k}" aria-controls="facts">${label}</button>`).join('')}</div>
+        <div id="facts"></div>
+        <div id="sun-slot"></div>
+        <div class="atlas-gates">
         ${isReal(p.id)?`<a class="pill" data-reality="${p.id}" href="${esc(realityURL(p.id,lang))}">${icon('images',17)} Reality · 360°</a>`:''}
         ${kept?`<a class="text frame-return" href="${esc(frameURL(kept))}">${icon('bookmark-check',17)}${t('Retrouver ma vue','Return to my view','Volver a mi vista')} · ${esc(tracks[kept.track].area)}</a>`:''}
         ${hasStreet(p.id)?`<button class="pill street-entry" data-street="${p.id}">${icon('navigation',17)} ${t('Entrer dans','Step into','Entrar en')} ${sets[p.id].name}</button>`:''}
-        <div class="flex pair"><button class="cta" data-nav="compare">${icon('scale',18)}${n.compare}</button>
-        <button class="pill" data-nav="community">${icon('users-round',18)}Connect</button></div>
-        <div class="spread"><div id="atlas-day"></div>
-        <button class="text" id="atlas-sculpt">${icon('mountain-snow',18)}${reliefTitle}</button></div>
-      </div></div>
-      <div class="dossier-body">
-        <div id="tabs">${Object.entries(tabs).map(([k,label])=>`<button data-tab="${k}" aria-controls="facts">${label}</button>`).join('')}</div>
-        <div id="facts"></div></div>
+        <button class="pill" id="to-trial"></button>
+        <button class="pill" id="atlas-sculpt" data-relief="${p.id}">${icon('mountain-snow',18)}${reliefTitle}</button>
+        <div id="atlas-day"></div>
+        </div></div>
     </section></article>`
   $('.atlas-spread').append($('#system'))
   if(p.zone&&!hasStreet(p.id)){
@@ -160,7 +180,7 @@ export function dossier({stage,current:p,go,popup,notify}){
     go('place',city.dataset.open,false,withDay())
   }
   const endVista=vista(p,{go,popup,notify})
-  const node=$('#facts')
+  const node=$('#facts'),sun=$('#sun-slot'),gates=$('.atlas-gates')
   $$('[data-tab]',stage).forEach(el=>el.onclick=()=>{
     tab=el.dataset.tab
     placeTab()
@@ -183,21 +203,28 @@ export function dossier({stage,current:p,go,popup,notify}){
   function placeTab(){
     stopEvening?.()
     $$('[data-tab]',stage).forEach(b=>b.ariaPressed=String(b.dataset.tab===tab))
+    // Keep the solar control and immersive links mounted across tab changes.
+    node.after(sun,gates)
     if(tab==='overview'){
-      node.innerHTML=`<div id="afterwork"></div>
-        <button id="open-arrival"><span>${arrivalTitle}</span>${icon('arrow-right',19)}</button>
-        ${near.length?`<h3>${n.cities} · ${esc(parent(p).name)}</h3><p id="city-evening" class="small"></p><div class="city-row">${near.map(k=>`<button data-open="${k.id}">${photo(k)}${esc(k.name)}<small data-light="${k.id}"></small></button>`).join('')}</div>`:''}
+      const cities=near.length?`<h3>${n.cities} · ${esc(parent(p).name)}</h3><p id="city-evening" class="small"></p><div class="city-row">${near.map(k=>`<button data-open="${k.id}">${photo(k)}${esc(k.name)}<small data-light="${k.id}"></small></button>`).join('')}</div>`:''
+      const national=`${observations(p)}<button class="text" id="see-data">${n.source} →</button>`
+      node.innerHTML=`${p.zone?'<section class="local-guidebook"></section>':cities||national}
         <div class="local-questions"><label for="local-topic">${call}</label>
           <select id="local-topic">${Object.entries(topics).map(([k,[v]])=>`<option value="${k}">${v}</option>`).join('')}</select>
           <div class="local-check"></div></div>
+        <button id="open-arrival"><span>${arrivalTitle}</span>${icon('arrow-right',19)}</button>
+        <h3 id="visit-here">${t('Se projeter ici','Picture yourself here','Imagínate aquí')}</h3>
+        ${p.zone?cities:''}
         ${p.zone?thermal(p):''}
         <div class="wrap reading-actions">${more}
         ${p.zone||p.children.length?`<button class="text accent" data-nav="parallel">${icon('clock-3',16)}${shared} →</button>`:''}</div>
-        ${observations(p)}
-        <button class="text" id="see-data">${n.source} →</button>`
+        ${p.zone||cities?national:''}
+        <div id="afterwork"></div>`
+      $('#visit-here').after(gates)
+      $('#afterwork').after(sun)
       stopEvening=evenings($('#afterwork'),p,popup,go,eveningState)
       bindThermal(node,p)
-      questions(node,p,go)
+      questions(node,p,go,guide)
       $('#open-arrival').onclick=()=>openTab('move')
       $('#see-data').onclick=()=>openTab('data')
     }else if(tab==='move'){

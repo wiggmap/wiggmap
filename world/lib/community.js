@@ -1,4 +1,6 @@
-import {$,$$,t,lang,esc,icon,parent,db,names as n,fetchJSON} from './catalog.js'
+import {$,$$,t,lang,esc,icon,parent,db,names as n,fetchJSON,saved,kind} from './catalog.js'
+import {prepareMirror,privateOrigins} from './connect.js'
+import {intention} from './direction.js'
 import {letterhead,copyPhrase,getTags,tradeTemplate,tradeCopy,credit,mailDesk,mailbox,receiveMail} from './correspondence.js'
 import {tuesday} from './tuesday.js'
 import {stories as kyoto} from './kyoto-stories.js'
@@ -67,11 +69,61 @@ const limit=t('Lecture limitée aux 12 dernières publications de cette page de 
 const more=t('Publications précédentes','Older posts','Publicaciones anteriores')
 const fromStart=t('Retour aux plus récentes','Back to newest','Volver a las recientes')
 const localTitle=t('La table locale','The local table','La mesa local')
+// No inferred location. The examples below are places, never profiles.
+function choosePlace(host,search,go){
+  const suggestions=[...new Set([...saved,'kyoto','lisbon','paris'])].map(id=>db[id]).filter(Boolean).slice(0,3)
+  const title=t('Choisir une ville ou un pays','Choose a city or country','Elegir una ciudad o un país')
+  host.innerHTML=`<section class="penpals">
+    <div class="pen-intro">
+      <div class="eyebrow">WiggMap Connect</div>
+      <h1>${t('Qui pourrait <em>t’aider à choisir ?</em>','Who could <em>help you decide?</em>','¿Quién podría <em>ayudarte a elegir?</em>')}</h1>
+      <p>${t('Choisis un lieu. Prépare une question pour les gens qui y vivent. Et si l’un d’eux voulait s’installer chez toi ?','Pick a place. Prepare a question for the people who live there. What if one of them wanted to move to your town?','Elige un lugar. Prepara una pregunta para quienes viven allí. ¿Y si alguien quisiera mudarse a tu ciudad?')}</p>
+      <button id="find-place" class="cta">${icon('search',18)}${title}</button>
+    </div>
+    <div class="pen-places">
+      <div class="eyebrow">${t('Par où commencer ?','Where to start?','¿Por dónde empezar?')}</div>
+      ${suggestions.map(p=>`<button data-pen="${p.id}"><span>${esc(p.name)}<small>${esc(kind(p))}</small></span>${icon(saved.has(p.id)?'bookmark-check':'arrow-up-right',21)}</button>`).join('')}
+      <button class="text" data-nav="connect">${icon('arrow-left-right',16)}${t('Retrouver un trajet miroir','Return to a mirror route','Volver a una ruta espejo')}</button>
+    </div>
+    <small class="pen-credit">Kyoto · ${t('Illustration IA','AI illustration','Ilustración IA')}</small>
+  </section>`
+  const choose=p=>go('community',p.id)
+  $('#find-place',host).onclick=()=>search(choose,{title})
+  $$('[data-pen]',host).forEach(b=>b.onclick=()=>choose(db[b.dataset.pen]))
+}
+function mirrorDoor(host,p,search,go,heading){
+  $('#air-compose',host).innerHTML=icon('mail-open',18)+t('Préparer une carte à partager','Prepare a card to share','Preparar una tarjeta para compartir')+icon('arrow-down',17)
+  const door=$('.dispatch-titles [data-nav=connect]',host)
+  const question={
+    visit:t('Que ferais-tu découvrir à quelqu’un qui vient passer deux jours chez toi ?','What would you show someone spending two days in your town?','¿Qué le enseñarías a quien viene a pasar dos días donde vives?'),
+    move:t('Un premier bail, une rue à éviter… Que sais-tu déjà qui aiderait quelqu’un à s’installer chez toi ?','A first lease, a street to avoid… What could you tell someone moving to your area?','Un primer alquiler, una calle que evitar… ¿Qué le contarías a alguien que se muda a tu zona?'),
+    curious:t('Quel coin de chez toi aimerais-tu faire découvrir en retour ?','Which corner of your town would you share in return?','¿Qué rincón de tu ciudad te gustaría enseñar a cambio?')
+  }[intention()]
+  door.removeAttribute('data-nav')
+  door.id='mirror-from'
+  door.className='cta'
+  door.innerHTML=icon('arrow-left-right',17)+t('Préparer mon trajet miroir','Plan my mirror route','Preparar mi ruta espejo')
+  door.parentElement.before(door)
+  door.insertAdjacentHTML('beforebegin',`<p class="mirror-invite">${t('Et si quelqu’un faisait le chemin inverse ?', 'What if someone were going the other way?', '¿Y si alguien hiciera el camino inverso?')} <span>${question}</span></p>`)
+  const start=heading.current().key
+  door.onclick=()=>search(origin=>{
+    const key=heading.current().key
+    const specific=start!==key||new URLSearchParams(location.search).has('topic')
+    prepareMirror(origin.id,p.id,specific?key:null)
+    go('connect',p.id)
+  },{title:t('Où vis-tu ? Une ville ou un pays suffit.','Where do you live? Just a city or country.','¿Dónde vives? Basta con una ciudad o un país.'),pool:privateOrigins(p)})
+  const strip=$('#story-door',host)
+  $('.frequency',host).after(strip)
+  if(p.parent){
+    strip.insertAdjacentHTML('beforeend',`<button class="text" id="pen-trip" data-nav="reperage" data-id="${p.id}">${icon('compass',18)}${t('Préparer un séjour de repérage','Plan a scouting trip','Preparar un viaje de exploración')}</button>`)
+  }
+}
 export function community({stage,current,search,go,notify}){
-  const p=current||db.lisbon,area=parent(p)
   const host=document.createElement('section')
   host.className='correspondence'
   stage.replaceChildren(host)
+  if(!current)return choosePlace(host,search,go)
+  const p=current,area=parent(p)
   if(receiveMail(host,p,notify,go))return
   let busy=false,state={},register=false,roomId=0
   let lens='all',filter=null,before=null,proposal=null
@@ -92,6 +144,7 @@ export function community({stage,current,search,go,notify}){
   const feed=$('#feed',host),side=$('#member',host),desk=$('.trade-desk',host)
   const mail=mailDesk(host,p,heading,notify,run)
   const walks=tuesday(host,p,search,go,notify,run,prepareDraft)
+  if(!walks)mirrorDoor(host,p,search,go,heading)
   const guide=p.parent?p:area.children[0]
   if(guide)fetchJSON('./library/'+lang+'.json').then(index=>{
     if(host.isConnected&&index[guide.id])$('#local-read',host).innerHTML=`<button class="text" data-read="${guide.id}">${icon('book-open',17)}${esc(guide.name)} · ${n.read}</button>`
@@ -169,8 +222,8 @@ export function community({stage,current,search,go,notify}){
     })
   }
   function guest(){
-    feed.innerHTML=`<section class="visitor"><h3>${firstPost}</h3>
-      <p>${inviteText}</p>
+    feed.innerHTML=`<section class="visitor"><h3>${state.enabled?firstPost:t('Une question à emporter','A question to take with you','Una pregunta para llevar')}</h3>
+      <p>${state.enabled?inviteText:t('Écris ta question ici et copie-la pour la poser à une personne de ton choix.','Write your question here and copy it to ask someone you choose.','Escribe aquí tu pregunta y cópiala para enviarla a quien elijas.')}</p>
       <div class="wrap"><button id="guest-note" class="pill">${icon('square-pen',16)}${write}</button>
       ${state.enabled?`<button class="text" id="go-auth">${login} ${icon('arrow-down',16)}</button>`:''}</div>
     </section>`
@@ -274,9 +327,12 @@ export function community({stage,current,search,go,notify}){
     detach.disconnect()
   })
   detach.observe(stage,{childList:true})
+  let initial=true
   async function run(body){
     if(busy)return
     busy=true
+    const quiet=initial
+    initial=false
     const action=body.op
     const start=epoch
     const browsing=action==='read'
@@ -304,7 +360,7 @@ export function community({stage,current,search,go,notify}){
       if(!answer.ok){
         if(!state.enabled&&browsing)render()
         if(answer.status===401&&state.me){forget();render()}
-        notify(errors[answer.status]||disconnect)
+        if(!quiet)notify(errors[answer.status]||disconnect)
         return
       }
       let result=await answer.json()
@@ -343,7 +399,10 @@ export function community({stage,current,search,go,notify}){
         heading.clearDraft()
         notify(t('Message publié auprès des membres.','Post shared with members.','Mensaje publicado para los miembros.'))
       }
-    }catch{if(host.isConnected){if(!state.enabled)render();notify(disconnect)}}
+    }catch{if(host.isConnected){
+      if(!state.enabled)render()
+      if(!quiet)notify(disconnect)
+    }}
     finally{busy=false;host.ariaBusy='false'}
   }
   const warning=t('Cette action peut effacer un échange et ses réponses pour tous les participants. Continuer ?','This action can erase a conversation and its replies for everyone. Continue?','Esta acción puede eliminar una conversación y sus respuestas para todos. ¿Continuar?')

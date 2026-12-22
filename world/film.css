@@ -433,3 +433,46 @@ body[data-view=relief] #stage{padding:0 var(--margin)}
  .vista[data-country=JP]{--focus:46%}
  .vista[data-country=IS]{--focus:58%}
 }
+
+/* Destination covers. The painted sky is still available at every hour. */
+#vista .cover-plate{height:105%;object-fit:cover;opacity:1;transition:opacity .55s;object-position:var(--focus) 53%}
+#vista.drawing .cover-plate{opacity:0}
+#vista.with-cover:not(.drawing) .view-shade{background:linear-gradient(180deg,#061920d9,transparent 28%,#06182014 46%,#071619dc 100%),linear-gradient(80deg,#06181be3,transparent 76%)}
+#vista.with-cover .view-story{align-self:start;align-items:flex-start;text-align:left;max-width:min(100%,52rem)}
+#vista.with-cover .view-actions{justify-content:start}
+#vista.with-cover h1{font:italic 400 min(var(--size),100vw / var(--letters))/.98 Instrument,serif;letter-spacing:-.05em}
+#vista .view-actions .cta{color:#052220;background:var(--mint)}
+#vista .view-actions .cta:hover{background:#fffaf0}
+#vista .view-tail{grid-template-columns: auto 1fr auto;gap:14px}
+.view-medium{font-size:12px;color:#d9e7e6}
+#view-lens{gap:9px;min-height:44px}
+#view-lens b{font-weight:550;color:white}
+#view-lens svg{color:var(--mint)}
+#view-lens:hover b{text-decoration:underline}
+@media(min-width:761px){
+ #vista .view-actions button{padding-inline:19px;gap:12px}
+ #vista .view-mods{border-right:1px solid #fff4;padding-right:15px}
+}
+@media(max-width:760px){
+ #vista.with-cover .view-story{margin-top:clamp(60px,16svh,200px)}
+ #vista.with-cover:not(.drawing) .view-shade{background:linear-gradient(#041e23d9,#030c1612 22%,#04161c22 32%,#03141a9c 53%,#061620ea)}
+ #vista .plot-meta{white-space:normal;flex-wrap:wrap}
+ #vista .view-tail{gap:8px;grid-template-columns:auto 1fr minmax(0,auto)}
+ #vista .view-actions{gap:8px}
+ #vista .view-actions button{padding:10px 12px;font-size:13px;gap:6px}
+ #vista .view-medium{font-size:11px}
+ #view-lens{flex-direction:column;align-items:start;gap:3px}
+ #view-lens svg{display:none}
+ #vista #next-view img{display:none}
+ #vista #next-view b{font-size:14px}
+}
+@media(max-width:370px){
+ #vista .view-actions{align-items:flex-start;flex-direction:column}
+ #vista .view-tail{grid-template-columns:auto 1fr}
+ #vista .view-medium{grid-column:1/-1;grid-row:1}
+ #view-lens{flex-direction:row;align-items:center;gap:10px}
+}
+@media(prefers-reduced-motion:reduce){#vista .cover-plate{transition:none}}
+#vista.with-cover[data-country=JP]{--focus:80%}
+#vista.with-cover[data-country=FR]{--focus:78%}
+#vista.with-cover[data-country=US]{--focus:54%}

@@ -1,5 +1,7 @@
 # WiggMap — Règles absolues & Architecture technique
 
+> Lire d’abord [la boussole produit](./boussole.md) avant toute décision de conception ou de priorité.
+
 ## Stack
 - HTML / CSS / JS vanilla — zéro framework, zéro npm, zéro build step
 - Netlify — fichiers servis as-is

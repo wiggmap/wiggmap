@@ -14,8 +14,6 @@
 #atlas-head>.spread{justify-content:flex-start;gap:24px}
 #dossier #atlas-head h2{font-size:clamp(39px,4.5vw,110px);margin:5px 0 12px;line-height:1;font-weight:470;letter-spacing:-.055em}
 #dossier #atlas-head>div+*+div{margin:0;gap:15px;letter-spacing:.04em}
-.atlas-gates{min-width:min(36vw,395px)}
-.atlas-gates>.spread{margin-top:10px;justify-content:space-between}
 #dossier .atlas-gates :is(.live-entry,#atlas-sculpt){min-height:35px;font-size:14px;letter-spacing:-.02em;gap:8px;white-space:normal;text-align:left}
 #dossier .atlas-gates .live-entry{margin:0;background:none;color:var(--leaf);border:none;padding:0;justify-content:flex-start}
 #dossier .atlas-gates .live-entry:hover{color:white}
@@ -95,7 +93,6 @@
  #dossier .atlas-spread #system{grid-row:2;height:32svh;min-height:285px;top:auto}
  #dossier .atlas-spread .dossier-body{grid-row:3}
  #dossier #tabs{margin-bottom:20px;justify-content:flex-start;gap:24px}
- .atlas-gates{max-width:42vw}
  .arrival-fields{grid-template-columns:repeat(3,minmax(0,1fr))}
  #atlas-head>.spread{gap:12px}
  #dossier .atlas-gates :is(.live-entry,#atlas-sculpt){font-size:13px}
@@ -103,13 +100,11 @@
 @media(max-width:700px){
  #dossier .atlas-spread{padding:18px var(--gap) 35px;gap:10px}
  #dossier .atlas-intro{display:block;border:none;padding:0}
- .atlas-gates{max-width:none;margin:17px 0 0}
  #dossier .atlas-gates :is(.live-entry,#atlas-sculpt){font-size:13px}
  #dossier #atlas-head h2{font-size:39px}
  #atlas-head>.spread{justify-content:space-between}
  #dossier #atlas-head>div+*+div{font-size:11px;gap:6px}
  #return-view{font-size:12px}
- #dossier .atlas-gates .pair button{font-size:14px;min-height:42px}
  #dossier .atlas-gates .live-entry svg:last-child{display:none}
  #dossier .atlas-spread #system{min-height:242px;height:31svh}
  #dossier #tabs{margin:0 0 16px;gap:7px;justify-content:space-between}
@@ -136,7 +131,6 @@
 #facts .city-row button:is(:hover,:focus-visible) img{outline:2px solid var(--leaf);outline-offset:1px}
 
 /* A field notebook. The drawing follows the point in the day. */
-#to-atlas b{display:none}
 #to-trial:hover svg{transform:translateX(4px)}
 body[data-view=place].in-trial #system{display:none}
 body.in-trial{background:#071521}
@@ -220,11 +214,6 @@ body.in-trial{background:#071521}
   .trial-location h1{font-size:6.8vw}
   .trial-rail button{font-size:12px}
 }
-@media(max-width:1180px){
-  .view-actions #to-atlas span,.view-actions [data-relief] span{display:none}
-  #to-atlas b{display:inline;font-weight:inherit}
-  .view-actions [data-relief]{padding:0;width:48px}
-}
 @media(max-width:760px){
   #trial{grid-template-columns:100%;--pad:var(--margin);display:block}
   #trial .trial-scene{height:auto;min-height:clamp(240px,33svh,360px);position:relative;padding:14px var(--pad) 13px}
@@ -277,3 +266,47 @@ body.in-trial{background:#071521}
   #trial-frame{padding-top:5px;border:none;font-size:11px;color:#d4dfeb}
   #trial-frame span+span{display:none}
 }
+
+/* The place first, then a useful question, then the immersive tools. */
+#dossier .atlas-spread{background:#071d20}
+#dossier .atlas-intro{align-items:center}
+#dossier .atlas-intro .pair{flex-wrap:wrap}
+#dossier .atlas-intro .pair button{min-height:44px}
+#dossier .atlas-gates{min-width:0;max-width:100%;margin:16px 0 32px}
+#dossier .atlas-gates #atlas-sculpt{min-height:44px;padding-inline:15px}
+#dossier .atlas-gates .pill{white-space:normal}
+#dossier #sun-slot{margin:18px 0 30px;padding:14px 0;border-block:1px solid var(--hair);--tint:var(--leaf)}
+#dossier .sun-year{margin:auto;width:100%;max-width:none;gap:14px}
+#facts .local-guidebook:empty{display:none}
+#facts .local-guidebook h3{margin:16px 0 10px;color:#fff9ed;font:italic 400 clamp(32px,3.2vw,64px)/1.07 Instrument,serif;letter-spacing:-.025em;text-wrap:balance}
+.guide-angles{display:flex;flex-wrap:wrap;gap:5px 16px}
+.guide-angles button{min-height:36px;font-size:14px;letter-spacing:-.015em;color:#d8e6e9}
+.guide-angles button:before{content:'';border:1px solid currentColor;width:7px;height:7px;border-radius:50%}
+.guide-angles button[aria-pressed=true]:before{background:currentColor}
+.guide-angles button[aria-pressed=true],.guide-angles button:hover{color:var(--mint)}
+#street-note p{font-size:clamp(16px,1.18vw,21px);line-height:1.55;max-width:60ch;color:#ebf1f0}
+.local-guidebook small{color:#c3d5d3;font-size:12px}
+.local-guidebook summary,.local-guidebook a{cursor:pointer;color:var(--leaf);font-size:13px;line-height:1.5}
+.local-guidebook a{display:inline-block;margin:7px 10px 0 0;padding-block:6px}
+.local-guidebook a:hover{text-decoration:underline}
+.local-guidebook a svg{vertical-align:text-bottom}
+.season-pair{display:flex;gap:clamp(18px,4vw,48px);margin:14px 0;color:#d5e0dc}
+.season-pair strong{display:block;color:var(--leaf);font-size:23px;font-weight:470}
+#facts .local-questions{margin:22px 0 10px;padding-top:20px;border-top:1px solid var(--hair)}
+#facts .local-questions select,#facts .leave-controls select{background:#071d20}
+#facts #afterwork{margin-top:34px}
+@media(max-width:700px){
+ #dossier .atlas-intro .pair{margin-top:14px}
+ #dossier .atlas-intro .pair button{flex:1;padding-inline:10px;font-size:14px}
+ #dossier .atlas-gates{margin-bottom:20px}
+ .guide-angles{column-gap:10px}
+ .guide-angles button{font-size:13px;gap:5px}
+}
+@media(max-width:390px){
+ #dossier .sun-year{display:grid;grid-template-columns:1fr}
+ #dossier .solar-fact{display:flex;justify-content:space-between}
+ #dossier .atlas-intro .pair button{font-size:13px}
+}
+#street-note footer{display:flex;align-items:center;flex-wrap:wrap;gap:0 12px;margin-top:8px}
+#street-note footer a{display:inline-flex;align-items:center;gap:4px;margin:0}
+#street-note footer a svg{flex-shrink:0}
