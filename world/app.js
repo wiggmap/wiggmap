@@ -1,3 +1,4 @@
+import {screenings,filmLink,series} from './lib/voyage-status.js'
 import {frames,photoJournal} from './lib/reality-journal.js'
 import {intention} from './lib/direction.js'
 import {projects} from './lib/projects.js'
@@ -273,6 +274,7 @@ function clusters(model){
   $('#paths').innerHTML=lines.join('')
 }
 function drawLabels(model){
+  if(view==='voyage')return
   if(view==='home')return front?.paint(model)
   if(view==='seasons')return drawSeason(model)
   if(view==='place'&&pins.length)return clusters(model)
@@ -425,8 +427,12 @@ function render(){
   $('#toast').textContent=''
   const url=new URL(location.href)
   const next=url.searchParams.get('view')
-  view=['reperage','crossings','relief','day','seasons','community','reader','archive','stories','work','match','parallel','compare','game','saved','place','globe','connect'].includes(next)?next:'home'
+  view=['voyage','reperage','crossings','relief','day','seasons','community','reader','archive','stories','work','match','parallel','compare','game','saved','place','globe','connect'].includes(next)?next:'home'
   current=db[url.searchParams.get('id')]
+  if(view==='voyage'){
+    if(!screenings.length)view='home'
+    else if(!screenings.includes(current?.id))current=db[screenings[0]]
+  }
   target=db[url.searchParams.get('to')]
   if(view==='reader')current=db[url.searchParams.get('story')]
   flight=view==='globe'&&current&&target&&current!==target?arc(current,target):[]
@@ -445,7 +451,18 @@ function render(){
   earth.highlight=hovered=0
   if(view!=='globe'){earth.borders=false;earth.layer=false;earth.time=null;filter=''}
   const ground=view==='globe'&&current&&!target&&['atlas','region','horizon'].includes(url.searchParams.get('pose'))
-  if(!ground&&(['home','globe','seasons'].includes(view)||view==='game'&&usesGlobe()))loadPlanet()
+  if(!ground&&(['home','globe','seasons','voyage'].includes(view)||view==='game'&&usesGlobe()))loadPlanet()
+  if(view==='voyage'){
+    pins=[];$('#pins').replaceChildren()
+    const mount=document.createElement('section')
+    mount.id='voyage'
+    mount.innerHTML='<span class="loading">'+series+'</span>'
+    stage.replaceChildren(mount)
+    document.title=series+' · '+current.name+' · WiggMap'
+    arrival=import('./lib/voyage.js').then(({voyage})=>{
+      if(mount.isConnected)endVista=voyage({mount,earth,p:current,popup,go,notify})
+    })
+  }
   if(view==='day')loadDay()
   if(view==='seasons')seasons({stage,earth,search,popup,go,notify})
   if(view==='home')home()
@@ -686,7 +703,7 @@ function globe(){
   stage.innerHTML=`<div class="mapbar flex">${button('exit','arrow-left',n.back)}<button class="pill" data-action="find" aria-label="${n.search}">${icon('search')}${n.search}</button><button class="pill" data-action="layers">${icon('layers')}<span>${n.layers}</span></button></div>
     <div id="legend"></div><button hidden id="approach" class="cta flight"></button>
     ${flight.length?`<button class="flight pill" id="pairing">${esc(current.name)}${icon('move-right')}${esc(target.name)} · ${fmt(distance(current,target))} km</button>`:''}
-    <div class="mapfoot"><div class="flex"><button data-action="about" class="text">${icon('info',16)}${n.source}</button><small id="coords"></small></div>
+    <div class="mapfoot">${filmLink(screenings.includes(current?.id)?current.id:screenings[0])}<div class="flex"><button data-action="about" class="text">${icon('info',16)}${n.source}</button><small id="coords"></small></div>
     <small class="flex">${icon('hand',16)}${t('Fais pivoter la Terre et choisis un lieu','Drag Earth and choose a place','Gira la Tierra y elige un lugar')}</small></div>`
   setPins()
   if(flight.length){

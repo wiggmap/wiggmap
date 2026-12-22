@@ -1,3 +1,4 @@
+import {filmLink} from './voyage-status.js'
 import {$,$$,t,icon,esc,kind,db,saved,cities,places,normalize,names as n} from './catalog.js'
 import {tracks} from './reality-cities.js'
 import {todayLink} from './kyoto-thread.js'
@@ -34,7 +35,7 @@ export function startHere(){
     </form>
     <div id="waypoints" role="listbox" aria-label="${ideas}" hidden></div>
   </div>
-  <div id="start-links"></div><div class="ky-shortcut">${todayLink()}</div>`
+  <div id="start-links"></div><div class="ky-shortcut">${todayLink()}${filmLink('kyoto',t('Les films','Films','Películas'))}</div>`
 }
 
 // Each entry is a question, not a city rating or a claim about a district.

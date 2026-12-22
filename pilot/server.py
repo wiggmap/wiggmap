@@ -154,11 +154,55 @@ class Handler(SimpleHTTPRequestHandler):
     def send_head(self):
         path=Path(self.translate_path(self.path)).resolve()
         if path.is_dir():path=(path/'index.html').resolve()
+        # Permit only these three documentary edits, never video archives.
+        if (path.parent==ROOT/'world/media/voyages' and
+                path.name in {'kyoto.mp4','lisbon.mp4','bangkok.mp4'} and path.is_file()):
+            return self.film(path)
         if (not path.is_relative_to(ROOT) or any(p.startswith('.') for p in path.relative_to(ROOT).parts)
                 or path.suffix.lower() not in {'.html','.js','.css','.woff2','.woff','.png','.webp','.jpg','.jpeg','.ico','.svg','.webmanifest','.json','.geojson','.rle','.xml','.txt','.pdf'}):
             self.send_error(404)
             return None
         return super().send_head()
+
+    def film(self,path):
+        size=path.stat().st_size
+        match=re.fullmatch(r'bytes=([0-9]{0,16})-([0-9]{0,16})',self.headers.get('Range',''))
+        start,end=0,size-1
+        partial=bool(match and any(match.groups()))
+        if partial:
+            a,b=match.groups()
+            start=int(a) if a else max(0,size-int(b))
+            if a and b:end=min(end,int(b))
+            if start>end:
+                self.send_response(416)
+                self.send_header('Content-Range',f'bytes */{size}')
+                self.send_header('Content-Length','0')
+                self.end_headers()
+                return None
+        stream=path.open('rb')
+        stream.seek(start)
+        self.film_remaining=end-start+1
+        self.send_response(206 if partial else 200)
+        if partial:self.send_header('Content-Range',f'bytes {start}-{end}/{size}')
+        self.send_header('Content-Type','video/mp4')
+        self.send_header('Accept-Ranges','bytes')
+        self.send_header('Cache-Control','private, max-age=3600')
+        self.send_header('Content-Length',str(self.film_remaining))
+        self.end_headers()
+        return stream
+
+    def copyfile(self,source,outputfile):
+        left=getattr(self,'film_remaining',None)
+        if left is None:return super().copyfile(source,outputfile)
+        self.film_remaining=None
+        try:
+            while left:
+                chunk=source.read(min(65536,left))
+                if not chunk:break
+                outputfile.write(chunk)
+                left-=len(chunk)
+        except (BrokenPipeError,ConnectionResetError):
+            pass
 
     def list_directory(self,path):
         self.send_error(404)

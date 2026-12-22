@@ -1,3 +1,4 @@
+import {filmLink} from './voyage-status.js'
 import {$,$$,icon,t,esc,button,names as n,photo,mark,parent,lang,dayKey,seed,db,clock} from './catalog.js'
 import {sunlight,serial,atDate} from './rhythm.js'
 import {sequence,activeTrip,nextStop,routeNames,reliefTitle,two,finish,scenes,withDay,withScene} from './crossings.js'
@@ -156,7 +157,7 @@ export function vista(p,{go,popup,notify}){
   node.innerHTML=`<div class="picture">${art}</div><div class="view-shade"></div>
     <canvas id="wind" aria-hidden="true"></canvas>
     <div class="view-tools spread">
-      <div class="flex">${button('exit','arrow-left',n.back)}${counter(route,idx)}</div>
+      <div class="flex">${button('exit','arrow-left',n.back)}${counter(route,idx)}${filmLink(p.id,t('Film','Film','Película'))}</div>
       <div class="flex">${button('find','search',n.search)}${button('share','share-2',n.link)}${mark(p)}</div>
     </div>
     <div class="view-story">
