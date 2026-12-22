@@ -4,6 +4,7 @@ import {intention} from './direction.js'
 import {letterhead,copyPhrase,getTags,tradeTemplate,tradeCopy,credit,mailDesk,mailbox,receiveMail} from './correspondence.js'
 import {tuesday} from './tuesday.js'
 import {stories as kyoto} from './kyoto-stories.js'
+import {kyotoLetter,clearKyotoLetter,backToDay} from './kyoto-letter.js'
 
 export const title=t('Les communautés','Communities','Comunidades')
 const categories={
@@ -91,7 +92,7 @@ function choosePlace(host,search,go){
   $('#find-place',host).onclick=()=>search(choose,{title})
   $$('[data-pen]',host).forEach(b=>b.onclick=()=>choose(db[b.dataset.pen]))
 }
-function mirrorDoor(host,p,search,go,heading){
+function mirrorDoor(host,p,search,go,heading,letter){
   $('#air-compose',host).innerHTML=icon('mail-open',18)+t('Préparer une carte à partager','Prepare a card to share','Preparar una tarjeta para compartir')+icon('arrow-down',17)
   const door=$('.dispatch-titles [data-nav=connect]',host)
   const question={
@@ -106,7 +107,7 @@ function mirrorDoor(host,p,search,go,heading){
   door.parentElement.before(door)
   door.insertAdjacentHTML('beforebegin',`<p class="mirror-invite">${t('Et si quelqu’un faisait le chemin inverse ?', 'What if someone were going the other way?', '¿Y si alguien hiciera el camino inverso?')} <span>${question}</span></p>`)
   const start=heading.current().key
-  door.onclick=()=>search(origin=>{
+  door.onclick=()=>letter&&kyotoLetter(p)?go('connect',p.id,false,letter.params):search(origin=>{
     const key=heading.current().key
     const specific=start!==key||new URLSearchParams(location.search).has('topic')
     prepareMirror(origin.id,p.id,specific?key:null)
@@ -117,6 +118,68 @@ function mirrorDoor(host,p,search,go,heading){
   if(p.parent){
     strip.insertAdjacentHTML('beforeend',`<button class="text" id="pen-trip" data-nav="reperage" data-id="${p.id}">${icon('compass',18)}${t('Préparer un séjour de repérage','Plan a scouting trip','Preparar un viaje de exploración')}</button>`)
   }
+}
+// An editable sheet for the visitor. The separate, deliberate review step
+// is the only bridge to the regular composer and its publication controls.
+function daySheet(host,letter,go,notify,prepareDraft){
+  const cover=$('.local-cover',host),card=$('.air-letter',cover)
+  cover.classList.add('kyoto-return')
+  const cap=$('.local-cap',cover)
+  const picker=$('#pick-hub',cap)
+  $('.frequency .hub-tabs',host).append(picker)
+  cap.prepend(backToDay(go))
+  const paper=document.createElement('section')
+  paper.className='air-letter kyoto-sheet'
+  const tab=t('Brouillon privé dans cet onglet.','Private draft in this tab.','Borrador privado en esta pestaña.')
+  const ephemeral=t('Conservé seulement jusqu’au rechargement.','Kept only until this page reloads.','Se conserva solo hasta recargar la página.')
+  paper.innerHTML=`<div class="spread">
+    <label for="kyoto-question">${t('À quelqu’un qui vit à Kyoto','To someone living in Kyoto','A alguien que vive en Kioto')} ${icon('square-pen',17)}</label>
+    <span class="letter-mark" aria-hidden="true">${icon('mail-open',24)}</span></div>
+    <textarea id="kyoto-question" rows="4" dir="auto" translate="no" maxlength="600" autocomplete="off" spellcheck="false" aria-describedby="kyoto-privacy" placeholder="${t('Écris ta question ici…','Write your question here…','Escribe tu pregunta aquí…')}"></textarea>
+    <div class="wrap"><button id="kyoto-copy">${icon('copy',17)} ${t('Copier ma question','Copy my question','Copiar mi pregunta')}</button>
+      <button id="kyoto-review" class="text" hidden>${t('Préparer un message','Prepare a post','Preparar un mensaje')} ${icon('arrow-down',15)}</button></div>
+    <small id="kyoto-privacy"><span></span> ${t('Rien ne part automatiquement.','Nothing is sent automatically.','Nada se envía automáticamente.')}</small>
+    <div class="spread wrap letter-paging"><button id="kyoto-more" class="text">${t('D’autres questions','More questions','Otras preguntas')} ${icon('arrow-right',16)}</button>
+      <button id="kyoto-erase" class="text">${t('Effacer','Erase','Borrar')}</button></div>`
+  card.before(paper)
+  card.hidden=true
+  const back=document.createElement('button')
+  back.className='text'
+  back.textContent=t('← Ma question','← My question','← Mi pregunta')
+  card.prepend(back)
+  const field=$('#kyoto-question',paper),copy=$('#kyoto-copy',paper),review=$('#kyoto-review',paper)
+  const note=$('#kyoto-privacy span',paper),erase=$('#kyoto-erase',paper)
+  const controls=()=>{
+    copy.disabled=review.disabled=!field.value.trim()
+    erase.disabled=!field.value
+  }
+  let transferred
+  function discardTransfer(){
+    const composer=$('[data-act=publish] textarea',host)
+    if(composer&&composer.value===transferred)composer.value=''
+    transferred=undefined
+  }
+  field.value=letter.text
+  note.textContent=tab
+  controls()
+  field.oninput=()=>{
+    discardTransfer()
+    note.textContent=letter.edit(field.value)?tab:ephemeral
+    controls()
+  }
+  copy.onclick=()=>copyPhrase(paper,field.value,notify)
+  review.onclick=()=>{if(prepareDraft(field.value))transferred=field.value}
+  function clear(){
+    discardTransfer()
+    clearKyotoLetter()
+    field.value=''
+    $('.copy-manual',paper)?.remove()
+    controls()
+  }
+  erase.onclick=()=>{clear();field.focus()}
+  $('#kyoto-more',paper).onclick=()=>{paper.hidden=true;card.hidden=false;back.focus()}
+  back.onclick=()=>{paper.hidden=false;card.hidden=true;$('#kyoto-more',paper).focus()}
+  return {clear,showReview:enabled=>{review.hidden=!enabled}}
 }
 export function community({stage,current,search,go,notify}){
   const host=document.createElement('section')
@@ -129,7 +192,8 @@ export function community({stage,current,search,go,notify}){
   let lens='all',filter=null,before=null,proposal=null
   const heading=letterhead(host,p,search,go,notify,prepareDraft)
   const prompt=p.id==='kyoto'&&new URLSearchParams(location.search).get('topic')?.match(/^kyoto-([a-z]+)$/)?.[1]
-  let pending=(prompt&&Object.hasOwn(kyoto,prompt)&&kyoto[prompt].question)||heading.pending
+  const letter=kyotoLetter(p)
+  let pending=letter?null:(prompt&&Object.hasOwn(kyoto,prompt)&&kyoto[prompt].question)||heading.pending
   host.insertAdjacentHTML('beforeend',`<section class="letters-body">
     <div class="dispatch-main">
       <section id="town-hall" tabindex="-1">
@@ -144,7 +208,8 @@ export function community({stage,current,search,go,notify}){
   const feed=$('#feed',host),side=$('#member',host),desk=$('.trade-desk',host)
   const mail=mailDesk(host,p,heading,notify,run)
   const walks=tuesday(host,p,search,go,notify,run,prepareDraft)
-  if(!walks)mirrorDoor(host,p,search,go,heading)
+  if(!walks)mirrorDoor(host,p,search,go,heading,letter)
+  const sheet=letter&&daySheet(host,letter,go,notify,prepareDraft)
   const guide=p.parent?p:area.children[0]
   if(guide)fetchJSON('./library/'+lang+'.json').then(index=>{
     if(host.isConnected&&index[guide.id])$('#local-read',host).innerHTML=`<button class="text" data-read="${guide.id}">${icon('book-open',17)}${esc(guide.name)} · ${n.read}</button>`
@@ -174,6 +239,7 @@ export function community({stage,current,search,go,notify}){
     }
     $('[data-act=publish]',host).hidden=false
     focusOn(field)
+    return true
   }
   function showProposal(){
     const box=$('#proposal',host)
@@ -275,6 +341,7 @@ export function community({stage,current,search,go,notify}){
   }
   function render(action,walkBefore){
     const me=state.me
+    sheet?.showReview(state.enabled)
     mail(state)
     renderFilters()
     if(!me){guest();walks?.display(state,action,walkBefore);return}
@@ -298,6 +365,8 @@ export function community({stage,current,search,go,notify}){
     walks?.display(state,action,walkBefore)
   }
   function forget(){
+    sheet?.clear()
+    if(!sheet&&state.me)clearKyotoLetter()
     walks?.reset()
     state={enabled:true}
     roomId=0;proposal=pending=filter=before=null;lens='all'

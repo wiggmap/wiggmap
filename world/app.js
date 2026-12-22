@@ -20,6 +20,7 @@ import {leave} from './lib/landing.js'
 import {prepare,latest,climate,signal,mapped,label as measure,ref} from './lib/facts.js'
 import {work,workTitle} from './lib/work.js'
 import {stories,storiesTitle} from './lib/stories.js'
+import {todayLink} from './lib/kyoto-thread.js'
 import {compass} from './lib/compass.js'
 import {game, usesGlobe, guess, drawGuesses, stamps, passport} from './lib/game.js'
 import {life, shortlist} from './lib/life.js'
@@ -459,7 +460,21 @@ function render(){
   if(view==='crossings')crossings({stage,go})
   if(view==='place'){
     const active=current
-    if(url.searchParams.get('scene')==='street'&&hasStreet(active.id)){
+    if(active.id==='kyoto'&&url.searchParams.get('scene')==='today'){
+      const mount=document.createElement('section')
+      mount.id='street'
+      mount.innerHTML='<div class="st-loading">Kyoto</div>'
+      stage.replaceChildren(mount)
+      document.body.classList.add('in-street')
+      let cleanup
+      arrival=import('./lib/kyoto-day.js').then(({kyotoDay})=>{
+        if(mount.isConnected)cleanup=kyotoDay({mount,go,notify,share})
+      }).catch(e=>{
+        console.error(e)
+        if(mount.isConnected)mount.innerHTML='<button data-open="kyoto" class="pill st-loading">← Kyoto</button>'
+      })
+      endVista=()=>{cleanup?.();document.body.classList.remove('in-street')}
+    }else if(url.searchParams.get('scene')==='street'&&hasStreet(active.id)){
       const mount=document.createElement('section')
       mount.id='street'
       mount.innerHTML=`<div class="st-loading">${esc(active.name)}</div>`
@@ -492,6 +507,7 @@ document.addEventListener('click',e=>{
   const el=e.target.closest('button')
   if(!el||el.disabled)return
   const {nav,action,open,id,lang:locale}=el.dataset
+  if(el.hasAttribute('data-today')){go('place','kyoto',false,{scene:'today'});return}
   if(el.dataset.street){
     go('place',el.dataset.street,false,{scene:'street',...(el.dataset.stop?{at:el.dataset.stop}:{})});return
   }
@@ -775,7 +791,7 @@ function journal(){
     <div><div class="eyebrow">WiggMap</div><h1>${t('Mon <em>monde.</em>','My <em>world.</em>','Mi <em>mundo.</em>')}</h1>
     <p>${icon('lock-keyhole',15)}${t('Tes repérages, tes favoris et ton passeport restent dans ce navigateur.','Your trips, saved places and passport stay in this browser.','Tus visitas, favoritos y pasaporte se guardan en este navegador.')}</p></div>
     <div class="wrap"><button class="pill" data-nav="match">${icon('sparkles',18)}WiggMatch</button><button class="cta" data-action="find">${icon('search',18)}${n.search}</button></div></section>
-    <div class="notebook stack"><section id="projects" class="stack"></section><div id="live-days" hidden></div>
+    <div class="notebook stack">${todayLink()}<section id="projects" class="stack"></section><div id="live-days" hidden></div>
     ${souvenir()}
     <section id="photo-book" hidden></section>
     <h3>${t('Lieux à garder','Saved places','Lugares guardados')}${saved.size?' · '+saved.size:''}</h3>

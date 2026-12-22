@@ -118,8 +118,15 @@ const sightlines={
 const topic=p=>p.topic||({tea:'tea',shop:'craft',water:'water',garden:'garden'})[p.area]||
   (p.x>0?'shop':p.x<0?'garden':p.z>=14?'tea':p.z<=-14?'tower':p.z<0?'craft':'lane')
 
-export function street({mount,go,notify,share}){
+export function street({mount,go,notify,share,day}){
   const params=new URLSearchParams(location.search)
+  // A local scenario can follow the existing walk, never an invented trail.
+  if(day){
+    params.set('at',day.at)
+    params.set('engine','light')
+    if(day.look!=null)params.set('look',day.look)
+    params.set('via',day.goal)
+  }
   let at=byId[params.get('at')]||byId.start
   const look=Number(params.get('look'))
   const use=params.get('engine')||(params.has('lite')?'360':store.read('kyoto-engine',navigator.connection?.saveData?'light':'free'))
@@ -140,7 +147,7 @@ export function street({mount,go,notify,share}){
     const x=-6.6-p.x,s=p.z-10.55
     return [Math.atan2(x,s)*deg,Math.atan2(-.535,Math.hypot(x,s))*deg,glimpses.tea[2]]
   }
-  const glimpse=(p,v)=>engine==='free'&&p.id==='tea'?teaView(v):glimpses[p.id]
+  const glimpse=(p,v)=>day?.goal==='cross'&&p.id==='cross'?day.crossHint:engine==='free'&&p.id==='tea'?teaView(v):glimpses[p.id]
   const subjects=()=>engine==='free'?{...filmGoals,tea:[...teaView(byId.tea).slice(0,2),
     t('Le bol au comptoir','The bowl on the counter','El cuenco de la barra')]}:film()?filmGoals:goals
   const angle=p=>engine==='free'&&p.id==='tea'?teaView(p)[0]/deg:film()?initial(p):modelAngle(p)
@@ -231,7 +238,7 @@ export function street({mount,go,notify,share}){
     history.replaceState({...history.state,kyoto:{seen:[...seen],trail:trail.map(p=>p.id),mission}},'',url)
   }
   function launch(){return roam({
-    surface,start:at,heading,engine,
+    surface,start:at,heading,engine,frameLimit:day?62:94,
     onVisit,onView,onKey,
     onReplay:()=>notify(t('Nouveau passage du vélo','Bicycle scene restarted','Nuevo paso de la bicicleta')),
     onLoad:progress=>{if(!disposed)get('progress').value=progress},
@@ -297,13 +304,14 @@ export function street({mount,go,notify,share}){
   }
   function onVisit(p){
     at=p;mount.dataset.at=p.id
+    if(day&&!mission&&(!path.length||path[0]===day.goal))path=p.id===day.goal?[]:[day.goal]
     if(trail.at(-1)!==p){
       trail.push(p);if(trail.length>80)trail.shift()
     }
     seen.add(p.id)
     if(target===p){
       path.shift()
-      if(!path.length&&!mission)notify(t('Arrivée','You’ve arrived','Has llegado')+' · '+name(p))
+      if((!day||target.id!==day.goal)&&!path.length&&!mission)notify(t('Arrivée','You’ve arrived','Has llegado')+' · '+name(p))
     }
     guide()
     if(mission===p.id)frame(mission)
@@ -323,6 +331,16 @@ export function street({mount,go,notify,share}){
       if(duo.invited)show('duo')
       else if(params.get('challenge')==='kyoto'&&!framing)show('focus')
     }else ui.classList.add('k-explored')
+    if(day)day.arrive(p.id,{
+      step(){
+        if(modal.open)return
+        if(target?.id!==day.goal){path=[day.goal];guide()}
+        if(travelTo)camera.walk(travelTo)
+      },
+      guide(next){day.goal=next;begin([next])},
+      story(){show('story')},
+      face(){camera.turn(norm((p.id==='cross'?Math.PI/2:angle(p))-heading),p.id==='tea'?-.22:0)}
+    })
   }
   function placeArrows(p,pose){
     const w=surface.clientWidth,h=surface.clientHeight
@@ -346,7 +364,7 @@ export function street({mount,go,notify,share}){
     const kind=locked?'read':Math.abs(delta)<.46?(vert/deg>pose.pitch?'up':'down'):delta>0?'right':'left'
     if(peek.dataset.state!==kind||peek.dataset.at!==p.id){
       peek.dataset.at=p.id;peek.dataset.state=kind
-      const caption=locked&&p.id==='tea'?t('Le prix du thé','What tea costs','El precio del té'):title
+      const caption=day?.caption(p.id,locked)||(locked&&p.id==='tea'?t('Le prix du thé','What tea costs','El precio del té'):title)
       peek.innerHTML=icon(locked?'book-open':'chevron-'+kind,16)+'<span>'+caption+'</span>'
     }
     const side=kind==='left'?.24:kind==='right'?.76:.5
@@ -366,7 +384,7 @@ export function street({mount,go,notify,share}){
     peek.style.top=Math.max(low,Math.min(cap,y))+'px'
   }
   function onView(p,pose,is3d){
-    clearTimeout(remember);remember=setTimeout(resume,425)
+    clearTimeout(remember);remember=setTimeout(day?()=>day.remember(at.id,heading*deg):resume,425)
     spatial=is3d
     heading=pose.heading
     view=pose
@@ -386,7 +404,7 @@ export function street({mount,go,notify,share}){
     const focus=signs.contains(document.activeElement)?document.activeElement.dataset.move:null
     signs.innerHTML=ways.map(({to,side})=>{
       const guided=to===travelTo,arrow={ahead:'up',left:'left',right:'right',behind:'down'}[side]
-      const text=guided&&side==='ahead'&&p.x===to.x&&p.area==='street'?forward:
+      const text=day&&guided&&['door','tea','cross'].includes(to.id)?sign(p,to)||name(to):guided&&side==='ahead'&&p.x===to.x&&p.area==='street'?forward:
         sign(p,to)||(side==='ahead'?forward:side==='behind'?back:name(to))
       return `<button class="k-way k-${side}${guided?' k-guide':''}${to.id==='door'||to.id==='sill'?' k-doorway':''}" data-move="${to.id}" aria-label="${esc(text+' · '+number(to))}" title="${esc(text)}">
         <i>${icon('chevron-'+arrow,side==='ahead'?34:23)}</i>
@@ -591,6 +609,7 @@ export function street({mount,go,notify,share}){
       return
     }
     const {k,pin,move,select:id}=b.dataset
+    if(day&&((k==='story'||k==='peek'&&peek.dataset.state==='read')&&!modal.open)&&day.inspect(at.id))return
     if(move){
       const threshold=['tea','shop'].includes(at.area)||['tea','shop'].includes(byId[move].area)
       camera.walk(byId[move],b.classList.contains('k-behind')&&!(film()&&threshold))
@@ -598,7 +617,7 @@ export function street({mount,go,notify,share}){
     }
     if(pin)return select(byId[pin])
     if(!k)return
-    if(k in goTo){resume();close();go(...goTo[k]);return}
+    if(k in goTo){if(day)day.remember(at.id,heading*deg);resume();close();go(...goTo[k]);return}
     switch(k){
       case 'reverse':reverse();break
       case 'orbit':circle();break

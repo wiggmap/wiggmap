@@ -28,7 +28,7 @@ function capable(){
 
 // Walk in world coordinates. The light client uses the same camera model and
 // bearings but makes discrete cuts at the surveyed stops of this fictional set.
-export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad,onKey,onReplay}){
+export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad,onKey,onReplay,frameLimit=94}){
   const audio=kyotoSound(),events=new AbortController(),bind=(target,type,fn,opts={})=>
     target.addEventListener(type,fn,{signal:events.signal,...opts})
   let freeStreet=engine==='free'
@@ -128,7 +128,9 @@ export function roam({surface,start,heading,engine,onView,onVisit,onError,onLoad
     if(!here||!canvas)return
     const w=surface.clientWidth,h=surface.clientHeight
     if(!w||!h)return
-    pose.fov=clamp(54+Math.max(0,1.58-w/h)*22+zoom,35,94)
+    // Keep the initial portrait composition within the detailed lens.
+    // The limit concerns framing only. The visitor can still zoom out.
+    pose.fov=clamp(Math.min(frameLimit,54+Math.max(0,1.58-w/h)*22)+zoom,35,94)
     if(is3d){
       const res=Math.min(devicePixelRatio,1.55,Math.sqrt((!hardware?300000:lite()?640000:1590000)/(w*h)))*quality
       canvas.width=Math.round(w*res);canvas.height=Math.round(h*res)

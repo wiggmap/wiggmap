@@ -4,6 +4,7 @@ import {sequence,activeTrip,nextStop,routeNames,reliefTitle,two,finish,scenes,wi
 import {breeze,score} from './wind.js'
 import {reduce} from './planet.js'
 import {coverFor,placeQuestion,scout} from './guide-city.js'
+import {todayLabel,kyotoFit} from './kyoto-thread.js'
 import {intention} from './direction.js'
 
 const polar='iceland norway sweden finland greenland canada united-kingdom ireland estonia denmark latvia lithuania'.split(' ')
@@ -137,12 +138,14 @@ export function vista(p,{go,popup,notify}){
   const cover=coverFor(p)
   const intent=intention()
   const lead=p.zone?placeQuestion(p,intent,scenes[p.id]):scenes[p.id]
+  const kyoto=p.id==='kyoto'
+  const fit=kyoto?kyotoFit():''
   const visit=p.zone&&intent==='visit'
   const enter=p.zone?guide:t('Découvrir le pays','Explore the country','Explorar el país')
   const coverImage=cover?`<img alt="" class="view-landscape cover-plate" src="${esc(cover.url)}" fetchpriority="high" decoding="async">`:''
   const art=p.zone?`<canvas class="view-print" aria-hidden="true"></canvas>${coverImage||`<div class="portrait-inset">${photo(p,'',true)}</div>`}`:photo(p,'view-landscape',true)
-  const atlasCTA=`<button id="to-atlas" class="${visit?'pill':'cta'}">${enter} ${icon('arrow-down',17)}</button>`
-  const second=p.zone?`<button data-nav="reperage" data-id="${p.id}" class="${visit?'cta':'pill'}">${scout} ${icon('arrow-right',17)}</button>`:`<button class="pill" data-nav="compare">${n.compare} ${icon('scale',17)}</button>`
+  const atlasCTA=`<button id="to-atlas" class="${visit||kyoto?'pill':'cta'}">${enter} ${icon('arrow-down',17)}</button>`
+  const second=p.zone?`<button data-nav="reperage" data-id="${p.id}" class="${visit&&!kyoto?'cta':'pill'}">${scout} ${icon('arrow-right',17)}</button>`:`<button class="pill" data-nav="compare">${n.compare} ${icon('scale',17)}</button>`
   const simulated=t('Illustration','Illustration','Ilustración')
   const painting=t('Voir le dessin','Show drawing','Ver dibujo')
   const cinema=t('Voir la scène','Show scene','Ver escena')
@@ -159,8 +162,8 @@ export function vista(p,{go,popup,notify}){
     <div class="view-story">
       <div class="plot-meta">${p.zone?`<button data-open="${q.id}">${esc(q.name)} ${icon('arrow-up-right',14)}</button><button id="sky-hour" hidden aria-haspopup="dialog"></button>`:`<span>${q.iso}</span><span>${coordinates(p.lat,p.lon)}</span>`}</div>
       <div class="view-headline"><h1>${esc(p.name)}</h1>${p.zone?'':seal(p,theme)}</div>
-      ${lead?`<p class="verse">${esc(lead)}</p>`:''}
-      <div class="view-actions flex">${visit?second+atlasCTA:atlasCTA+second}</div>
+      ${fit||(lead?`<p class="verse">${esc(lead)}</p>`:'')}
+      <div class="view-actions flex">${kyoto?`<button data-today class="cta">${todayLabel()} ${icon('arrow-right',17)}</button>`:''}${visit?second+atlasCTA:atlasCTA+second}</div>
     </div>
     <div class="view-tail">
       <div class="view-mods flex">${button('sound','audio-lines',sound)}${button('fx','pause',stopFX)}</div>

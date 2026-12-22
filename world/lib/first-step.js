@@ -1,17 +1,18 @@
 import {$,$$,t,icon,esc,kind,db,saved,cities,places,normalize,names as n} from './catalog.js'
 import {tracks} from './reality-cities.js'
+import {todayLink} from './kyoto-thread.js'
 import {intention,setIntention} from './direction.js'
 import {visits,readVisit} from './reperage.js'
 
 const options={
   curious:['compass',t('Par curiosité','Just curious','Por curiosidad'),
-    t('Où partir pour quelques jours ou pour de bon ? Explore les villes et compare la vie sur place.','Where would you go for a week or a lifetime? Explore cities and compare daily life.','¿Adónde irías unos días o toda la vida? Explora ciudades y compara el día a día.')],
+    t('Et si ta meilleure vie se trouvait ailleurs ? Décris ton projet et essaie une journée à Kyoto.','What if your best life were elsewhere? Tell us your plans and try a day in Kyoto.','¿Y si tu mejor vida estuviera en otro lugar? Cuéntanos tus planes y prueba un día en Kioto.')],
   visit:['plane',t('En vacances','On holiday','De vacaciones'),
     t('Choisis une escapade. Repère les rues où flâner et les questions à poser sur place.','Choose a getaway. Find streets to wander and questions to ask when you get there.','Elige una escapada. Encuentra calles para pasear y preguntas para hacer al llegar.')],
   move:['house',t('Pour m’installer','Moving abroad','Para mudarme'),
     t('Compare les budgets, imagine un mardi ordinaire et prépare tes questions pour les habitants.','Compare budgets, picture a typical Tuesday and prepare your questions for locals.','Compara presupuestos, imagina un martes cualquiera y prepara tus preguntas para los vecinos.')]
 }
-const searchLabel=t('Ville, pays ou envie…','City, country or idea…','Ciudad, país o deseo…')
+const searchLabel=t('Ta situation ou une ville…','Your plans or a city…','Tu situación o una ciudad…')
 const explore=t('Explorer','Explore','Explorar')
 const scout=t('Préparer mon repérage','Plan a scouting trip','Preparar mi visita')
 const surprise=t('Surprends-moi','Surprise me','Sorpréndeme')
@@ -33,7 +34,7 @@ export function startHere(){
     </form>
     <div id="waypoints" role="listbox" aria-label="${ideas}" hidden></div>
   </div>
-  <div id="start-links"></div>`
+  <div id="start-links"></div><div class="ky-shortcut">${todayLink()}</div>`
 }
 
 // Each entry is a question, not a city rating or a claim about a district.

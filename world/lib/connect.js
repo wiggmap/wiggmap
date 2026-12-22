@@ -2,6 +2,7 @@ import { $, $$, names as n, t, icon, esc, button, db, parent, photo, lang, clock
 import {distance,project} from './planet.js'
 import {copyPhrase} from './correspondence.js'
 import {intention} from './direction.js'
+import {kyotoLetter,backToDay} from './kyoto-letter.js'
 import {segments, localMinute, minuteLabel, atDate} from './rhythm.js'
 const topics={
   paper:t('Visas et démarches','Visas & paperwork','Visados y trámites'),
@@ -38,9 +39,9 @@ const starters={
   cost:t('Quelle dépense ordinaire surprend le plus quand on arrive ?','Which everyday expense most surprises newcomers?','¿Qué gasto cotidiano sorprende más al llegar?'),
   transit:t('Pour rentrer le soir, quelle correspondance éviterais-tu et pourquoi ?','On the way home at night, which connection would you avoid, and why?','Para volver por la noche, ¿qué transbordo evitarías y por qué?')
 }
-function starter({from,to,ask,offer}){
+function starter({from,to,ask,offer},question){
   const origin=db[from].name,destination=db[to].name,subject=topics[offer].toLocaleLowerCase(lang)
-  return [t(`Bonjour ! Je me renseigne sur ${destination}.`,`Hi! I’m curious about ${destination}.`,`¡Hola! Me interesa conocer ${destination}.`),starters[ask],
+  return [t(`Bonjour ! Je me renseigne sur ${destination}.`,`Hi! I’m curious about ${destination}.`,`¡Hola! Me interesa conocer ${destination}.`),question||starters[ask],
     t(`En retour, je peux te parler de mon expérience (${origin} · ${subject}).`,`In return, I can share my experience (${origin} · ${subject}).`,`A cambio, puedo contarte mi experiencia (${origin} · ${subject}).`)].join(' ')
 }
 const sectors={'':t('Non précisé','Undisclosed','Sin especificar'),tech:'Tech',education:t('Éducation','Education','Educación'),
@@ -135,13 +136,14 @@ function sharedClock(host,a,b,go){
   $('.pair-clock button',host).onclick=()=>go('parallel',a.id,false,{to:b.id})
 }
 export function connect({stage,current,search,notify,popup,go}){
+  const letter=kyotoLetter(current)
   const picked=handoff?.to===current?.id?handoff:null
   handoff=null
   clearTimeout(timer)
-  let to=current?.id,from=picked?.from||(to&&parent(db[to]).id==='france'?'tokyo':'paris')
-  let example=!picked
+  let to=current?.id,from=letter?letter.from:picked?.from||(to&&parent(db[to]).id==='france'?'tokyo':'paris')
+  let example=!picked&&!letter
   let session,ready=false,busy=false,expiry
-  const topic=picked?.topic||new URL(location.href).searchParams.get('topic')
+  const topic=letter?.topic||picked?.topic||new URL(location.href).searchParams.get('topic')
   const askTopic=topic?(Object.hasOwn(matchTopics,topic)?matchTopics[topic]:'social'):!db[to]?.parent?'paper':({move:'home',visit:'transit',curious:'social'})[intention()]
   const prefs={ask:askTopic,offer:'social',sector:'',langs:[lang]}
   stage.innerHTML=`<section class="page-heading spread">
@@ -151,13 +153,19 @@ export function connect({stage,current,search,notify,popup,go}){
     </section><div id="connect-area"></div>`
   const area=$('#connect-area')
   const active=()=>area.isConnected
-  $('#back-hub').onclick=()=>go('community',to)
+  const back=$('#back-hub')
+  if(letter){
+    back.before(backToDay(go))
+    back.textContent=t('Ma question à Kyoto','My Kyoto question','Mi pregunta en Kioto')
+  }
+  back.onclick=()=>letter?go('community','kyoto',false,letter.params):go('community',to)
   function writeExample(root,card){
     const same=card.from===card.to
     const box=$('.mirror-note',root)
     box.hidden=same
     if(same)return
-    const text=starter(card)
+    const sameProject=letter&&card.to==='kyoto'&&(!letter.from||letter.from===card.from)
+    const text=starter(card,sameProject&&card.ask===askTopic&&letter.text.trim())
     $('p',box).textContent=text
     $('button',box).onclick=()=>copyPhrase(box,text,notify)
   }
@@ -175,6 +183,17 @@ export function connect({stage,current,search,notify,popup,go}){
     </div>`
   }
   function editor(){
+    if(letter&&!from){
+      area.innerHTML=`<section class="surface stack" id="kyoto-origin">
+        <h2>${t('Kyoto, depuis où ?','To Kyoto from where?','¿Desde dónde irías a Kioto?')}</h2>
+        <p>${t('Choisis la ville ou le pays que tu pourrais faire découvrir en retour. Ce choix reste privé tant que tu ne confirmes pas le trajet.','Pick the city or country you could introduce in return. Your choice stays private until you confirm your route.','Elige la ciudad o el país que podrías dar a conocer a cambio. Tu elección es privada hasta que confirmes la ruta.')}</p>
+        <button class="cta">${icon('search',17)}${t('Choisir mon départ','Select my starting point','Elegir mi origen')}</button></section>`
+      $('#kyoto-origin button',area).onclick=()=>search(p=>{
+        letter.from=from=p.id
+        editor()
+      },{title:origins[0],pool:privateOrigins(db.kyoto)})
+      return
+    }
     if(!to){
       area.innerHTML=`<section class="surface stack"><p>${ready?t('Aucun trajet actif dans ce navigateur.','No active route in this browser.','No hay ruta activa en este navegador.'):closed}</p>
         <button class="cta" id="connect-start">${icon('search',17)}${t('Choisir ma destination','Choose a destination','Elegir mi destino')}</button></section>`
@@ -223,7 +242,7 @@ export function connect({stage,current,search,notify,popup,go}){
     }
     function bind(){
       $$('[data-stop]',area).forEach(b=>b.onclick=()=>search(p=>{
-        if(b.dataset.stop==='0'){from=p.id;example=false}
+        if(b.dataset.stop==='0'){from=p.id;example=false;if(letter)letter.from=from}
         else to=p.id
         $('.mirror-route').outerHTML=picture()
         $('#join input').checked=false;bind();valid()
@@ -268,6 +287,12 @@ export function connect({stage,current,search,notify,popup,go}){
         </article>`
       }).join('')}
       <p class="small">${privacy}</p><div class="wrap"><button class="text negative" data-op="erase">${icon('trash-2',17)}${remove}</button></div></div>`
+    if(letter&&(to!=='kyoto'||letter.from&&letter.from!==from)){
+      const notice=document.createElement('p')
+      notice.setAttribute('role','status')
+      notice.textContent=t('Tu as déjà un autre trajet actif. Il reste inchangé. Ta question à Kyoto est toujours dans ton brouillon.', 'A different route is already active. It remains unchanged. Your Kyoto question is still in your draft.', 'Ya hay otra ruta activa. Sigue sin cambios. Tu pregunta para Kioto sigue en tu borrador.')
+      area.prepend(notice)
+    }
     if(!sorted.length){
       writeExample(area,me)
       sharedClock($('#meet-time',area),db[from],db[to],go)

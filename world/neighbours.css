@@ -461,3 +461,43 @@ body[data-view=community] #stage{padding:0}
 #connect-area .mirror-route .origin-map{position:absolute;height:153%;width:auto;right:-5%;top:-27%;color:#95f5d6;z-index:-1;pointer-events:none}
 #connect-area .mirror-route [data-stop="0"]:after{background:linear-gradient(90deg,#02141f8c,transparent 83%,#071321ef)}
 @media(max-width:550px){#connect-area .mirror-route .origin-map{opacity:.55;height:100%;top:0;left:50%;transform:translateX(-50%)}}
+
+/* A question brought back from the day's decisions, held in this tab. */
+.kyoto-return .dispatch-titles{align-items:center}
+.kyoto-return .local-cap{flex-wrap:wrap}
+.kyoto-return .local-cap>span{text-align:right}
+.kyoto-return .kyoto-sheet{gap:15px}
+.kyoto-sheet label{color:var(--red);font-weight:620;letter-spacing:-.02em;font-size:clamp(17px,1.42vw,24px)}
+.kyoto-sheet label svg{display:inline-block;vertical-align:-2px;margin-left:4px}
+.kyoto-sheet #kyoto-question::placeholder{color:#385159;opacity:1}
+.kyoto-return .air-letter .text{color:var(--pen)}
+.kyoto-return .air-letter .text:hover:not(:disabled){color:var(--red)}
+.kyoto-sheet #kyoto-question{
+ display:block;min-width:0;width:100%;margin:0;padding:8px 0;resize:vertical;min-height:110px;
+ border:0;border-bottom:1px solid #18333d52;border-radius:0;background:transparent;color:inherit;
+ font-family:inherit;font-weight:500;font-size:clamp(20px,1.75vw,30px);line-height:1.32;letter-spacing:-.028em;overflow-wrap:anywhere
+}
+.kyoto-sheet #kyoto-question:focus{outline:2px solid var(--red);outline-offset:4px}
+.kyoto-sheet small{display:block;color:#385159;line-height:1.55;font-size:13px}
+.kyoto-sheet .wrap{gap:6px 16px}
+.kyoto-sheet button{font-weight:600;font-size:14px}
+.kyoto-sheet #kyoto-copy{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 15px;border-radius:26px;background:#13373e;color:#fff}
+.kyoto-sheet #kyoto-copy:hover:not(:disabled){background:var(--red);color:white}
+.kyoto-sheet button:disabled{opacity:.55}
+.kyoto-sheet .letter-paging{padding:5px 0 0}
+.kyoto-sheet .letter-paging button{width:auto;border-radius:0;gap:6px;min-height:40px}
+#kyoto-origin{max-width:760px;margin:12px auto;justify-items:start}
+#kyoto-origin h2{margin:0;font:italic 400 clamp(36px,4vw,70px)/1.08 Instrument,Georgia,serif}
+#kyoto-origin p{max-width:58ch;line-height:1.5}
+@media(max-width:720px){
+ .correspondence .kyoto-return{gap:25px}
+ .kyoto-return .dispatch-titles{display:grid;grid-template-columns:minmax(0,1fr);gap:22px;align-items:start}
+ .kyoto-return .dispatch-titles>div{display:contents}
+ .kyoto-return .dispatch-titles>div>span{display:none}
+ .kyoto-return .dispatch-titles h1{margin:0}
+ .kyoto-return .air-letter{grid-row:2}
+ .kyoto-return .mirror-invite{margin:0}
+ .kyoto-return #mirror-from{margin:0;justify-self:start}
+ .kyoto-return .kyoto-sheet{gap:10px;padding-block:19px 10px}
+ .kyoto-return .local-cap>span{max-width:45%;line-height:1.55}
+}

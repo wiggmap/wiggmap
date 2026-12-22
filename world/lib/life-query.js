@@ -1,19 +1,19 @@
 // Deliberately finite local vocabulary. Return the original unrecognized
 // fragments to the author; never send a sentence or infer legal status.
 const patterns=[
-  ['style','family',/\b(?:en famille|famille|avec (?:mes |des |nos |deux |un |\d )?enfants?|with (?:my |our |two |a )?(?:kids|children|child)|family|en familia|familia|con (?:mis |dos |un )?hij[oa]s?)\b/g],
-  ['style','pair',/\b(?:en couple|a deux|couple|with my partner|en pareja|con mi pareja)\b/g],
+  ['style','family',/\b(?:nous avons (?:deux |trois |\d )?enfants|avec (?:ma fille|mon fils|mes ados|(?:mes |nos )?(?:deux|trois|\d) enfants)|with (?:(?:our|my) )?(?:(?:two|three|\d) )?(?:kids|children|daughter|son)|con (?:(?:mis|nuestros?) )?(?:(?:dos|tres|\d) )?(?:hij[oa]s?|ninos?)|en famille|famille|avec (?:mes |des |nos |deux |un |\d )?enfants?|with (?:my |our |two |a )?(?:kids|children|child)|family|en familia|familia|con (?:mis |dos |un )?hij[oa]s?)\b/g],
+  ['style','pair',/\b(?:en couple|a deux|couple|avec (?:ma|mon) (?:copain|copine|mari|femme|conjoint[e]?|partenaire)|with my (?:wife|husband|boyfriend|girlfriend)|con mi (?:novi[oa]|marido|espos[oa])|with my partner|en pareja|con mi pareja)\b/g],
   ['style','single',/\b(?:solo|seul[e]?|alone|sola)\b/g],
   ['style','retire',/\b(?:retrait[e]?e?s?|retraite|retire(?:d|ment)?|jubilad[oa]s?|jubilacion)\b/g],
-  ['goal','remote',/\b(?:teletravail(?:ler|le|lant|leur|leuse)?|travail(?:ler|le)? a distance|remote(?: work(?:er)?)?|work(?:ing)? (?:from home|remotely)|digital nomad|nomade numerique|teletrabaj(?:o|ar)|trabaj(?:o|ar) (?:remoto|a distancia)|nomada digital)\b/g],
+  ['goal','remote',/\b(?:travail(?:ler|le)? (?:en remote|depuis chez moi)|bosse a distance|teletravaillons|trabajo desde casa|teletrabajamos|work(?:ing)? online|teletravail(?:ler|le|lant|leur|leuse)?|travail(?:ler|le)? a distance|remote(?: work(?:er)?)?|work(?:ing)? (?:from home|remotely)|digital nomad|nomade numerique|trabajo en remoto|teletrabaj(?:o|ar)|trabaj(?:o|ar) (?:remoto|a distancia)|nomada digital)\b/g],
   ['goal','study',/\b(?:etudiant[e]?|etudier|etudes|study(?:ing)?|student|estudiante|estudiar)\b/g],
-  ['goal','work',/\b(?:changer (?:de travail|de metier)|(?:trouver|chercher|cherche) un (?:emploi|travail|poste)|(?:de bonnes? )?(?:opportunites?|perspectives?|offres?) (?:professionnelles?|d emploi|de travail)|(?:find|looking for) (?:a job|work)|change jobs|(?:good )?(?:job|career|work|employment|professional) (?:opportunities|prospects)|(?:busco|buscar|encontrar) (?:un )?(?:empleo|trabajo)|cambiar de trabajo|(?:buenas? )?(?:oportunidades|perspectivas|ofertas) (?:profesionales|laborales|de empleo|de trabajo))\b/g],
+  ['goal','work',/\b(?:je veux travailler|je voudrais travailler|je cherche du travail|trouver du travail|looking for employment|i need a job|quiero trabajar|changer (?:de travail|de metier)|(?:trouver|chercher|cherche) un (?:emploi|travail|poste)|(?:de bonnes? )?(?:opportunites?|perspectives?|offres?) (?:professionnelles?|d emploi|de travail)|(?:find|looking for) (?:a job|work)|change jobs|(?:good )?(?:job|career|work|employment|professional) (?:opportunities|prospects)|(?:busco|buscar|encontrar) (?:un )?(?:empleo|trabajo)|cambiar de trabajo|(?:buenas? )?(?:oportunidades|perspectivas|ofertas) (?:profesionales|laborales|de empleo|de trabajo))\b/g],
   ['weight','sea',/\b(?:(?:(?:au |en )?bord de (?:la )?|pres de (?:la )?|proche de (?:la )?|a la )?(?:mer|plage)|littoral|ocean|(?:near (?:the )?|by (?:the )?)?(?:coast|sea|beach)|coastal|(?:cerca del |junto al )?mar|playa|costa)\b/g],
   ['weight','relief',/\b(?:montagnes?|relief|collines?|mountains?|hills?|montanas?|colinas?)\b/g],
   ['weight','air',/\b(?:air pur|air propre|qualite de l air|clean air|air quality|aire limpio|aire puro|calidad del aire)\b/g],
   ['weight','homicide',/\b(?:securite|ville sure|safe(?:ty)?|seguridad|ciudad segura)\b/g],
   ['weight','renewables',/\b(?:energies? renouvelables?|renewable energy|renewables?|energias? renovables?)\b/g],
-  ['weight','net',/\b(?:connexion internet|bonne connexion|internet|wi ?fi|good connection|conectividad|buena conexion)\b/g],
+  ['weight','net',/\b(?:fibre|broadband|banda ancha|connexion internet|bonne connexion|internet|wi ?fi|good connection|conectividad|buena conexion)\b/g],
   ['weight','near',/\b(?:pres de chez moi|proche de chez moi|close to home|near home|cerca de casa)\b/g],
   ['weight','health',/\b(?:sante|assurance maladie|healthcare|health care|salud|sanidad)\b/g],
   ['weight','school',/\b(?:ecoles?|education|school(?:s)?|colegio(?:s)?|educacion|escuela(?:s)?)\b/g],
@@ -40,17 +40,44 @@ const patterns=[
   ['job',null,/\b(?:robotique|robotics|robotica|informatique|software|informatica|tourisme|tourism|turismo|agriculture|agricultura|ingenierie|engineering|ingenieria|finance|finanzas|biotech|architecture|arquitectura|logistique|logistics|logistica|enseignement|teaching|ensenanza)\b/g],
 ]
 const denominations={'€':'EUR',eur:'EUR',euro:'EUR',euros:'EUR',usd:'USD','£':'GBP',gbp:'GBP',chf:'CHF',jpy:'JPY',cad:'CAD'}
-const money=/\b(depenses? actuelles?|je depense|i spend|current spending|gasto actual|gasto|mon budget|budget(?: de| of| is| mensual| mensuel)?|plafond(?: de)?|maximum(?: de)?|max(?: de)?|up to|hasta|presupuesto(?: de)?|avec|with|con)\s*(?:de\s+)?([€£]?)\s*(\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d{1,8})(?:[,.](\d{1,2}))?\s*(€|£|euros?\b|eur\b|usd\b|gbp\b|chf\b|cad\b|jpy\b)?(?:\s*(?:par mois|a month|per month|monthly|al mes|por mes|\/\s*(?:mois|mo|mes)))?/g
-const isCurrent=/^(?:depenses? actuelles?|je depense|i spend|current spending|gasto actual|gasto)$/
-const filler=/\b(?:je|j|veux|voudrais|souhaite|aimerais|vivre|dans|un|une|la|le|les|du|a|et|avec|de|parle|des|ville|i|want|would|like|d like|to|live|in|an|the|and|with|speak|city|quiero|vivir|en|el|y|con|hablo|una|ciudad|me gustaria)\b/g
+const money=/\b(depenses? actuelles?|je depense|i spend|current spending|gasto actual|gasto|mes depenses sont de|j ai un budget de|mon budget(?: mensuel)?(?: est de)?|budget(?: de| of| is| mensual| mensuel)?|plafond(?: de)?|maximum(?: de)?|max(?: de)?|up to|hasta|presupuesto(?: mensual)?(?: es de| de)?|avec|with|con)\s*(?:de\s+)?([€£]?)\s*(\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d{1,8})(?:[,.](\d{1,2}))?\s*(€|£|euros?\b|eur\b|usd\b|gbp\b|chf\b|cad\b|jpy\b)?(?:\s*(?:par mois|a month|per month|monthly|al mes|por mes|\/\s*(?:mois|mo|mes)))?/g
+const isCurrent=/^(?:depenses? actuelles?|je depense|mes depenses sont de|i spend|current spending|gasto actual|gasto)$/
+const filler=/\b(?:je|j|veux|voudrais|souhaite|aimerais|vivre|essayer|tester|passer|visiter|decouvrir|explorer|tenter|journee|une journee|jai|ai|besoin|budget|mon budget|pour|dans|un|une|la|le|les|du|a|et|avec|de|parle|des|ville|i|want|would|like|d like|to|live|have|try|visit|discover|spend a day|need|reliable|in|an|the|and|with|speak|city|quiero|vivir|probar|tengo|visitar|descubrir|pasar un dia|en|el|y|con|hablo|una|ciudad|me gustaria)\b/g
 function negative(text,i){
   const prefix=text.slice(0,i).split(/[,.;!?]|(?:\b(?:mais|but|pero)\b)/).pop()
   return /\b(?:pas|sans|ne|ni|n|aucun|aucune|eviter|sauf|not|never|avoid|except|don t|without|no|sin|evitar)\b/.test(prefix)
 }
 
-export function readLife(raw,currency='EUR'){
+// A daily amount needs a stated unit and interval. A national monthly
+// basket, a salary or a per-person price cannot become spending money.
+const daily=/(?:[¥￥]\s*(\d{1,3}(?:[ \u00a0\u202f,]\d{3})+|\d{1,8})|(\d{1,3}(?:[ \u00a0\u202f,]\d{3})+|\d{1,8})\s*(?:¥|￥|jpy|yens?|yenes))\s*(?:par (?:jour(?:nee)?|24 h)|pour (?:la|une|ma|cette) journee|pour aujourd hui|(?:per|a|each) day|(?:por|al|cada) dia|para (?:el |un )?dia|\/\s*(?:j|jour|day|dia))\b/g
+const dailyLead=/\b(?:budget (?:journalier|quotidien|du jour)|pour (?:la|cette|ma) journee|daily budget|day budget|presupuesto (?:diario|del dia))\s*(?:(?:de|of|is|es de|est de)\s+)?(?:[:=]\s*)?(?:[¥￥]\s*(\d{1,3}(?:[ \u00a0\u202f,]\d{3})+|\d{1,8})|(\d{1,3}(?:[ \u00a0\u202f,]\d{3})+|\d{1,8})\s*(?:¥|￥|jpy|yens?|yenes))(?![a-z\d]|[,.]\d)/g
+const income=/\b(?:gagne|salaire|loyer|revenu|earn|salary|income|rent|gano|salario|sueldo|alquiler|ingresos)\b/
+const foreignPeriod=/^\s*(?:pour (?:une|ma|la|cette) journee|for (?:the|a) day|para (?:el|un) dia|par (?:jour(?:nee)?|semaine|nuit|heure)|(?:per|a) (?:day|week|night|hour)|(?:por|al) (?:dia|semana|noche|hora)|\/\s*(?:jour|day|dia|j|sem|noche|week|night|h))\b/
+const sourceTag=/\b(?:j habite a|je vis a|nous habitons a|je viens de|je pars de|je demenage depuis|i live in|i m based in|i m moving from|i am from|i m from|vivo en|vengo de|salgo de)\s+/g
+const fold=s=>s.replace(/[’']|-(?=[a-zA-Z])/g,' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+
+// Asking about a place is not a statement of the speaker's preferences.
+// Do not turn a visa question into remote work, a tuition question into
+// a preference for national spending, or a language question into fluency.
+// Interrogatives describing actual needs (e.g. "I work from home, where
+// could I live?") still go through the ordinary profile parser.
+function asksForFacts(text){
+  const q=text.trim().replace(/^[¿¡\s]+/,'')
+  const lead=/^(?:comment|combien|pourquoi|ou|quel(?:le)?s?|faut il|peut on|est ce|y a t il|que|dans quel|how|where|why|which|what|is|are|can|should|do|does|would|in which|como|cuant[oa]s?|por que|donde|cual(?:es)?|que|es|hay|puede|se puede|en que)\b/.test(q)
+  if(!lead&&!q.includes('?'))return false
+  if(/\b(?:visa|visado|permis|permiso|residency|taxation|impuestos?|fiscalite|gratuit[e]?s?|gratuit[ao]s?|free schooling)\b/.test(q))return true
+  const personal=/\b(?:je (?:veux|souhaite|cherche|vis|travaille|teletravaille|parle|depense|voudrais)|j (?:ai|aimerais|habite)|nous (?:voulons|cherchons|vivons)|mon budget|ma qualite de vie|i (?:want|need|work|live|am|spend|speak|have)|i m|we (?:want|work|need|live|try)|my budget|my quality of life|quiero|necesito|busco|vivo en|hablo|mi presupuesto|puedo (?:gastar|probar))\b/.test(q)
+  return !personal
+}
+
+export function readLife(raw,currency='EUR',places=[]){
   const source=raw.slice(0,350).normalize('NFC')
-  const text=source.replace(/[’']|-(?=[a-zA-Z])/g,' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+  const text=fold(source)
+  if(asksForFacts(text))return {
+    edits:{},weights:[],languages:[],found:[],leftovers:[],skipped:['question'],
+    clarify:[],origin:null,dayYen:null,kyoto:/\b(?:kyoto|kioto)\b/.test(text),excludeKyoto:false
+  }
   // These fragments invite clarification, never a filter. In particular keep
   // nationality separate from languages spoken, origin and legal rights.
   const background=[
@@ -77,16 +104,46 @@ export function readLife(raw,currency='EUR'){
       clarify.add(kind)
     }
   }
+  let origin=null,kyoto=false,dayYen=null,excludeKyoto=false
+  for(const m of text.matchAll(sourceTag)){
+    if(negative(text,m.index))continue
+    const end=m.index+m[0].length,rest=text.slice(end)
+    const match=places.map(p=>({p,name:[p.name,p.id,...p.aliases||[]].map(fold).find(n=>n&&rest.startsWith(n)&&!/[\w]/.test(rest[n.length]||''))})).filter(v=>v.name).sort((a,b)=>b.name.length-a.name.length)[0]
+    if(!match)continue
+    if(origin&&origin!==match.p.id){skipped.push('origin');origin=null;break}
+    origin=match.p.id
+    mask.fill(true,m.index,end+match.name.length)
+  }
+  for(const m of text.matchAll(/\b(?:kyoto|kioto)\b/g)){
+    if(covered(m.index,m[0].length))continue
+    if(negative(text,m.index)){excludeKyoto=true;continue}
+    kyoto=true
+    mask.fill(true,m.index,m.index+m[0].length)
+  }
+  for(const m of [...text.matchAll(daily),...text.matchAll(dailyLead)]){
+    if(covered(m.index,m[0].length))continue
+    const before=text.slice(0,m.index),clause=before.split(/[,;.!?]/).pop()
+    if(/[\d.,+-]$/.test(before)||negative(text,m.index)||income.test(clause)||/^\s*(?:de salaire|de loyer|rent|salary|de salario|de alquiler|par personne|per person|por persona)\b/.test(text.slice(m.index+m[0].length)))continue
+    const amount=Number((m[1]||m[2]).replace(/[\s,]/g,''))
+    if(amount>0&&amount<=99999999){
+      if(dayYen!==null&&amount!==dayYen){dayYen=null;skipped.push('daily');break}
+      dayYen=amount
+      mask.fill(true,m.index,m.index+m[0].length)
+    }
+  }
   for(const match of text.matchAll(money)){
     const [whole,kind,before,integer,fraction,after]=match
     const unit=denominations[before||after]
     const end=match.index+whole.length
     const next=text.slice(end)
-    if(!unit||before&&after||negative(text,match.index)||/^\s*(?:\d|[.,]\d|(?:par an|annuel|per year|annual|al ano|anual|a year|\/(?:an|year)|de loyer|de salaire|income|salary|rent|alquiler|de ingresos|de sueldo)\b)/.test(next))continue
+    if(!unit||before&&after||negative(text,match.index)||covered(match.index,whole.length)||foreignPeriod.test(next)||/^\s*(?:\d|[.,]\d|(?:par an|annuel|per year|annual|al ano|anual|a year|\/(?:an|year)|de loyer|de salaire|income|salary|rent|de alquiler|alquiler|de ingresos|de sueldo)\b)/.test(next))continue
     if(unit!==currency){skipped.push('currency');continue}
     const value=Number(integer.replace(/\s/g,'')+'.'+(fraction||'0'))
     const key=isCurrent.test(kind)?'budget':'max'
-    if(value>0&&value<=99999999&&edits[key]===undefined)use(match,key,value)
+    if(value>0&&value<=99999999){
+      if(edits[key]!==undefined&&edits[key]!==value){delete edits[key];skipped.push('money')}
+      else if(!skipped.includes('money'))use(match,key,value)
+    }
   }
   for(const m of text.matchAll(/\b(hiver|winter|invierno|ete|summer|verano)\s*(?:a|de|at|at least|under|max|min|maximum|minimum|>=|<=|≥|≤)?\s*(-?\d{1,2})\s*°\s*c\b/g)){
     const key=/^(hiver|winter|invierno)$/.test(m[1])?'cold':'hot'
@@ -99,8 +156,15 @@ export function readLife(raw,currency='EUR'){
     for(const m of text.matchAll(pattern)){
       if(covered(m.index,m[0].length)||negative(text,m.index))continue
       if(type==='style'&&m[0]==='solo'&&/\b(?:quiero|busco|hablo)\b/.test(text))continue
-      if(!['lang','weight'].includes(type)&&edits[type]!==undefined)continue
-      if(type==='lang'&&/\b(?:je suis|i am|i m|soy)\s*$/.test(text.slice(0,m.index)))continue
+      if(!['lang','weight'].includes(type)&&edits[type]!==undefined){
+        if((type==='goal'||type==='style')&&edits[type]!==value&&!skipped.includes(type))skipped.push(type)
+        continue
+      }
+      if(type==='lang'){
+        const before=text.slice(0,m.index),after=text.slice(m.index+m[0].length)
+        // Cuisine, nationality, a course or an intended skill are not fluency.
+        if(/\b(?:je suis|i am|i m|soy|apprendre|apprends|etudier|learn|learning|study|aprendo|aprender|estudiar|cours d|restaurant|repas|jardin|marche|barrio|restaurante)\s*(?:le |l |el |du )?$/.test(before)||/^\s*(?:food|cuisine|meal|culture|restaurant|gardens?|market|architecture|class|lessons?)\b/.test(after))continue
+      }
       use(m,type,type==='job'?source.slice(m.index,m.index+m[0].length):value)
     }
   }
@@ -116,5 +180,16 @@ export function readLife(raw,currency='EUR'){
     }
     start=i+1
   }
-  return {edits,weights:[...weights],languages:[...languages],found,leftovers,skipped,clarify:[...clarify]}
+  return {edits,weights:[...weights],languages:[...languages],found,leftovers,skipped,clarify:[...clarify],origin,dayYen,kyoto,excludeKyoto}
+}
+
+// A detail is not necessarily a criterion. A place name, a salary, a
+// passport, or one spending cap cannot establish a ranking on its own.
+export function queryIssue({edits,skipped,weights,languages,clarify}){
+  if(skipped.length)return skipped[0]
+  if(weights.length||languages.length||edits.relative||edits.cold!=null||edits.hot!=null||edits.comfort||edits.job||edits.goal==='remote'||edits.goal==='study'||edits.budget&&edits.max)return null
+  if(edits.budget||edits.max)return 'budget'
+  if(clarify.includes('quality'))return 'quality'
+  if(edits.goal==='work')return 'work'
+  return 'unknown'
 }

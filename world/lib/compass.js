@@ -9,6 +9,7 @@ import {field} from './result-map.js'
 import {together,togetherTitle,street,walk} from './together.js'
 import {intention} from './direction.js'
 import {prompt,attachSearch} from './life-search.js'
+import {recordKyotoMatch,forgetMatchAmounts,kyotoInvitation} from './match-kyoto.js'
 const calcs=new Map()
 const h=m=>Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')
 function times(zone){
@@ -76,7 +77,7 @@ const relativeOptions={
   less:t('Prix < pays de départ','Prices < home country','Precios < país de origen')
 }
 const settings={relative:'',goal:'explore',langs:[lang],job:'',budget:'',max:'',cold:5,hot:30,call:18,scope:'all',allow:[],required:false,allCalls:false,light:8,weight:{}}
-export function clearMatchBudget(){settings.budget='';settings.max=''}
+export function clearMatchBudget(){settings.budget='';settings.max='';forgetMatchAmounts()}
 const option=(values,sel)=>Object.entries(values).map(([v,text])=>`<option value="${v}" ${v===sel?'selected':''}>${text}</option>`).join('')
 const tiers=[t('Ignorer','Ignore','Omitir'),t('Bonus','Bonus','Extra'),t('Souhait','Preference','Preferencia'),t('Important','Important','Importante'),t('Prioritaire','Top priority','Prioritario')]
 const proof=t('On regarde tes priorités de la plus forte à la plus faible. À chaque niveau, on retient d’abord le plus de critères confirmés, puis le moins de désaccords. Les inconnues restent ouvertes. À égalité, la ville la plus proche passe devant. Modifie les priorités proposées pour ton projet et ton foyer.',
@@ -90,7 +91,7 @@ const method=t('Budget actuel × rapport des niveaux de prix nationaux (PPA de c
  'Current spending × relative national price levels (household PPP / official exchange rate, World Bank 2024). This cannot predict local rent. National percentages describe context, not a particular school, insurance policy or internet speed. The job signal uses text in the national guide.',
  'Gasto actual × relación entre niveles de precios nacionales (PPA de consumo / tipo de cambio oficial, Banco Mundial 2024). No predice el alquiler local. Los porcentajes nacionales describen un contexto, no una escuela, seguro o velocidad de conexión. El criterio laboral busca palabras en la guía nacional.')
 function baseWeight(key){
-  if(settings.searching&&['climate','light','language'].includes(key))return 0
+  if(settings.searching&&['climate','light','language','call','near'].includes(key))return 0
   if(key==='net'&&settings.goal==='remote'||key==='school'&&(settings.goal==='study'||plan.style==='family')||key==='health'&&(plan.style==='retire'||settings.goal==='retire')||key==='job'&&settings.goal==='work')return 4
   if(['net','health','school','sea','relief','air','renewables','homicide'].includes(key))return 0
   if(key==='call'||key==='near')return plan.style==='family'?2:0
@@ -172,7 +173,7 @@ export async function compass({stage,search,go,popup,notify,phrase=''}){
   const langOptions=languages.map(l=>`<button class="chip" data-speech="${l}" aria-pressed="${s.langs.includes(l)}">${esc(language(l))}</button>`).join('')
   holder.innerHTML=`<section class="page-heading match-lead"><div class="match-question"><div class="eyebrow">WiggMatch</div>
     <h1>${t('Où poser <em>tes valises ?</em>','Where could you <em>feel at home?</em>','¿Dónde te sentirías <em>en casa?</em>')}</h1>
-    ${prompt()}</div><div id="city-field"></div></section>
+    ${prompt()}</div><div id="match-focus"><div id="try-panel"></div><div id="city-field"></div><button id="panel-switch" class="text" hidden></button></div></section>
     <div id="life-receipt" role="status"></div>
     <div class="life-layout matchmaking">
     <aside class="surface stack" id="calculator" tabindex="-1">
@@ -319,6 +320,30 @@ export async function compass({stage,search,go,popup,notify,phrase=''}){
         <small>${key==='lower'?priceIndex(ratio)+' vs '+esc(parent(base).name):numeric(km,0)+' km · '+esc(base.name)}</small></span>${icon('arrow-up-right',19)}</button>`).join('')}</div>
       ${routes.some(x=>x.key==='lower')?`<small>${note}</small>`:''}</section>`
   }
+  const switcher=$('#panel-switch'),panel=$('#try-panel'),map=$('#city-field')
+  let seeMap=false
+  function switchPanel(){
+    const canTry=!!panel.firstElementChild
+    switcher.hidden=!canTry
+    panel.hidden=canTry&&seeMap
+    map.hidden=canTry&&!seeMap
+    switcher.innerHTML=map.hidden?`${icon('map',16)} ${t('Voir la carte des résultats','Show results map','Ver mapa de resultados')}`:
+      `${icon('arrow-left',16)} ${t('Revenir à Kyoto','Return to Kyoto','Volver a Kioto')}`
+  }
+  switcher.onclick=()=>{seeMap=!seeMap;switchPanel()}
+  const focus=$('#match-focus'),layout=$('.matchmaking')
+  function pause(){
+    // An unanswered query has no score, no map, no stale result, even after
+    // an earlier successful submission. Leave the text available for edits.
+    focus.hidden=true
+    layout.hidden=true
+    holder.classList.add('match-wait')
+    $('#matches').replaceChildren()
+    $('#forks').replaceChildren()
+    panel.replaceChildren()
+    drawField([],base)
+    $('#match-count').textContent=''
+  }
   function display(next='',inspect=''){
     const home=base,dates=s.allCalls||(s.weight.call??baseWeight('call'))?sundays(home.zone,s.call):[]
     $('#origin').innerHTML=labels.base+' · '+esc(home.name)+icon('chevron-down',17)
@@ -331,7 +356,43 @@ export async function compass({stage,search,go,popup,notify,phrase=''}){
       const el=$('#life-receipt [data-adjust='+k+']')
       if(el)el.firstChild.textContent=text+' '
     }
-    const baseline=cities.filter(p=>p!==home&&(!s.abroad||parent(p)!==parent(home))).map(p=>evaluate(p,dates,home)).filter(Boolean).sort(compareFits)
+    const baseline=cities.filter(p=>p!==home&&!(s.excludeKyoto&&p.id==='kyoto')&&(!s.abroad||parent(p)!==parent(home))).map(p=>evaluate(p,dates,home)).filter(Boolean).sort(compareFits)
+    focus.hidden=false
+    layout.hidden=false
+    holder.classList.remove('match-wait')
+    if(s.searching&&(!baseline.length||baseline.some(v=>!v.lines.length)||baseline.every(v=>v.lines.every(l=>l.ok===null)))){
+      pause()
+      // Keep advanced filters reachable if someone manually disabled the
+      // last active preference, or their own restrictions excluded everyone.
+      layout.hidden=false
+      $('#match-count').textContent=t('Aucun critère comparable. Ajuste tes choix.','No comparable criteria. Adjust your filters.','Sin criterios comparables. Ajusta tus filtros.')
+      $('#jump-results').textContent=labels.weights
+      if($('#life-conclusion'))$('#life-conclusion').textContent=$('#match-count').textContent
+      return
+    }
+    const candidate=baseline.find(r=>r.p.id==='kyoto')
+    // A national proxy can sort broad possibilities but cannot prove a
+    // service is available at a particular address in the scene.
+    const national=new Set(['health','homicide','school','air','renewables','net','language','job','cost'])
+    const evidence=({key,ok,detail,source})=>{
+      const country=national.has(key)
+      const area=country?parent(candidate.p).name+' · '+t('pays','country','país')+' · ':''
+      const note=key==='net'?t('Demande un test de débit dans la pièce où tu travaillerais.','Ask for a speed test in the room where you would work.','Pide una prueba de velocidad en la habitación donde trabajarías.'):
+        country?t('Repère national','National reference','Referencia nacional')+' · '+detail:detail
+      return {key,ok:country?null:ok,detail:note,source:area+source,
+        label:key==='net'?t('Wi-Fi du logement','Home internet','Internet en casa'):criterion[key]}
+    }
+    const snapshot={
+      origin:s.userOrigin||home.id!=='paris'?home.id:null,goal:s.goal,style:plan.style,
+      currency:plan.currency,max:+s.max||null,budget:+s.budget||null,dayYen:s.dayYen||null,
+      blocked:!candidate,criteria:(candidate?.lines||[]).map(evidence)
+    }
+    panel.innerHTML=s.searching?kyotoInvitation(snapshot,s.selectedKyoto):''
+    if($('#try-kyoto'))$('#try-kyoto').onclick=()=>{
+      if(!recordKyotoMatch(snapshot))notify(t('Profil conservé dans cet onglet seulement.','Profile kept only in this tab.','Perfil guardado solo en esta pestaña.'))
+      go('place','kyoto')
+    }
+    switchPanel()
     const choices=pivots(baseline)
     const active=choices.find(c=>c.key===decisive)
     if(!active)decisive=''
@@ -339,7 +400,7 @@ export async function compass({stage,search,go,popup,notify,phrase=''}){
     const perfect=all.filter(row=>row.lines.length&&row.lines.every(x=>x.ok===true))
     const conclusion=$('#life-conclusion')
     if(conclusion)conclusion.textContent=all[0]?.lines.length?
-      t(`Critères mesurables remplis · ${perfect.length} sur ${all.length}`,`All measurable criteria met · ${perfect.length} of ${all.length}`,`Criterios medibles cumplidos · ${perfect.length} de ${all.length}`):
+      t(`Villes qui passent tous les filtres · ${perfect.length} sur ${all.length}`,`Cities meeting all filters · ${perfect.length} of ${all.length}`,`Ciudades que cumplen todos los filtros · ${perfect.length} de ${all.length}`):
       t('Aucune comparaison possible avec ces critères','No comparison available for these criteria','No hay comparación posible con estos criterios')
     const groups=alternatives(all)
     const options=new Map([['',all],['ok',perfect],...groups])
@@ -410,6 +471,8 @@ export async function compass({stage,search,go,popup,notify,phrase=''}){
         ${other!==p?`<button class="text" data-vs="${p.id}">${icon('scale',16)}${t('Comparer avec','Compare with','Comparar con')} ${esc(other.name)}</button>`:''}</div>
         </div></article>${overview?pathsAcross(subset,p.id):''}${overview&&!fork&&!picked&&all.length>1?pivotPanel(choices,active,baseline):''}`
     }).join('')||`<p class="surface">${t('Aucun résultat. Vérifie le périmètre, le métier et tes priorités.','No results. Check scope, sector and priorities.','Sin resultados. Revisa el ámbito, el sector y tus prioridades.')}</p>`
+    const openKyoto=$('#matches [data-open=kyoto]')
+    if(openKyoto&&s.searching)openKyoto.addEventListener('click',()=>recordKyotoMatch(snapshot))
     $$('[data-path]').forEach(b=>b.onclick=()=>{
       const id=b.dataset.path
       display(fork,id)
@@ -470,7 +533,7 @@ export async function compass({stage,search,go,popup,notify,phrase=''}){
     display()
   }
   $('#life').onclick=()=>go('compare',plan.origin)
-  $('#origin').onclick=()=>search(p=>{base=p;plan.origin=p.id;display()},{title:labels.base,pool:cities})
+  $('#origin').onclick=()=>search(p=>{base=p;plan.origin=p.id;s.userOrigin=true;display()},{title:labels.base,pool:cities})
   $('#tune').onclick=()=>{$('#priorities').open=true;jump('#priorities summary')}
   $('#relative').onchange=e=>{s.relative=e.target.value;display()}
   $('#goal').onchange=e=>{s.goal=e.target.value;weights();display()}
@@ -500,7 +563,9 @@ export async function compass({stage,search,go,popup,notify,phrase=''}){
     if($('#out-'+k))$('#out-'+k).textContent=s[k]
     display()
   }
-  attachSearch({s,criterion,labels,purposes,adjust,relativeOptions,sync(){
+  attachSearch({s,criterion,labels,purposes,adjust,relativeOptions,pause,sync(){
+    seeMap=false
+    if(db[plan.origin]?.zone)base=db[plan.origin]
     previousCold=null;decisive='';preview='';limit=batch
     for(const k of ['cold','hot','budget','max','goal','relative']){
       $('#'+k).value=s[k]
@@ -512,7 +577,8 @@ export async function compass({stage,search,go,popup,notify,phrase=''}){
     $$('[data-speech]').forEach(el=>el.ariaPressed=String(s.langs.includes(el.dataset.speech)))
     weights();display()
   }})
-  weights();allowances();display()
+  weights();allowances()
+  if(!phrase)display()
   if(phrase){
     const words=$('#life-words',holder)
     words.value=phrase
