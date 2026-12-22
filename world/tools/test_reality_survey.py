@@ -1,6 +1,6 @@
 """Offline sampling tests. No provider traffic or writes under the site."""
 import argparse
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from copy import deepcopy
 import importlib.util
 from io import StringIO
@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 from uuid import UUID
 
 from PIL import Image
@@ -119,6 +119,80 @@ class Planning(unittest.TestCase):
             get.assert_not_called()
             survey.search([0,0,.01,.01])
             self.assertEqual(get.call_args.kwargs['filter'], 'field_of_view=360')
+
+    def test_collection_ranges_fetch_each_page_once(self):
+        ranges = [dict(collection=uid(101),first=3,last=3),
+                  dict(collection=uid(102),first=4,last=5),
+                  dict(collection=uid(101),first=1,last=1)]
+        pages = [dict(features=list(reversed(self.items[:3]))),dict(features=self.items[3:])]
+        with patch.object(survey.builder,'download',side_effect=pages) as get:
+            data = survey.search_ranges(ranges)
+            self.assertEqual([x['id'] for x in data], [uid(i) for i in [1,3,4,5]])
+            self.assertEqual(get.call_args_list, [
+                call(f'https://api.panoramax.xyz/api/collections/{uid(seq)}/items',limit=1000)
+                for seq in [101,102]])
+        # A hole between explicitly separate ranges must not become an edge.
+        self.assertEqual(sorted(s['count'] for s in survey.scan(data)['sections']), [1,1,2])
+
+    def test_bad_ranges_rejected_before_fetch(self):
+        r = dict(collection=uid(101),first=1,last=3)
+        invalid = [None, [], [None], [{}], [dict(r,collection='../private')], [dict(r,first=0)],
+                   [dict(r,first=True)], [dict(r,last=3.0)], [dict(r,first=4)], [dict(r,last=1001)],
+                   [dict(r,last=601)], [r,dict(r,first=3,last=5)],
+                   [r,dict(r,collection=uid(102),last=598)],
+                   [dict(r,collection=uid(i)) for i in range(7)]]
+        with patch.object(survey.builder,'download') as get:
+            for ranges in invalid:
+                with self.subTest(ranges=ranges), self.assertRaises(ValueError):
+                    survey.search_ranges(ranges)
+            get.assert_not_called()
+
+    def test_incomplete_or_conflicting_collection(self):
+        a,b,c = self.items[:3]
+        r = dict(collection=uid(101),first=1,last=3)
+        invalid = [[a,c], [a,b,b,c], [a,dict(b,id=a['id']),c], [a,self.items[3],c],
+                   [a,dict(b,properties={'geovisio:rank_in_collection':2.0}),c], [a]*1001]
+        for page in invalid:
+            with patch.object(survey.builder,'download',return_value=dict(features=page)), self.assertRaises(ValueError):
+                survey.search_ranges([r])
+
+    def test_ranges_plan_and_download_status_gate(self):
+        recipe = dict(self.recipe, ranges=[dict(collection=uid(101),first=1,last=3)],
+                      sections=[dict(self.report['sections'][0],keep=[uid(1),uid(3)])],junctions=[])
+        with tempfile.TemporaryDirectory() as work, redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+            book = Path(work)/'recipe.json'
+            survey.save(book, recipe)
+            out = Path(work)/'sample'
+            base = ['--recipe',str(book),'--out',str(out)]
+            images = ['--download','--fetch-map','--reviewed-rights-and-privacy']
+            page = dict(features=self.items[:3])
+            with patch.object(survey.builder,'download',return_value=page) as get, \
+                    patch.object(survey,'stage',return_value={}) as stage:
+                for options in [['--input',str(book),*images], ['--ranges',*images[:-1]],
+                                ['--ranges','--boxes',*images]]:
+                    with patch('sys.argv',['survey','stage',*base,*options]), self.assertRaises(SystemExit):
+                        survey.main()
+                get.assert_not_called()
+                for change in [{'geovisio:status':'uploading'}, {'geovisio:visibility':'private'},
+                               {'license':'CC-BY-NC-4.0'}, {'geovisio:producer':''}]:
+                    modified = deepcopy(page)
+                    modified['features'][1]['properties'].update(change)
+                    get.return_value = modified
+                    with patch('sys.argv',['survey','stage',*base,'--ranges',*images]), \
+                            self.assertRaisesRegex(ValueError, 'Ineligible collection items'):
+                        survey.main()
+                stage.assert_not_called()
+                self.assertFalse(out.exists())
+                get.return_value = page
+                with patch('sys.argv',['survey','stage',*base,'--ranges',*images]):
+                    survey.main()
+                stage.assert_called_once()
+                with patch('sys.argv',['survey','plan',*base,'--ranges']):
+                    survey.main()
+                planned = survey.read(out)
+                self.assertEqual(planned['publication'],'blocked')
+                self.assertEqual([n['rank'] for n in planned['nodes']], [1,3])
+                self.assertEqual(planned, stage.call_args.args[0])
 
     def test_real_choice_requires_explicit_review(self):
         self.assertEqual([s['count'] for s in self.report['sections']], [3,2])

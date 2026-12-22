@@ -96,19 +96,222 @@ export const catalogue={
       "13-16": 271,
       "16-13": 91,
       "16-17": 237,
-      "17-16": 57
+      "17-16": 57,
+      "0-84": 9,
+      "84-0": 196,
+      "0-83": 205,
+      "83-0": 23,
+      "0-22": 289,
+      "22-0": 109,
+      "0-1": 107,
+      "1-0": 287,
+      "92-99": 114,
+      "99-92": 285,
+      "92-100": 265,
+      "100-92": 116,
+      "79-119": 292,
+      "119-79": 112,
+      "115-105": 24,
+      "105-115": 204,
+      "3-70": 207,
+      "70-3": 343,
+      "105-106": 22,
+      "106-105": 218,
+      "106-107": 12,
+      "107-106": 204
     },
+    "district": "marais",
+    "landmarks": {
+      "0": "Turenne",
+      "105": "Marché Sainte-Catherine",
+      "46": "Archives nationales",
+      "16": "Square Louis-XIII",
+      "92": "Saint-Gilles",
+      "59": "Maison de Victor Hugo",
+      "104": "Parc Royal",
+      "75": "Hôtel de Sully",
+      "74": "Pas de la Mule",
+      "49": "Rambuteau",
+      "3": "Square · Ouest",
+      "8": "Pas de la Mule",
+      "13": "Square · Est",
+      "79": "Jarente",
+      "2": "Place des Vosges",
+      "115": "Ormesson",
+      "56": "Rue de Birague",
+      "27": "Musée Carnavalet",
+      "30": "Hôtel Lamoignon",
+      "35": "Jardin Migneret",
+      "47": "Rambuteau · 75"
+    },
+    "roads": [
+      [
+        "Place des Vosges",
+        [
+          [
+            1,
+            8
+          ],
+          [
+            11,
+            15
+          ],
+          [
+            50,
+            61
+          ]
+        ]
+      ],
+      [
+        "Square Louis-XIII",
+        [
+          [
+            16,
+            21
+          ],
+          [
+            62,
+            70
+          ]
+        ]
+      ],
+      [
+        "Rue des Francs-Bourgeois",
+        [
+          [
+            22,
+            46
+          ]
+        ]
+      ],
+      [
+        "Rue Rambuteau",
+        [
+          [
+            47,
+            49
+          ]
+        ]
+      ],
+      [
+        "Rue du Pas de la Mule",
+        [
+          [
+            9,
+            10
+          ],
+          [
+            71,
+            74
+          ]
+        ]
+      ],
+      [
+        "Rue de Turenne",
+        [
+          [
+            0,
+            0
+          ],
+          [
+            75,
+            94
+          ]
+        ]
+      ],
+      [
+        "Rue Saint-Gilles",
+        [
+          [
+            95,
+            99
+          ]
+        ]
+      ],
+      [
+        "Rue Michel Blanc",
+        [
+          [
+            100,
+            101
+          ]
+        ]
+      ],
+      [
+        "Rue du Parc Royal",
+        [
+          [
+            102,
+            104
+          ]
+        ]
+      ],
+      [
+        "Place du Marché Sainte-Catherine",
+        [
+          [
+            105,
+            106
+          ]
+        ]
+      ],
+      [
+        "Rue de Jarente",
+        [
+          [
+            107,
+            109
+          ],
+          [
+            119,
+            119
+          ]
+        ]
+      ],
+      [
+        "Rue Madame de Sévigné",
+        [
+          [
+            110,
+            111
+          ]
+        ]
+      ],
+      [
+        "Rue d’Ormesson",
+        [
+          [
+            112,
+            115
+          ]
+        ]
+      ],
+      [
+        "Rue Necker",
+        [
+          [
+            116,
+            118
+          ]
+        ]
+      ]
+    ],
     "city": "paris",
     "country": "france",
     "area": "Place des Vosges · Le Marais",
-    "count": 22,
+    "count": 120,
     "start": 2,
     "forks": [
+      0,
       2,
+      3,
       8,
-      13
+      13,
+      79,
+      92,
+      115
     ],
-    "loop": false,
+    "loop": true,
     "credit": "benoitdd",
     "source": "https://api.panoramax.xyz/api/collections/fb880ec0-ff78-4a8f-b000-42218c0bf7f7/items/a3140e8d-4079-47c2-90f5-b2a1fb070797",
     "date": "2025-06-09",

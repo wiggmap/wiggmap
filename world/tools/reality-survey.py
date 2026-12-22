@@ -29,6 +29,7 @@ RIGHTS = 'https://creativecommons.org/licenses/by-sa/4.0/'
 ORIGINS = ('https://panoramax.openstreetmap.fr', 'https://panoramax.osm.tw')
 CATALOGUE = 'https://api.panoramax.xyz'
 SAMPLE_LIMIT = 600
+COLLECTION_PAGE = 1000
 FORK_LIMIT = 25  # metres, for review only
 
 
@@ -71,6 +72,48 @@ def distance(a, b):
 def uuid(value):
     require(isinstance(value, str) and str(UUID(value)) == value, 'Invalid Panoramax ID')
     return value
+
+
+def search_ranges(ranges):
+    """Fetch one live STAC page per collection, preserving every requested intermediate rank."""
+    require(isinstance(ranges, list) and 1 <= len(ranges) <= SAMPLE_LIMIT, 'Expected rank ranges')
+    requested = {}
+    for section in ranges:
+        require(isinstance(section, dict) and set(section) == {'collection','first','last'},
+                'Expected collection, first and last')
+        collection = uuid(section['collection'])
+        first, last = section['first'], section['last']
+        require(type(first) is type(last) is int and 1 <= first <= last <= COLLECTION_PAGE,
+                'Expected inclusive integer ranks in 1..1000')
+        wanted = requested.setdefault(collection, set())
+        require(len(requested) <= 6, 'Provide at most six collections')
+        ranks = range(first, last+1)
+        require(wanted.isdisjoint(ranks), 'Overlapping rank ranges')
+        wanted.update(ranks)
+        require(sum(map(len, requested.values())) <= SAMPLE_LIMIT, 'Expected up to 600 selected ranks')
+
+    selected, seen = [], set()
+    for collection, wanted in requested.items():
+        url = f'{CATALOGUE}/api/collections/{collection}/items'
+        page = builder.download(url, limit=COLLECTION_PAGE)
+        require(isinstance(page, dict) and isinstance(page.get('features'), list)
+                and len(page['features']) <= COLLECTION_PAGE, 'Invalid collection page')
+        rows = {}
+        for feature in page['features']:
+            require(isinstance(feature, dict) and feature.get('collection') == collection
+                    and isinstance(feature.get('properties'), dict), 'Unexpected collection item')
+            rank = feature['properties'].get('geovisio:rank_in_collection')
+            require(type(rank) is int and rank >= 0, 'Invalid collection rank')
+            if rank not in wanted:
+                continue
+            uid = uuid(feature['id'])
+            require(rank not in rows and uid not in seen, 'Duplicate selected rank or photo ID')
+            rows[rank] = feature
+            seen.add(uid)
+        missing = sorted(wanted - rows.keys())
+        require(not missing, f'Incomplete collection {collection}, missing ranks {missing[:10]}')
+        selected.extend(rows[rank] for rank in sorted(wanted))
+    return selected
 
 
 def image_urls(uid):
@@ -407,6 +450,7 @@ def main():
             source = command.add_mutually_exclusive_group(required=True)
             source.add_argument('--input', type=Path, nargs='+')
             source.add_argument('--boxes', action='store_true', help='Request the small areas pinned in the recipe')
+            source.add_argument('--ranges', action='store_true', help='Fetch inclusive collection ranks from the recipe')
             command.add_argument('--recipe', required=True, type=Path)
         if name == 'plan':
             command.add_argument('--compare', type=Path, help='Verify against a previously prepared data.json')
@@ -422,8 +466,8 @@ def main():
     if args.operation == 'stage':
         if not args.reviewed_rights_and_privacy:
             parser.error('Staging requires --reviewed-rights-and-privacy')
-        if args.download and not args.boxes:
-            parser.error('Use --boxes to check current Panoramax status before download')
+        if args.download and not (args.boxes or args.ranges):
+            parser.error('Use --boxes or --ranges to check current Panoramax status before download')
     start = monotonic()
     private(args.out)
     recipe = read(args.recipe) if args.operation != 'scan' else None
@@ -433,6 +477,8 @@ def main():
             src = read(path)
             payload.extend(src['features'] if isinstance(src, dict) else src)
             require(len(payload) <= SAMPLE_LIMIT, 'Split large surveys into neighbourhoods')
+    elif recipe is not None and args.ranges:
+        payload = search_ranges(recipe['ranges'])
     elif recipe is not None:
         boxes = recipe['boxes']
         require(1 <= len(boxes) <= 6, 'Provide one to six district boxes')
@@ -442,6 +488,9 @@ def main():
     else:
         payload = search(args.bbox)
     report = scan(payload, read(args.pois) if getattr(args, 'pois', None) else [])
+    if recipe is not None and args.ranges:
+        # A failed check anywhere in a requested range, even outside "keep", requires review.
+        require(not report['rejected'], f'Ineligible collection items: {report["rejected"][:3]}')
     metrics = {}
     if args.operation == 'scan':
         if args.bbox:

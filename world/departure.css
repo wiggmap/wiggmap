@@ -462,3 +462,47 @@ html:lang(es) .departure[data-scale=orbit] .opening h1 em{font-size:1.32em}
  .archive-line small{margin-left:auto}
  .archive-line button{border-bottom:1px solid var(--hair)}
 }
+
+/* Saved street photographs use the heading in the visitor’s notebook. */
+.result-walk .result small svg{display:inline;vertical-align:-2px;margin-right:5px;color:var(--mint)}
+.atlas-gates>.pill{display:inline-flex;align-items:center;vertical-align:middle;min-height:44px;max-width:100%;gap:8px;line-height:1.26;white-space:normal;margin-bottom:8px}
+.atlas-gates .frame-return{min-height:44px;display:flex;color:var(--mint);margin-bottom:8px}
+.atlas-gates .frame-return:hover{color:white}
+#photo-book{border-block:1px solid var(--hair);padding:19px 0 25px;min-width:0}
+#photo-book header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+#photo-book header .flex{width:min(100%,476px);gap:8px;min-width:0}
+#photo-book :is(.frame-spread,.frame-spread>div){min-width:0}
+#photo-book select{border-radius:8px;padding:10px;font-size:15px;min-height:44px}
+.frame-spread{display:grid;grid-template-columns:1.55fr 1fr;gap:clamp(20px,4vw,82px);align-items:center}
+.frame-photo{display:block;position:relative;background:var(--panel);border-radius:10px;overflow:hidden}
+.frame-lens{aspect-ratio:1.84;display:grid;place-items:center}
+.frame-lens canvas{position:absolute;inset:0;display:block;width:100%;height:100%}
+.frame-caption{position:absolute;bottom:15px;left:15px;display:flex;align-items:center;gap:9px;font-weight:550;font-size:14px;background:#041424d9;color:white;border:1px solid #fff4;padding:11px 16px;border-radius:28px;transition:background .22s}
+.frame-photo:hover .frame-caption{background:var(--mint);color:var(--ink)}
+.frame-credit{font-size:12px;display:block;margin-top:8px;line-height:1.65}
+.frame-credit a{text-underline-offset:2px;text-decoration:underline}
+.frame-notes h2{font-size:clamp(40px,4.2vw,72px);letter-spacing:-.06em;font-weight:480;margin:12px 0 6px}
+.frame-notes h2 svg{display:inline;color:var(--mint);vertical-align:top}
+.frame-notes p{font-size:clamp(16px,1.3vw,22px)}
+.frame-tools{display:flex;gap:0 20px;align-items:center;flex-wrap:wrap;padding:9px 0 12px}
+.frame-tools .text{min-height:40px;color:white}
+.frame-tools .text:hover,.frame-tools svg{color:var(--mint)}
+.frame-budget{border-top:1px solid var(--hair);padding-top:15px}
+.frame-budget .flex{gap:9px;margin-top:10px}
+.frame-budget a{display:inline-flex;align-items:center;gap:8px;padding:10px 15px}
+@media(max-width:1000px){
+  .frame-spread{grid-template-columns:1.2fr 1fr}
+  .frame-tools{gap:0 13px}
+}
+@media(max-width:760px){
+  .frame-spread{grid-template-columns:minmax(0,1fr)}
+  .frame-caption{bottom:9px;left:9px;padding:9px 13px}
+  #photo-book header .flex{width:100%}
+  .frame-tools{padding-block:3px 7px}
+  .frame-tools .text{font-size:13px;gap:5px;min-height:44px}
+  .frame-notes h2{font-size:35px;margin:6px 0 2px}
+}
+@media(max-width:380px){
+  .frame-budget a{padding:10px 12px;font-size:14px}
+  .frame-budget a svg,.street-actions #open-reality svg:last-child{display:none}
+}

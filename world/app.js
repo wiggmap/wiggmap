@@ -1,4 +1,4 @@
-import {photoJournal} from './lib/reality-journal.js'
+import {frames,photoJournal} from './lib/reality-journal.js'
 import {departure} from './lib/departure.js'
 import {studies,studioURL} from './lib/cinema-catalog.js'
 import {photoFlights} from './lib/street-entry.js'
@@ -64,22 +64,30 @@ modal.addEventListener('click',e=>{
   const b=modal.getBoundingClientRect()
   if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)modal.close()
 })
-function walkResult({id}){
+function walkResult({id,kept,stop}){
   const r=tracks[id]
   const detail=r.forks.length?t('Avec embranchement','Branching route','Con bifurcación'):r.loop?t('Boucle','Loop','Circuito'):t('Parcours linéaire','Linear route','Ruta lineal')
   return `<article class="result-walk">
-    <a class="result" href="${esc(realityURL(r.city,lang,id))}" data-walk="${esc(id)}">
+    <a class="result" href="${esc(realityURL(r.city,lang,id)+(stop?'&at='+stop.at:''))}" data-walk="${esc(id)}">
       <img alt="" loading="lazy" src="media/reality/${esc(id)}/cover.webp?v=${esc(r.cover)}" width="92" height="62">
-      <span><b>${esc(r[lang])}</b>${esc(r.area)}<small>${detail} · ${r.count} ${t('vues','views','vistas')}</small></span>${icon('arrow-up-right',18)}
+      <span><b>${esc(r[lang])}</b>${esc(stop?.name||r.area)}<small>${kept?icon('bookmark-check',14)+t('Dans mon carnet','In my journal','En mi cuaderno')+' · ':''}${detail} · ${r.count} ${t('vues','views','vistas')}</small></span>${icon('arrow-up-right',18)}
     </a>
     <div><a target="_blank" rel="noopener noreferrer" href="${esc(r.source)}">© ${esc(r.credit)} · ${t('recadrage','crop','recorte')}</a> · <a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></div>
   </article>`
 }
 function search(callback,options={}){
   const pool=options.pool||places
-  const walks=!callback&&!options.pool&&view==='home'?Object.entries(tracks).map(([id,r])=>({
-    id,search:normalize([r[lang],r.city,r.fr,r.en,r.es,r.area,r.country,db[r.country]?.name].join(' '))
+  const showPhotos=!callback&&!options.pool&&view==='home'
+  const kept=new Set(showPhotos?frames().map(f=>f.track):[])
+  const walks=showPhotos?Object.entries(tracks).map(([id,r])=>({
+    id,kept:kept.has(id),search:normalize([r[lang],r.city,r.fr,r.en,r.es,r.area,r.country,db[r.country]?.name].join(' '))
   })):[]
+  const streetKey=s=>normalize(s).replace(/[’'–-]/g,' ').replace(/\s+/g,' ').trim()
+  const streets=walks.map(w=>{
+    const route=tracks[w.id]
+    const stops=[...Object.entries(route.landmarks||{}),...(route.roads||[]).map(([name,spans])=>[spans[0][0],name])]
+    return {...w,stops:stops.map(([at,name])=>({at,name,term:streetKey(name)}))}
+  })
   const filters=[['',n.all,places.length],['country',n.country,countries.length],['city',n.cities,cities.length]]
   if(walks.length)filters.push(['photos','Reality 360°',walks.length])
   let type=''
@@ -93,10 +101,20 @@ function search(callback,options={}){
     input.setAttribute('aria-label',input.placeholder)
     const result=photos?walks.filter(r=>r.search.includes(str)):pool.filter(p=>(!type||Boolean(p.parent)===(type==='city'))&&p.search.includes(str))
     if(str)result.sort((a,b)=>a.search.indexOf(str)-b.search.indexOf(str))
-    else if(!options.pool&&!photos)result.sort((a,b)=>Number(saved.has(b.id))-Number(saved.has(a.id)))
+    else if(photos)result.sort((a,b)=>Number(b.kept)-Number(a.kept))
+    else if(!options.pool)result.sort((a,b)=>Number(saved.has(b.id))-Number(saved.has(a.id)))
     const list=$('#results')
     list.replaceChildren()
     list.scrollTop=0
+    const term=streetKey(str)
+    if((!type||photos)&&term.length>=3){
+      for(const walk of streets){
+        if(walk.search.includes(str))continue
+        const stop=walk.stops.find(s=>s.term.includes(term))
+        if(stop)list.insertAdjacentHTML('beforeend',walkResult({...walk,stop}))
+      }
+    }
+    if(!result.length&&list.children.length)return
     if(!result.length){
       list.innerHTML=`<p class="empty" role="status">${t('Aucun lieu trouvé.','No matches.','Sin resultados.')}</p>`
       return
@@ -197,7 +215,7 @@ function heading(){
       return `<button data-nav="${key==='connect'?'community':key}" ${active?'class="active" aria-current="page"':''}>${icon(glyph,19)}${sections[key]}</button>`
     }).join('')}<button data-action="menu" aria-haspopup="dialog" class="${['crossings','day','seasons','reader','archive','stories','work','parallel'].includes(view)?'active':''}">${icon('layout-grid',19)}<span>${more}</span></button></nav>
     <div class="flex"><button data-action="lang" class="lang" aria-label="Language">${icon('globe',18)}${lang.toUpperCase()}${icon('chevron-down',14)}</button>
-    <button class="pill" id="journal" data-nav="saved" aria-label="${myWorld}">${icon('bookmark',18)}<span>${myWorld}</span>${saved.size?'<i></i>':''}</button></div>`
+    <button class="pill" id="journal" data-nav="saved" aria-label="${myWorld}">${icon('bookmark',18)}<span>${myWorld}</span>${saved.size||frames().length?'<i></i>':''}</button></div>`
 }
 let front
 function home(){
@@ -737,7 +755,7 @@ function journal(){
     <div class="notebook stack"><div id="live-days" hidden></div>
     <p class="small">${t('Tes favoris et tes tampons restent dans ce navigateur.','Your places and stamps stay in this browser.','Tus favoritos y sellos se guardan en este navegador.')}</p>
     ${souvenir()}
-    ${photoJournal()}
+    <section id="photo-book" hidden></section>
     <h3>${t('Lieux à garder','Saved places','Lugares guardados')} · ${saved.size}</h3>
     <div class="wrap">${walkable.filter(id=>saved.has(id)).map(id=>`<button class="pill" data-street="${id}">${icon('navigation',16)} ${sets[id].name} · ${esc(db[id].name)}</button>`).join('')}</div>
     ${saved.size?`<div class="tiles bookshelf">${[...saved].map(k=>tile(db[k])).join('')}</div>`:`<div class="empty-note flex">${icon('bookmark')}${t('Marque une destination pour la retrouver ici.','Bookmark a destination to keep it here.','Marca un destino para guardarlo aquí.')}</div>`}
@@ -752,6 +770,7 @@ function journal(){
     <button class="text" data-nav="stories">${storiesTitle} →</button><button class="text" data-nav="work">${workTitle} →</button>
     <a class="text" href="/${lang}/privacy.html">${t('Confidentialité','Privacy','Privacidad')} ↗</a></div>
     </div>`
+  photoJournal($('#photo-book'))
   if($('#unsave-season'))$('#unsave-season').onclick=()=>{store.write('season',null);journal()}
   checklist(short,go,notify)
   const entry=$('#live-days')

@@ -101,7 +101,7 @@ export function atlas({stage,earth,current,go,search,popup,repin,setLayer,metric
     return `<div class="atlas-copy" aria-live="polite">
       <div class="atlas-kicker">${caption}${detail}</div>
       <h1><button data-open="${p.id}" style="--letters:${nameSize(p)}">${esc(p.name)}${icon('arrow-up-right',25)}</button></h1>
-      ${tips[p.id]?`<p>${tips[p.id]}</p>`:''}
+      ${reality?`<p>${esc(realCities[p.id].area)} · ${realCities[p.id].count} ${t('vues','views','vistas')}</p>`:tips[p.id]?`<p>${tips[p.id]}</p>`:''}
       </div>
       <div class="atlas-cta">
         ${isReal(p.id)?`<a class="${reality?'cta':'pill'}" data-reality="${p.id}" href="${esc(realityFlight(p.id,lang))}">Reality 360°</a>`:''}

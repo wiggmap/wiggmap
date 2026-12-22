@@ -2,7 +2,8 @@ import {$,t,icon,esc,lang,store} from './catalog.js'
 import {tracks,selectTrack,realCities,isReal,realityURL,realityFlight} from './reality-cities.js'
 import {toggleFrame,hasFrame,frameURL,frames} from './reality-journal.js'
 import {huntGame} from './reality-hunt.js'
-import {layout,trail,itinerary,network,delta,norm} from './reality-route.js'
+import {streets,leg,forward,thread} from './reality-streets.js'
+import {layout,trail,itinerary,network,delta,norm,project} from './reality-route.js'
 import {lens} from './reality-lens.js'
 import {plan} from './reality-plan.js'
 import {atmosphere} from './reality-audio.js'
@@ -100,10 +101,15 @@ function collection(data){
 }
 
 async function start(){
-  const [data,layer,book]=await Promise.all([read(base+'data.json'),read(base+'map.json'),read(route.local?'references/tracks/'+track+'.json':'references/reality.json')])
+  const [data,layer,book,guide,places]=await Promise.all([
+    read(base+'data.json'),read(base+'map.json'),read(route.local?'references/tracks/'+track+'.json':'references/reality.json'),
+    route.district&&read('references/streets/'+track+'.json'),route.district?read('references/'+route.district+'.json'):[]
+  ])
+  const {street,sign,at,stories,label}=streets(data,guide,places)
+  const passage=$('#passage'),sight=$('#sight')
   const {nodes}=data
   const notes=route.local?book:book[city],puzzle=notes.find(n=>n.clue)
-  const graph=network(data,route.bearings),{path,exits,towards}=graph
+  const graph=network(data,route.bearings),{path,exits}=graph
   const photo=collection(data),audio=atmosphere(track)
   const pair=[...scene.children].map(host=>({host,...lens(host,params.get('engine')==='canvas')}))
   const mini=plan($('#map canvas'),data,layer)
@@ -128,8 +134,18 @@ async function start(){
   const heard=new Set()
   const heading=$('#heading span'),ruler=$('#heading i')
   const panels=['#caption','#inset','#hunt','#quit'].map(s=>$(s))
-  let currentImage
-  const hunt=huntGame({data,graph,track,travel,action,notify,look,show,base,dialog,pose,
+  let currentImage,drifting=false,ribbon=null
+  const trailButton=$('#thread')
+  const composeText=t('Composer ma balade','Plan my walk','Crear mi paseo')
+  const wayText=t('Mon itinéraire','My route','Mi ruta')
+  const suggested=()=>ribbon&&!hunt.active()&&!task?ribbon.route.steps[0]:undefined
+  const pauseText=t('Faire une pause','Pause here','Pausa')
+  const nearText=t('À proximité','Nearby','Cerca')
+  const nextCross=t('Marcher jusqu’au prochain choix','Walk to the next choice','Caminar hasta la próxima decisión')
+  const pointName=i=>at(i)?.name??label(i)
+  // Reuse the two decoded scenes on immediate backtracking, even on Lite.
+  const sceneFor=id=>pair.find(p=>p.id===id)
+  const hunt=huntGame({data,graph,track,discover,stories,travel,action,notify,look,show,base,dialog,pose,
     current:()=>index,ready:()=>!loading&&eye>=0,redraw:request,interrupt})
   const viewAngle=()=>String(Math.round(pose.yaw)%360).padStart(3,'0')+'°'
   function preload(){
@@ -140,7 +156,7 @@ async function start(){
       const score=e=>e.id===queue[0]?-1:Math.abs(delta(e.az,pose.yaw))
       const adjacent=[...exits[index]].sort((a,b)=>score(a)-score(b))
       // Decode the most likely step only. Never fetch an entire branch.
-      if(adjacent.length)photo(adjacent[0].id,true).catch(()=>{})
+      if(adjacent.length&&!sceneFor(adjacent[0].id))photo(adjacent[0].id,true).catch(()=>{})
     },170)
   }
   const stopTour=()=>{
@@ -149,6 +165,7 @@ async function start(){
     if(playing)cancelAnimationFrame(spin)
     moment.hidden=true
     queue=[];playing=false;storyTour=false;heard.clear()
+    drifting=false;offer()
     $('#play').setAttribute('aria-pressed','false')
     $('#play').innerHTML=icon('play',17)
     named($('#play'),playText)
@@ -160,7 +177,7 @@ async function start(){
     $('#restore').hidden=!on
   }
   function show(name,html){
-    stopTour()
+    interrupt()
     bigMap?.stop();bigMap=null
     $('#title').textContent=name
     sheet.innerHTML=html
@@ -177,16 +194,31 @@ async function start(){
   function render(moving=false){
     if(eye<0)return
     pair[eye].draw(pose,moving)
-    mini.update(index,pose.yaw,queue.at(-1),queue,walk.visited)
+    const line=!playing&&ribbon&&!hunt.active()&&!task?ribbon.route.steps:queue
+    mini.update(index,pose.yaw,line.at(-1),line,walk.visited)
     audio.aim(pose.yaw,index)
     const w=scene.clientWidth,h=scene.clientHeight
     const list=[...$('#arrows').children]
     const blocked=panels.map(el=>el.getBoundingClientRect()).filter(r=>r.height>0)
     const markers=layout(exits[index],pose,w,h,blocked)
+    const lead=guide&&!hunt.active()&&exits[index].length>2?forward(graph,index,pose.yaw):null
+    const here=at(index)
+    let inView=false
+    if(here&&!playing&&!task&&!hunt.active()){
+      // The beacon gives a bearing to an address, never a promise of line of sight.
+      const [x,y,z]=project(here.az,8,pose,w,h)
+      if(z>.2&&x>85&&x<w-85&&y>95&&y<h*.6&&
+        !markers.some(m=>Math.abs(x-m.x)<128&&Math.abs(y-m.y)<58)&&
+        !blocked.some(r=>x>r.left-90&&x<r.right+90&&y>r.top-36&&y<r.bottom+36)){
+        sight.style.left=x+'px';sight.style.top=y+'px';inView=true
+      }
+    }
+    sight.hidden=!inView
     heading.textContent=cardinal(pose.yaw)+'  '+viewAngle()
     ruler.style.backgroundPositionX='calc(50% - '+(pose.yaw%30)*2+'px)'
     for(const [j,e] of exits[index].entries()){
       const {x,y,side,angle}=markers[j],el=list[j]
+      el.classList.toggle('signed',!side&&lead?.id===e.id&&Math.abs(angle)<32&&x>116&&x<w-116&&h>510)
       el.classList.toggle('side',side)
       el.classList.toggle('left',angle<0)
       el.classList.toggle('behind',Math.abs(angle)>138)
@@ -194,6 +226,7 @@ async function start(){
       el.style.top=y+'px'
       el.style.setProperty('--tilt',(side?Math.sign(angle)*Math.min(153,Math.max(80,Math.abs(angle))):angle*.63)+'deg')
       el.classList.toggle('guide',queue[0]===e.id)
+      el.classList.toggle('threaded',!playing&&suggested()===e.id)
     }
   }
   function request(){
@@ -232,10 +265,24 @@ async function start(){
     })
     pin.setAttribute('aria-pressed',String(saved))
   }
+  function follow(){
+    if(!ribbon){trailButton.hidden=true;return}
+    const {remaining}=ribbon.enter(index)
+    if(!remaining.length){
+      ribbon=null
+      trailButton.hidden=true
+      return true
+    }
+    const total=ribbon.stops.length
+    const name=at(remaining[0]).name
+    trailButton.innerHTML=icon('route',16)+'<span>'+(total-remaining.length+1)+' / '+total+' · '+esc(name)+'</span>'+icon('chevron-right',14)
+    named(trailButton,wayText+' · '+name)
+    trailButton.hidden=false
+  }
   function adapt(){
     const node=nodes[index]
     $('h1').textContent=title
-    $('#area').textContent=node.area||data.area
+    $('#area').textContent=index===data.start?data.area:street(index)
     $('#archive').innerHTML=icon('images',16)+t('Photo','Photo','Foto')+' · '+viewpoint+' · '+esc(date(node.date))
     named($('#archive'),vision+' · '+viewpoint+' · '+date(node.date)+' · '+count(index+1)+' / '+nodes.length)
     $('#credit').innerHTML='© '+esc(node.credit)+' · '+esc(node.provider)+(node.original?' / Mapillary':'')+' · CC BY-SA 4.0 '+icon('info',13)
@@ -252,11 +299,17 @@ async function start(){
     $('#next').disabled=!ahead.length
     const note=notes.find(n=>n.stop===index)
     const detail=$('#detail')
-    detail.hidden=!note
-    if(note){
+    const local=at(index)
+    detail.hidden=!note&&!local
+    if(local){
+      detail.innerHTML=icon('map-pin',16)+esc(local.name)+icon('arrow-up-right',14)
+      sight.innerHTML=icon('map-pin',18)+'<span>'+esc(local.name)+'<small>'+nearText+' · '+gapText(local)+'</small></span>'
+      detail.onclick=sight.onclick=()=>discover(local)
+    }else if(note){
       detail.innerHTML=icon(note.kind==='transit'?'train-front':'focus',16)+esc(note.title[lang])+icon('arrow-up-right',14)
       detail.onclick=()=>story(note.kind)
     }
+    offer()
     updatePin()
     hunt.update()
     scene.setAttribute('aria-label',title+' · '+data.area+' · '+(index+1)+' / '+nodes.length+' · '+navHint)
@@ -267,6 +320,15 @@ async function start(){
       button.dataset.to=e.id
       button.innerHTML=`<i>${icon('chevron-up',29)}</i><small>${cardinal(e.az)} · ${gapText(e)}</small>`
       named(button,t('Aller à la vue','Go to view','Ir a la vista')+' '+(e.id+1)+' · '+cardinal(e.az)+' '+gapText(e))
+      const streetName=sign(index,e.id)
+      if(streetName){
+        named(button,streetName+' · '+cardinal(e.az)+' '+gapText(e))
+        if(fork)button.dataset.sign=streetName
+      }
+      if(suggested()===e.id){
+        named(button,wayText+' · '+button.getAttribute('aria-label'))
+        button.setAttribute('aria-current','step')
+      }
       button.onclick=()=>{if(!loading)travel(e.id,true)}
       $('#arrows').append(button)
     }
@@ -277,12 +339,27 @@ async function start(){
   }
   function schedule(afterStop=false){
     if(!playing)return
-    const note=notes.find(n=>n.stop===index)
+    if(drifting){
+      if(!queue.length){
+        stopTour()
+        request()
+        if(exits[index].length>2)notify(t('À toi de choisir','Your turn to choose','Tú eliges')+' · '+label(index),1900)
+        return
+      }
+      const step=exits[index].find(e=>e.id===queue[0])
+      if(!step)return stopTour()
+      const angle=Math.abs(delta(step.az,pose.yaw))
+      if(angle>6)look(step.az,2,Math.min(630,210+angle*2.35))
+      preload()
+      tourTimer=setTimeout(()=>travel(queue.shift(),true,true),reduced.matches?1550:Math.max(740,step.d*25))
+      return
+    }
+    const note=at(index)||notes.find(n=>n.stop===index)
     if(note&&!afterStop&&!heard.has(index)&&(queue.length||storyTour)){
       heard.add(index)
       moment.innerHTML=`<span>${esc(note.caption[lang])}</span>${icon('arrow-up-right',19)}`
       moment.hidden=false
-      moment.onclick=()=>story(note.kind)
+      moment.onclick=()=>note.id&&at(index)===note?discover(note):story(note.kind)
       if(note.clue)look(note.heading,note.pitch,1350)
       linger=setTimeout(()=>{
         moment.hidden=true
@@ -312,25 +389,28 @@ async function start(){
     const step=exits[index].find(e=>e.id===to)
     const spinner=setTimeout(()=>{if(n===ticket)notify(t('Chargement…','Loading…','Cargando…'))},850)
     try{
-      const img=await photo(to)
+      const previous=sceneFor(to)
+      // Decode during the turn. Delayed or cancelled loads can never advance the walk.
+      const turn=step&&align&&!arrival&&Math.abs(delta(step.az,pose.yaw))>15
+      let aligned
+      if(turn&&!reduced.matches){
+        const ms=150+Math.abs(delta(step.az,pose.yaw))*2.35
+        look(step.az,0,ms)
+        aligned=new Promise(resolve=>setTimeout(resolve,ms+18))
+      }
+      const [img]=await Promise.all([previous?.image||photo(to),aligned])
       if(n!==ticket)return
       const next=(eye+1)%2
       const target=pair[next]
       const old=pair[eye]
       target.host.className=''
-      target.load(img,nodes[to])
+      if(target.id!==to){
+        target.load(img,nodes[to])
+        target.id=to;target.image=img
+      }
       if(arrival)Object.assign(pose,arrival)
       else if(step&&align){
-        if(Math.abs(delta(step.az,pose.yaw))>47){
-          // Turn before advancing. Rearward walking keeps the old bearing.
-          if(!reduced.matches){
-            const ms=210+Math.abs(delta(step.az,pose.yaw))*1.65
-            look(step.az,0,ms)
-            await new Promise(resolve=>setTimeout(resolve,ms+28))
-            if(n!==ticket)return
-          }
-          pose.yaw=step.az
-        }
+        if(turn)pose.yaw=step.az
         pose.pitch=clip(pose.pitch,-14,18)
       }else if(!step&&eye>=0&&to!==index){
         pose.yaw=exits[to].find(e=>e.id===to+1)?.az??nodes[to].heading
@@ -340,25 +420,64 @@ async function start(){
       walk.enter(to,jump||!!arrival||!step&&to!==index)
       currentImage=img
       eye=next;index=to
+      if(jump||arrival||task||hunt.active())ribbon=null
+      const endOfWalk=follow()
       adapt()
       render()
       // Never composite two different camera positions. Cut on the turn,
       // with a short exposure ramp entirely on the incoming photo.
       if(old)old.host.className=''
-      target.host.className='visible arrive'
+      target.host.className='visible arrive'+(step&&!jump&&Math.abs(delta(step.az,pose.yaw))<34?' stride':'')
       $('#loading').hidden=true
-      notify('')
+      notify(endOfWalk?t('Dernière escale','Last stop','Última parada')+' · '+pointName(index):'')
       preload()
       if(playing)schedule()
     }catch(error){
       if(n!==ticket)return
       stopTour()
       if(eye<0)throw error
+      request()
       notify(t('Photo indisponible. Vue précédente conservée.','Photo unavailable. Previous view retained.','Foto no disponible. Conservamos la vista anterior.'))
     }finally{
       clearTimeout(spinner)
       if(n===ticket){loading=false;scene.ariaBusy='false'}
     }
+  }
+  function offer(){
+    passage.hidden=!guide||playing&&!drifting||!drifting&&(!!at(index)||notes.some(n=>n.stop===index))
+    if(passage.hidden)return
+    let content
+    if(drifting){
+      content=pauseText
+      passage.onclick=()=>{interrupt();offer();request()}
+    }else if(index===data.start&&walk.visited.size===1&&!ribbon){
+      content=guide.call[lang]
+      passage.onclick=()=>stroll(path(index,guide.departure)[0])
+    }else if(exits[index].length>2){
+      content=t('Choisir ma rue','Choose my street','Elegir mi calle')
+      passage.onclick=chooseExit
+    }else{
+      const {ahead,back}=walk.options(pose.yaw)
+      const next=exits[index].find(e=>e.id===suggested())||ahead[0]||back
+      const end=leg(graph,index,next.id,at).at(-1)
+      content=pointName(end)
+      passage.onclick=()=>stroll(next.id)
+    }
+    passage.innerHTML=icon(drifting?'pause':'route',16)+'<span>'+esc(content)+'</span>'+(!drifting?icon('arrow-right',16):'')
+    passage.title=drifting?pauseText:content+' · '+nextCross
+  }
+  function stroll(next){
+    if(loading||task||hunt.active())return
+    const steps=leg(graph,index,next,at)
+    if(!steps.length)return
+    interrupt()
+    queue=steps;playing=drifting=true
+    $('#play').setAttribute('aria-pressed','true')
+    $('#play').innerHTML=icon('pause',17)
+    named($('#play'),pauseText)
+    offer()
+    render()
+    schedule()
   }
   function chooseExit(){
     interrupt()
@@ -371,8 +490,12 @@ async function start(){
     }
     show(t('Quelle direction ?','Which way?','¿Por dónde?'),candidates.map(e=>{
       const photo=nodes[e.id]
-      return `<button class="row choice" data-exit="${e.id}"><canvas aria-hidden="true"></canvas><i style="rotate:${delta(e.az,pose.yaw)}deg">${icon('navigation-2')}</i>
-        <span>${direction(e)} · ${cardinal(e.az)} <small>${gapText(e)} · ${date(photo.date)}${e===back?' · '+t('Retour','Back','Volver'):''}</small></span>${icon('chevron-right')}</button>`
+      const name=sign(index,e.id)
+      const end=guide&&!hunt.active()?leg(graph,index,e.id,at).at(-1):undefined
+      const selected=suggested()===e.id
+      return `<button class="row choice${selected?' threaded':''}" data-exit="${e.id}"><canvas aria-hidden="true"></canvas><i style="rotate:${delta(e.az,pose.yaw)}deg">${icon('navigation-2')}</i>
+        <span>${selected?wayText+' · ':''}${name&&!hunt.active()?esc(name)+'<br>':''}${direction(e)} · ${cardinal(e.az)} <small>${gapText(e)} · ${date(photo.date)}${e===back?' · '+t('Retour','Back','Volver'):''}</small></span>${icon('chevron-right')}</button>
+      ${end!==undefined&&end!==e.id?`<button class="along" data-along="${e.id}">${icon('route',16)}${t('Marcher','Walk','Caminar')} → ${esc(pointName(end))}</button>`:''}`
     }).join('')+(hunt.active()?'':`<button id="toMap" class="cta">${icon('map')}${pad}</button>`)+
       `<p class="fine">${t('Directions cadrées depuis ta position','Crops from your current position','Vistas desde tu posición')} · © ${esc(nodes[index].credit)} · CC BY-SA 4.0</p>`)
     // Project the current sphere, without downloading other streets or
@@ -389,6 +512,7 @@ async function start(){
       c.getContext('2d').drawImage(sample.firstChild,0,0,c.width,c.height)
       b.onclick=()=>{dialog.close();travel(step.id,true)}
     }
+    for(const b of sheet.querySelectorAll('[data-along]'))b.onclick=()=>{dialog.close();stroll(+b.dataset.along)}
     if($('#toMap'))$('#toMap').onclick=map
   }
   function sequence(dir){
@@ -400,20 +524,21 @@ async function start(){
   }
   function move(dir){
     if(task||loading)return
-    const step=towards(index,pose.yaw+(dir<0?180:0))
-    if(step)travel(step.id)
+    const step=forward(graph,index,pose.yaw+(dir<0?180:0))
+    if(step)travel(step.id,dir>0&&Math.abs(delta(step.az,pose.yaw))>28)
     else{
       if(exits[index].length>1)return chooseExit()
       notify(t('Pas de photo dans cette direction','No photo in this direction','Sin fotos en esa dirección'),1800)
     }
   }
   function tour(goal,stops){
-    if(playing){stopTour();return}
+    if(playing){interrupt();request();return}
     if(loading)return
     const route=stops||path(index,goal)
     if(!route?.length)return
+    if(ribbon){ribbon=null;follow();adapt()}
     storyTour=!!stops
-    queue=route;playing=true
+    queue=route;playing=true;offer()
     $('#play').setAttribute('aria-pressed','true')
     $('#play').innerHTML=icon('pause',17)
     named($('#play'),t('Arrêter le parcours','Stop tour','Detener ruta'))
@@ -432,16 +557,24 @@ async function start(){
   $('#earth').href=jump('globe')+'&pose=photos'
   $('#hint').textContent=navHint
 
-  function map(){
+  function map(focus=index){
     if(hunt.active())return
+    if(!Number.isInteger(focus))focus=index
     const edition=itinerary(graph,index,notes.map(n=>n.stop))
     show(pad,`<div class="summary"><small>${esc(data.area)} · ${viewpoint}</small>${link(layer.source,'© OpenStreetMap')}</div>
-      <canvas id="large"></canvas><label>${t('Vue','View','Vista')} <input type="range" min="1" max="${nodes.length}" value="${index+1}"><output></output></label>
+      <div id="mapframe"><canvas id="large"></canvas><div id="scale">
+      <button id="enlarge" aria-label="${t('Agrandir le plan','Zoom in','Ampliar el plano')}">+</button>
+      <button id="overview" aria-label="${t('Vue d’ensemble','Show all','Vista completa')}">${icon('expand',16)}</button>
+      <button id="shrink" aria-label="${t('Réduire le plan','Zoom out','Reducir el plano')}">−</button></div></div>
+      ${guide?`<select id="where" aria-label="${t('Aller vers','Go to','Ir a')}"><option value="">${t('Choisir un lieu sur le plan','Select a place on the map','Elige un lugar del plano')}</option>
+      ${guide.highlights.map(i=>`<option value="${i}">${esc(label(i))}</option>`).join('')}</select>`:''}
+      <label>${t('Vue','View','Vista')} <input type="range" min="1" max="${nodes.length}" value="${index+1}"><output></output></label>
       <div class="summary"><button id="direct" class="cta">${t('Voir ce point','Open view','Ver punto')}</button><button id="guide">${icon('route')} ${t('Me guider','Guide me','Guiarme')}</button></div>
       <div id="distance" class="fine" role="status"></div>
-      ${route.forks.length?`<div class="forks">${icon('waypoints',16)} ${t('Bifurcations','Junctions','Cruces')} ${route.forks.map(i=>`<button data-stop="${i}">${count(i+1)}</button>`).join('')}</div>`:''}
+      ${route.forks.length?`<div class="forks">${icon('waypoints',16)} ${t('Bifurcations','Junctions','Cruces')} ${route.forks.map(i=>`<button data-stop="${i}">${guide?esc(label(i)):count(i+1)}</button>`).join('')}</div>`:''}
+      ${stories.length?`<button class="row" id="planWalk">${icon('route',18)}<span>${ribbon?wayText:composeText}<small>${t('Au choix ou par thème','Choose places or a theme','Por lugar o por tema')}</small></span>${icon('chevron-right',17)}</button>`:''}
       ${edition?.steps.length?`<button id="stories" class="row">${icon('play',18)}<span>${t('Au fil des trois histoires','Follow three stories','Tres historias de camino')}<small>${gapText({d:edition.length})} · ${storyNames.culture} · ${storyNames.daily} · ${storyNames.transit}</small></span></button>`:''}
-      <div class="stops">${[...notes].sort((a,b)=>a.stop-b.stop).map(n=>`<button data-stop="${n.stop}">
+      <div class="stops">${[...notes,...stories].sort((a,b)=>a.stop-b.stop).map(n=>`<button data-stop="${n.stop}">
         ${count(n.stop+1)} <span>${esc(n.title[lang])}</span>${icon('map-pin',16)}</button>`).join('')}</div>
       <p class="fine">${t('Sélectionne un point sur le plan. Le tracé relie les prises de vue. Les positions GPS sont approximatives et ne constituent pas un itinéraire piéton.',
       'Pick a point on the map. The line links photographs. GPS positions are approximate. Do not follow this as a walking route.',
@@ -457,7 +590,9 @@ async function start(){
         from=to
       }
       const unit=route?.length===1?t('étape','step','paso'):t('étapes','steps','pasos')
-      $('#distance').textContent=distance?gapText({d:distance})+' · '+route.length+' '+unit:t('Ta position','Your position','Tu posición')
+      const met=distance?gapText({d:distance})+' · '+route.length+' '+unit:t('Ta position','Your position','Tu posición')
+      $('#distance').textContent=guide?pointName(i)+' · '+met:met
+      if(guide)$('#where').value=guide.highlights.includes(i)?String(i):''
       selected=i
       range.value=i+1
       $('output',sheet).textContent=count(i+1)+' / '+nodes.length
@@ -467,6 +602,16 @@ async function start(){
       bigMap.update(index,pose.yaw,selected,route||[],walk.visited)
     }
     bigMap=plan($('#large'),data,layer,select)
+    let factor=1
+    function magnify(k){
+      factor=bigMap.magnify(k,selected)
+      $('#enlarge').disabled=factor>=8
+      $('#shrink').disabled=$('#overview').disabled=factor<=1
+    }
+    $('#enlarge').onclick=()=>magnify(factor*2)
+    $('#shrink').onclick=()=>magnify(factor/2)
+    $('#overview').onclick=()=>magnify(1)
+    if(guide)$('#where').onchange=e=>{if(e.target.value!=='')select(+e.target.value)}
     range.oninput=()=>select(+range.value-1)
     for(const b of sheet.querySelectorAll('[data-stop]'))b.onclick=()=>select(+b.dataset.stop)
     $('#direct').onclick=()=>{
@@ -474,8 +619,10 @@ async function start(){
       travel(selected,false,false,selected===puzzle.index?{yaw:puzzle.heading,pitch:puzzle.pitch}:null,true)
     }
     $('#guide').onclick=()=>{dialog.close();tour(selected)}
+    if($('#planWalk'))$('#planWalk').onclick=compose
     if($('#stories'))$('#stories').onclick=()=>{dialog.close();tour(null,edition.steps)}
-    select(index)
+    select(focus)
+    magnify(nodes.length>60?4:1)
   }
   action('steps','route',pad,map)
   $('#map span').innerHTML=icon('expand',14)+pad
@@ -507,6 +654,104 @@ async function start(){
     daily:t('Quotidien','Daily life','Vida diaria'),
     transit:t('Transports','Transit','Transporte')
   }
+  const localButton=stories.length?`<button class="row" id="nearby">${icon('map-pin')}<span>${t('Détours dans le quartier','Around the neighbourhood','Rincones del barrio')}<small>${stories.length} ${t('histoires et repères','stories and landmarks','historias y lugares')}</small></span>${icon('chevron-right',17)}</button>`:''
+  function detours(){
+    const options=stories.map(n=>({...n,from:distanceAlong(index,n.stop)})).sort((a,b)=>a.from-b.from)
+    show(t('Détours','Detours','Desvíos'),`<button class="row" id="compose">${icon('route',18)}<span>${ribbon?wayText:composeText}<small>${t('Choisis jusqu’à trois lieux','Pick up to three places','Elige hasta tres lugares')}</small></span>${icon('chevron-right',17)}</button>`+options.map(n=>`<button class="row" data-story="${n.stop}">
+      <span>${esc(n.name)}<small>${esc(n.caption[lang])}</small></span>
+      <small>${n.stop===index?nearText:gapText({d:n.from})}</small>${icon('chevron-right',16)}</button>`).join(''))
+    $('#compose').onclick=compose
+    for(const b of sheet.querySelectorAll('[data-story]'))b.onclick=()=>discover(at(+b.dataset.story))
+  }
+  trailButton.onclick=compose
+  function compose(){
+    const choices=stories.filter(s=>s.stop!==index)
+    const themes=guide.themes||[]
+    show(ribbon?wayText:composeText,`
+      <p>${t('Choisis jusqu’à trois lieux. La flèche dorée te guide, même si tu fais un détour.',
+        'Pick up to three places. The gold arrow adapts to your detours.',
+        'Elige hasta tres lugares. La flecha dorada se adapta a tus desvíos.')}</p>
+      <div id="threadInfo" role="status"></div>
+      <button id="threadStart" class="cta"></button>
+      ${ribbon?`<button id="threadStop" class="row">${icon('x',17)}${t('Arrêter le guidage','Stop guidance','Terminar la guía')}</button>`:''}
+      <div class="tour-picks">${choices.map(s=>`<label><input type="checkbox" value="${s.stop}" ${ribbon?.route.remaining.includes(s.stop)?'checked':''}>${esc(s.name)}</label>`).join('')}</div>
+      ${themes.map((g,i)=>`<button data-theme-walk="${i}" class="row theme-choice">${icon('route',18)}<span>${esc(g[lang])}<small>${g.stops.map(k=>esc(guide.anchors[k][1])).join(' · ')}</small></span></button>`).join('')}`)
+    const inputs=[...sheet.querySelectorAll('.tour-picks input')]
+    let draft
+    function preview(){
+      const picks=inputs.filter(b=>b.checked).map(b=>+b.value)
+      for(const b of inputs)b.disabled=!b.checked&&picks.length>=3
+      draft=picks.length?thread(graph,index,picks):null
+      $('#threadStart').disabled=!draft
+      $('#threadStart').textContent=t('Suivre la flèche dorée','Follow the gold arrow','Seguir la flecha dorada')+(draft?' · '+gapText({d:draft.route.length}):'')
+      $('#threadInfo').textContent=draft?draft.route.remaining.map(i=>at(i).name).join(' → '):''
+    }
+    function apply(value){
+      dialog.close()
+      ribbon=value
+      follow()
+      adapt()
+      render()
+      if(ribbon)look(exits[index].find(e=>e.id===suggested()).az,1)
+    }
+    for(const b of inputs)b.onchange=preview
+    for(const b of sheet.querySelectorAll('[data-theme-walk]'))b.onclick=()=>{
+      const stops=themes[+b.dataset.themeWalk].stops.map(k=>guide.anchors[k][0])
+      for(const box of inputs)box.checked=stops.includes(+box.value)
+      preview()
+      $('#threadStart').focus({preventScroll:true})
+      dialog.scrollTop=0
+    }
+    if($('#threadStop'))$('#threadStop').onclick=()=>apply(null)
+    $('#threadStart').onclick=()=>apply(draft)
+    preview()
+  }
+  function distanceAlong(i,j){
+    let d=0
+    for(const k of path(i,j)||[]){d+=exits[i].find(e=>e.id===k).d;i=k}
+    return d
+  }
+  function discover(n){
+    const same=index===n.stop
+    const k=t('Voir la direction','Face this direction','Mirar en esa dirección')
+    show(n.name,`<div class="summary fine">${esc(street(n.stop))} · ${nearText} · ${gapText(n)} ${cardinal(n.az)}</div>
+      <h3>${esc(n.title[lang])}</h3>
+      <p>${esc(n.text[lang])}</p>
+      ${link(n.url,n.source+' · '+date(n.checked))}
+      ${n.reference?`<section class="money">
+        <label>${t('Surface','Floor area','Superficie')} <input type="range" min="25" max="65" value="40"><b>40 m²</b></label>
+        <div id="prices"></div><output id="savings"></output>
+        <div class="fine">${esc(n.scenario[lang])}</div></section>`:''}
+      <div class="summary"><button id="placeLook" class="cta">${icon('compass',18)}${same?k:t('Voir la vue proche','Open nearby view','Ver foto cercana')}</button>
+      <button id="placeMap">${icon('map',17)}${pad}</button></div>
+      <small class="fine">${t('Distance à vol d’oiseau depuis la photo. Un mur ou une rue peut masquer le lieu.','Approximate line of sight from the nearby photo. The place may be hidden or outside the frame.','Dirección y distancia aproximadas desde la foto cercana. Puede haber un muro o quedar fuera del encuadre.')}</small>
+      ${same?'<button class="row" id="resumeStreet">'+icon('route',18)+nextCross+'</button>':''}
+      ${localButton}
+      ${row(jump('compare'),'scale',t('Comparer mon budget','Compare my budget','Comparar mi presupuesto'))}
+      ${row(jump('community'),'users-round','WiggMap Connect')}
+      <button class="row" id="moreLocal">${icon('book-open',18)}${journal} · ${title}</button>
+      <div class="fine">${link(guide.geocoder.url,guide.geocoder.source)} · ${link(guide.osm.url,guide.osm.source)}</div>`)
+    $('#nearby').onclick=detours
+    $('#moreLocal').onclick=()=>story(n.kind)
+    if(same)$('#resumeStreet').onclick=chooseExit
+    $('#placeMap').onclick=()=>map(n.stop)
+    $('#placeLook').onclick=()=>{
+      dialog.close()
+      if(same){interrupt();look(n.az,0)}
+      else travel(n.stop,false,false,{yaw:n.az,pitch:0,fov:standard()},true)
+    }
+    if(n.reference){
+      const size=$('.money input')
+      const euros=x=>new Intl.NumberFormat(lang,{style:'currency',currency:'EUR'}).format(x)
+      size.oninput=()=>{
+        $('.money b').textContent=size.value+' m²'
+        const diff=Math.abs(n.reference[0][1]-n.reference[1][1])*size.value/100
+        $('#savings').textContent=t('Écart par mois','Monthly difference','Diferencia mensual')+' · '+euros(diff)
+        $('#prices').innerHTML=n.reference.map(([name,cents])=>`<div class="summary"><span>${esc(name)}<small>${euros(cents/100)}/m²</small></span><strong>${euros(cents*size.value/100)}</strong></div>`).join('')
+      }
+      size.oninput()
+    }
+  }
   let peer='',tickets=2
   function story(kind,win=false){
     const note=notes.find(x=>x.kind===kind)||notes[0]
@@ -517,6 +762,7 @@ async function start(){
       <h3>${esc(note.title[lang])}</h3><p>${esc(note.text[lang])}</p>
       ${link(note.url,note.source+' · '+t('consulté le ','checked ','consulta ')+date(note.checked))}
       ${note.clue?`<button id="see" class="cta">${icon('focus')} ${t('Voir le détail','See the detail','Ver el detalle')}</button>`:''}
+      ${localButton}
       ${fare?`<section class="money"><span>${esc(fare.label[lang])}</span>
         <label>${t('Titres sur 7 jours','Tickets in 7 days','Billetes en 7 días')} <input type="range" value="${tickets}" min="1" max="24"><strong></strong></label>
         <output></output><small class="fine"></small><div class="projection"></div></section>`:''}
@@ -533,6 +779,7 @@ async function start(){
         ${row(jump('game'),'gamepad-2','WiggGame')}
         ${cinemaLink(t('Quitter la photographie pour une illustration IA','Leave the photograph for an AI illustration','Pasar de la fotografía a una ilustración IA'))}</div>`)
     for(const b of sheet.querySelectorAll('[data-kind]'))b.onclick=()=>story(b.dataset.kind)
+    if($('#nearby'))$('#nearby').onclick=detours
     if($('#peer'))$('#peer').onchange=e=>{
       peer=e.target.value
       $('#sheet [href*="view=compare"]').href=jump('compare')+(peer?'&to='+peer:'')
@@ -559,7 +806,7 @@ async function start(){
     const href=realCities[city].cinema
     return href?row(href+'&lang='+lang,'coffee',cinema,sub):''
   }
-  action('notes','book-open',journal,()=>story(notes.find(n=>n.stop===index)?.kind??(index<nodes.length*.66?'daily':'transit')),true)
+  action('notes','book-open',journal,()=>at(index)?discover(at(index)):story(notes.find(n=>n.stop===index)?.kind??(index<nodes.length*.66?'daily':'transit')),true)
   function finishGame(){
     task=false
     document.body.classList.remove('playing')
@@ -711,6 +958,12 @@ async function start(){
     request()
   }
   window.addEventListener('keydown',e=>{
+    if(!dialog.open&&eye>=0&&e.code==='Space'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&
+       !e.target.closest('button,a,input,select')&&!task&&!hunt.active()&&!passage.hidden){
+      e.preventDefault()
+      if(!e.repeat)passage.click()
+      return
+    }
     if(dialog.open||eye<0||e.ctrlKey||e.altKey||e.metaKey)return
     const keys={
       ArrowLeft:()=>pose.yaw=norm(pose.yaw-7),ArrowRight:()=>pose.yaw=norm(pose.yaw+7),
@@ -724,13 +977,13 @@ async function start(){
     }
     if(!Object.hasOwn(keys,e.code))return
     e.preventDefault()
-    if(loading||e.repeat&&['KeyR','KeyW','KeyS','Escape'].includes(e.code))return
+    if(loading||e.repeat&&['KeyR','KeyW','KeyS','ArrowUp','ArrowDown','Escape'].includes(e.code))return
     interrupt()
     keys[e.code]()
     request()
   })
   window.addEventListener('resize',()=>{pose.fov=standard();request()})
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopTour()})
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)interrupt()})
   window.addEventListener('pagehide',()=>{audio.stop();sounding=false;audioButton.setAttribute('aria-pressed','false');stopTour()})
   await travel(initial)
   if(hunt.requested)hunt.play()

@@ -24,7 +24,8 @@ const cover=t('Illustration générée par IA, inspirée de','AI-generated illus
 const info=t('Dans les coulisses','Behind the scene','Entre bastidores')
 const placeName=p=>p.zone?p.name:'Lofoten'
 const firstStreet=isReal('paris')?'paris':'kyoto'
-const reality=firstStreet==='paris'?t('Explorer Paris','Explore Paris','Explorar París'):t('Explorer Kyoto','Explore Kyoto','Explorar Kioto')
+const realityName=firstStreet==='paris'?'Reality 360° · '+t('Paris','Paris','París'):'Reality 360°'
+const reality=firstStreet==='paris'?t('Explorer le Marais','Explore Le Marais','Explorar Le Marais'):t('Explorer Kyoto','Explore Kyoto','Explorar Kioto')
 const trip=t('Explorer le globe','Explore the globe','Explorar el globo')
 const guide=t('Fais pivoter la Terre, puis choisis un lieu.','Spin the Earth, then choose a place.','Gira la Tierra y elige un lugar.')
 const src=s=>'media/life-'+s+'.webp'
@@ -92,12 +93,12 @@ export function departure({stage,earth,go,notify,popup,search,share}){
       <h1 id="life-title" aria-live="polite" aria-atomic="true"></h1>
       <p id="promise"></p>
       <div class="street-actions">
-        <a id="open-reality" aria-label="WiggMap Reality 360° · ${reality}" href="${esc(realityURL(firstStreet,lang))}">
+        <a id="open-reality" aria-label="WiggMap ${realityName} · ${reality}" href="${esc(realityURL(firstStreet,lang))}">
           <svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M5 10V4h6m10 0h6v6M5 22v6h6m10 0h6v-6"/>
             <path d="M10 11C-2 12-2 20 15 20s17-8 7-9M12 17l3 3-3 3"/><circle cx="16" cy="13" r="2" fill="currentColor"/>
           </svg>
-          <span><small>Reality 360°</small>${reality}</span>${icon('arrow-up-right',19)}
+          <span><small>${realityName}</small>${reality}</span>${icon('arrow-up-right',19)}
         </a>
         <button class="find" data-action="find">${icon('search',19)}${t('Chercher un lieu','Search places','Buscar un lugar')}</button>
       </div>
@@ -162,7 +163,7 @@ export function departure({stage,earth,go,notify,popup,search,share}){
   function headline(){
     const before=t('Et si tu vivais','What if you lived','¿Y si vivieras')
     $('#life-title').innerHTML=orbit?`${heading} <em>${second}</em>`:`${before} <em>${streets[active]}</em>`
-    $('#promise').textContent=orbit?t('Laquelle est la tienne ? Explore les rues en photos à 360° et imagine ta vie ailleurs.','Which one is yours? Explore the streets in 360° photos and imagine your life elsewhere.','¿Cuál es la tuya? Recorre las calles en fotos de 360° e imagina tu vida en otro lugar.'):
+    $('#promise').textContent=orbit?t('Laquelle est la tienne ? Explore les rues à 360° et garde les quartiers où tu te verrais vivre.','Which one is yours? Explore streets in 360° and save the neighbourhoods you could call home.','¿Cuál es la tuya? Recorre las calles en 360° y guarda los barrios donde te gustaría vivir.'):
       t('Entre dans le paysage, découvre le quotidien sur place et compare ton budget.','Step inside, explore daily life and compare your budget.','Entra en la escena, descubre la vida cotidiana y compara tu presupuesto.')
   }
   function altitude(change,animate=false){

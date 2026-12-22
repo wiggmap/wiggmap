@@ -6,6 +6,7 @@ import base64
 import collections
 import importlib.util
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -21,6 +22,57 @@ read = lambda file: json.loads(file.read_text())
 langs = ('fr','en','es')
 index_file = world/'lib/reality-index.js'
 refs = world/'references'
+
+
+def district(key,config,nodes,directions,forks):
+    slug=config['district']
+    require(slug.isascii() and all(s.isalnum() for s in slug.split('-')), 'Invalid district')
+    guide=read(refs/'streets'/f'{key}.json')
+    places=read(refs/f'{slug}.json')
+    for item in (guide['geocoder'],guide['osm']):
+        builder.credit_link(item['url'])
+        require(builder.text(item['source']), 'Missing attribution')
+    require(all(builder.text(guide['call'][l]) for l in langs), 'Missing departure translation')
+    streets=[]
+    for name,ranges in guide['streets']:
+        require(builder.text(name), 'Street without a name')
+        for a,b in ranges:
+            require(0<=a<=b<len(nodes), 'Street range outside the walk')
+            streets.extend(range(a,b+1))
+    require(sorted(streets)==list(range(len(nodes))), 'Missing or overlapping street')
+    require(all(j in directions and builder.text(label) for j,label in guide['signs'].items()),'Invalid sign')
+    require(all(j in guide['signs'] for j in directions if int(j.split('-')[0]) in forks),
+            'Missing junction sign')
+    stops=guide['highlights']
+    require(guide['departure'] in forks and all(0<=i<len(nodes) for i in stops), 'Invalid landmark')
+    require(all(str(i) in guide['labels'] for i in stops+forks), 'Missing name')
+    require(len(places)==len(guide['anchors'])==len({n['id'] for n in places}), 'Unmatched stories')
+    assigned=set()
+    # Compact public gazetteer. No photo derivatives or user positions here.
+    landmarks=dict(guide['labels'])
+    for item in places:
+        i,name=guide['anchors'][item['id']]
+        require(0<=i<len(nodes) and i not in assigned and builder.text(name), 'Invalid anchor')
+        assigned.add(i)
+        landmarks[str(i)]=name
+        builder.timestamp(item['checked'])
+        builder.credit_link(item['url'])
+        require(builder.text(item['source']) and item['kind'] in ('culture','daily','transit'), 'Check source')
+        require(all(builder.text(item[k][lang]) for k in ('title','text','caption') for lang in langs),
+                'Check translations')
+        if 'reference' in item:
+            require(len(item['reference'])==2 and all(builder.text(name) and type(price) is int and price>0
+                    for name,price in item['reference']), 'Expected two reference rents in cents per square metre')
+            require(all(builder.text(item['scenario'][l]) for l in langs), 'Missing scenario')
+        lat,lon=item['lat'],item['lon']
+        require(abs(lat)<85 and abs(lon)<=180, 'Invalid address')
+        dist=111195*math.hypot(nodes[i]['lat']-lat,(nodes[i]['lon']-lon)*math.cos(math.radians(lat)))
+        require(1<dist<100,'Check proximity and photographic anchor')
+    for theme in guide.get('themes', []):
+        pins=theme['stops']
+        require(1<=len(pins)<=3 and len(set(pins))==len(pins) and set(pins)<=set(guide['anchors'])
+                and all(builder.text(theme[l]) for l in langs), 'Invalid guided walk')
+    return dict(landmarks=landmarks,roads=guide['streets'])
 
 
 def register():
@@ -45,6 +97,7 @@ def register():
         degree=collections.Counter(i for pair in edges for i in pair)
         forks=sorted(i for i,d in degree.items() if d>2)
         require(len(nodes)>1, 'Isolated image')
+        if config.get('district'):config.update(district(key,config,nodes,directions,forks))
         inv=read(folder/'inventory.json')
         require(inv['spec']==builder.digest(folder/'data.json'), 'Rebuild inventory')
         book=notes.get(key) or read(refs/'tracks'/f'{key}.json')

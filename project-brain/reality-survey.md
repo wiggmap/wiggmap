@@ -8,7 +8,10 @@ Depuis la racine du dépôt, ces commandes relisent les métadonnées publiques 
 
 ```sh
 draft=$(mktemp -d)
-for id in paris lyon kyoto-park lisbon-centre
+python3 -B world/tools/reality-survey.py plan --ranges \
+  --recipe world/tools/reality-recipes/paris.json \
+  --compare world/media/reality/paris/data.json --out "$draft/paris.json"
+for id in lyon kyoto-park lisbon-centre
 do
   python3 -B world/tools/reality-survey.py plan --boxes \
     --recipe world/tools/reality-recipes/"$id".json \
@@ -42,6 +45,24 @@ Un essai réseau par ville, deux requêtes STAC par essai. Pour les temps locaux
 
 Les 127 paires lyonnaises illustrent le risque de fausses rues entre passages parallèles. Au carrefour de l’hôtel de ville, le même alignement de bornes, les marches et les barrières figurent sur deux passages à 204 secondes d’intervalle. Ce raccord est documenté. Les deux autres relient les extrémités de collections prises à deux secondes d’intervalle. À Paris, les deux raccords représentent un retour vers le même coin de la place après plusieurs minutes. Les [choix parisiens](../world/tools/reality-recipes/paris.json) et [lyonnais](../world/tools/reality-recipes/lyon.json) conservent leurs justifications.
 
+## Relire une séquence longue dans le Marais
+
+Pour suivre une même prise de vue au-delà des limites d’un rectangle de recherche, `plan --ranges` et `stage --ranges` interrogent la collection en ligne. L’option remplace `--boxes` ou `--input`. Voici un extrait de recette illustrant la sélection des 208 rangs allant de 474 à 681 inclus.
+
+```json
+{
+  "ranges": [
+    {"collection": "fb880ec0-ff78-4a8f-b000-42218c0bf7f7", "first": 474, "last": 681}
+  ]
+}
+```
+
+Le programme accepte au plus six collections et 600 rangs sélectionnés en tout. Il vérifie d’abord les UUID canoniques, les bornes entières de 1 à 1 000 et l’absence de chevauchement dans chaque collection. Il demande ensuite une seule page par collection sur `https://api.panoramax.xyz/api/collections/{uuid}/items?limit=1000`. Pas de pagination automatique. La sélection suit `geovisio:rank_in_collection`, indépendamment de l’ordre des réponses.
+
+Tout rang manquant dans la plage demandée, rang sélectionné en double, UUID de photo réutilisé dans la sélection ou fiche rattachée à une autre collection arrête la relecture. Le programme contrôle le statut, les droits et les métadonnées de **chaque** prise sélectionnée avant toute réduction par `keep`. Il vérifie les liens STAC dans chaque section. Les numéros `first` et `last` dans `ranges` désignent des rangs. Les mêmes clés dans `sections` restent des UUID. L’ajout d’un raccord entre sections exige toujours une justification visuelle et un accord daté.
+
+L’essai hors ligne sur la première édition de Paris a retrouvé 208 prises recevables dans la plage 474–681 de la copie privée. La recette historique a reproduit les 22 vues et 21 liens, angles et crédits compris. Cette vérification ne préjuge pas du statut actuel des photos. Les mesures de la première édition et les deux rectangles exemples sont conservés comme référence historique.
+
 ## Préparer une autre rue
 
 ```sh
@@ -58,15 +79,16 @@ python3 -B world/tools/reality-survey.py scan \
 2. **Choisir les vues.** Reprendre les objets `sections` du rapport dans une recette JSON avec `id`, `area` et, si nécessaire, `start` (UUID), `facing` (degrés), `boxes` (un à six rectangles). Chaque section désigne les UUID `first` et `last` et le nombre complet `count`. On peut préciser une liste croissante `keep` d’UUID avec les extrémités. Les vues omises doivent être présentes dans le relevé continu et les pas conservés rester sous le seuil de 40 m. `order` permet une permutation finale pour conserver les liens des lecteurs existants. Les champs `files`, `poses` et `hashes` sont indexés par UUID. Les angles bruts restent distincts des corrections.
 3. **Vérifier sur place et sur le plan.** Les liens automatiques exigent collection, auteur, jour et mode de capture communs, rangs et liens STAC réciproques, délai de 0 à 90 s, distance supérieure à 25 cm et au plus 40 m. Le mode de capture peut rester inconnu. Examiner les sauts de cap, les marches plus courtes que la précision GPS et les changements de niveau. `junctionCandidates` suggère des rapprochements à 12 m maximum, jusqu’à 25 m pour un retour documentable le même jour par le même auteur ou dans une même collection. Une validation humaine explicite par paire est exigée dans `junctions` avec UUID `a`, UUID `b`, `checked`, `evidence` et `approved: true`. Examiner les deux angles, le sens de prise de vue et les obstacles. Les liens ne constituent jamais un guidage de terrain.
 4. **Rapprocher des lieux documentés.** L’option `scan --pois lieux.json` accepte une liste d’objets avec `name`, `lat`, `lon`, `source`, `url` HTTPS et `checked` au format ISO. Elle propose la photo la plus proche à 60 m maximum. Confirmer visibilité, étage, accès et portée du texte avant toute intégration éditoriale. Les suggestions restent hors du lecteur.
-5. **Préparer et inspecter.** Après contrôle de la licence, des personnes, des plaques et de chaque transition, lancer la préparation sur les originaux autorisés. Les fichiers JPEG doivent porter le nom de sortie avec extension `.jpg`. `hashes` lie chaque UUID à l’empreinte SHA‑256 de son original. Le plan local peut être remplacé par `--fetch-map` pour une petite requête Overpass. Le mode `--download` remplace `--raw` avec `--boxes` uniquement, dans la limite de 24 vues, 20 Mo par JPEG et une pause de dix secondes par transfert. Ce téléchargement vise les deux hôtes Panoramax étudiés et refuse les redirections. Conserver assez d’espace temporaire pour les originaux et les deux formats WebP. Vérifier les alertes et les fichiers avant copie sur une branche de travail.
+5. **Préparer et inspecter.** Après contrôle de la licence, des personnes, des plaques et de chaque transition, lancer la préparation sur les originaux autorisés. Les fichiers JPEG doivent porter le nom de sortie avec extension `.jpg`. `hashes` lie chaque UUID à l’empreinte SHA‑256 de son original. Le plan local peut être remplacé par `--fetch-map` pour une petite requête Overpass. Le mode `--download` remplace `--raw` uniquement après interrogation actuelle du catalogue par `--boxes` ou `--ranges`, dans la limite de 24 vues, 20 Mo par JPEG et une pause de dix secondes par transfert. Ce téléchargement vise les deux hôtes Panoramax étudiés et refuse les redirections. Conserver assez d’espace temporaire pour les originaux et les deux formats WebP. Vérifier les alertes et les fichiers avant copie sur une branche de travail.
 
 ```sh
-python3 -B world/tools/reality-survey.py stage \
-  --input "$draft/sud/stac.json" "$draft/nord/stac.json" \
+python3 -B world/tools/reality-survey.py stage --ranges \
   --recipe world/tools/reality-recipes/paris.json \
   --raw /chemin/prive/originaux --map world/media/reality/paris/map.json \
   --reviewed-rights-and-privacy --out "$draft/paris"
 ```
+
+Avec `--input`, le programme accepte uniquement des originaux locaux vérifiés par empreinte. La consultation d’une ancienne copie STAC ne permet jamais `--download`. Une longue promenade de plus de 24 vues exige également les originaux locaux. Un relevé peut comprendre jusqu’à 600 prises candidates pour une étude finale de 120 vues maximum. Pour la suite du contrôle des deux niveaux WebP, voir [le guide de revue photographique](reality-quality.md).
 
 ## Limites de la validation
 

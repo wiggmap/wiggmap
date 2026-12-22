@@ -205,7 +205,7 @@ select{font:inherit;padding:12px;border:1px solid #ffffff50;border-radius:9px;ba
  :root{--pad:16px;--base:4px}
  header{top:5px}
  #caption{bottom:95px;max-width:64%}
- #detail{display:none}
+ #detail{font-size:12px;min-height:31px;margin-top:3px;max-width:100%;padding:4px 8px}
  #heading{display:none}
  #hunt{left:auto;right:var(--pad);bottom:calc(var(--base) + 43px);max-width:58vw;gap:8px}
  #hunt #snapshot{width:125px}
@@ -261,3 +261,61 @@ select{font:inherit;padding:12px;border:1px solid #ffffff50;border-radius:9px;ba
 #loading.missing img{animation:none}
 #loading.missing h1{font-size:clamp(38px,6vw,78px);max-width:16ch}
 #loading.missing .cta{color:#092725;text-decoration:none}
+
+/* Street chapter. The moving photograph remains a single camera exposure. */
+#passage,#sight{pointer-events:auto;background:#091b20e8;color:#fff4db;font-size:14px;font-weight:600;box-shadow:0 6px 20px #0002;border:1px solid #fff4;backdrop-filter:blur(10px)}
+#passage{display:flex;margin-top:11px;padding:0 15px;min-height:41px;border-radius:22px;gap:10px;max-width:100%}
+#passage span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#passage svg,#sight svg{color:#ffd390}
+#passage:hover,#sight:hover{background:#102e36;border-color:#ffd390}
+#sight{position:fixed;translate:-50% -50%;max-width:172px;line-height:1.24;padding:8px 12px;border-radius:13px;text-align:left;font-size:13px}
+#sight small,#prices small{display:block;color:#fffc;font-size:11px;font-weight:400}
+#sight:after{position:absolute;content:'';top:100%;height:24px;width:1px;background:#ffe8b9}
+#sight:before{content:'';position:absolute;top:calc(100% + 24px);width:6px;height:6px;border-radius:50%;background:#ffdf88;box-shadow:0 0 0 5px #ffefa640}
+body:is(.clean,.playing,.hunting) #sight{display:none}
+#sheet .along{margin:-15px 0 0 auto;min-height:37px;text-align:right;font-size:13px;color:var(--a)}
+#sheet #prices{display:grid;gap:12px}
+#prices strong{color:var(--a);font-size:20px;letter-spacing:-.03em}
+#mapframe{position:relative}
+#mapframe #large{touch-action:none;display:block;cursor:grab}
+#scale{display:flex;flex-direction:column;position:absolute;right:9px;top:50%;translate:0 -50%;background:#031419ec;border-radius:21px;border:1px solid #ffffff2b}
+#scale button{width:39px;font-size:21px;min-height:41px}
+#where{width:100%;font-size:14px}
+#sheet .forks{flex-wrap:wrap}
+#sheet .forks button{width:auto;padding:2px 6px}
+#distance{font-variant-numeric:tabular-nums}
+#arrows button[data-sign]:is(:focus-visible,:hover) small{display:none}
+#arrows button[data-sign]:is(:focus-visible,:hover):after{content:attr(data-sign);white-space:nowrap;background:#061b21ef;border-radius:16px;font-weight:600;font-size:12px;padding:5px 10px}
+#arrows .side[data-sign]:is(:focus-visible,:hover):after{position:absolute;right:-20px;bottom:-14px}
+#arrows .side.left[data-sign]:is(:focus-visible,:hover):after{right:auto;left:-20px}
+@media(max-width:670px){
+ #passage{min-height:36px;font-size:12px;padding:0 12px;gap:6px}
+ #sheet .choice{font-size:13px;gap:8px}
+ #prices strong{font-size:17px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ #passage{font-size:12px;min-height:31px;margin-top:4px;padding:0 10px}
+}
+@media(prefers-reduced-motion:no-preference){
+ #view .arrive.stride{animation:advance .22s cubic-bezier(.15,.55,.35,1)}
+ @keyframes advance{from{opacity:.89;translate:0 2px}to{opacity:1;translate:0 0}}
+}
+#arrows button.signed small{display:none}
+#arrows button[data-sign]:after{pointer-events:none}
+#arrows .signed:after{content:attr(data-sign);white-space:nowrap;max-width:210px;overflow:hidden;text-overflow:ellipsis;background:#061b21ef;border-radius:16px;font-weight:600;font-size:12px;padding:4px 10px}
+#arrows .signed i{background:#10282ee6;border-color:#ffd390;color:#ffd390}
+#sheet .money #savings{font-size:15px}
+/* One optional route cue takes the place of the large title. */
+#thread{pointer-events:auto;background:#08252bef;border:1px solid #ffd39077;color:#ffd390;gap:7px;max-width:100%;margin:4px 0 8px;display:flex;padding:7px 12px;font-size:13px;border-radius:20px}
+#thread span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#thread:not([hidden])~h1,#caption:has(#moment:not([hidden])) #thread{display:none}
+#arrows button.threaded i{background:#ffcf88;color:#10272f;box-shadow:0 0 0 5px #ffcf8860;border-color:#ffe8b9}
+#sheet [data-exit].threaded,#sheet .threaded i,#sheet .threaded small,#sheet #threadInfo{color:#ffd390}
+#sheet .tour-picks{display:grid;gap:6px;margin-block:14px}
+#sheet .tour-picks label{font-size:14px;cursor:pointer;min-height:40px;display:flex;align-items:center;gap:12px}
+#sheet .tour-picks input{width:20px;height:20px;flex:none;accent-color:var(--a)}
+#sheet .tour-picks label:has(input:disabled){opacity:.6}
+#sheet #threadStart{width:100%;justify-content:center}
+#sheet .theme-choice{border-top:1px solid var(--line)}
+#arrows button.threaded i{outline:2px solid #fff4d9;outline-offset:3px}
+#planWalk svg:first-child{color:#ffd390}

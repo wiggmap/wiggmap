@@ -9,7 +9,8 @@ import {reliefTitle,withDay} from './crossings.js'
 import {moveIn,arrivalTitle} from './move-in.js'
 import {evenings} from './after-work.js'
 import {studies,studioURL} from './cinema-catalog.js'
-import {isReal,realityURL} from './reality-cities.js'
+import {isReal,realityURL,tracks} from './reality-cities.js'
+import {frames,frameURL} from './reality-journal.js'
 const shared=t('Vies parallèles','Parallel lives','Vidas paralelas')
 const chartLabels={
   salary:n.salary,rent:n.rent,sun:n.sun,crime:n.crime,coffee:t('Café','Coffee','Café'),meal:t('Repas','Meal','Comida'),
@@ -87,7 +88,8 @@ const tabs={
   cost:archive
 }
 export function dossier({stage,current:p,go,popup,notify}){
-  const scene=new URL(location.href).searchParams.get('scene')
+  const params=new URL(location.href).searchParams
+  const scene=params.get('scene')
   if(scene==='trial'||scene==='calculator'){
     const pending=document.createElement('span')
     pending.className='loading'
@@ -117,6 +119,8 @@ export function dossier({stage,current:p,go,popup,notify}){
   let tab=scene==='move-in'?'move':'overview',stopEvening
   const eveningState={}
   const near=parent(p).children.filter(k=>k!==p)
+  const localFrames=isReal(p.id)?frames().filter(f=>tracks[f.track].city===p.id):[]
+  const kept=localFrames.find(f=>f.track===params.get('walk')&&String(f.at)===params.get('at'))||localFrames[0]
   const src=`<button class="text" data-action="about">${icon('info',15)}${estimate} · ${esc(p.updated||(!p.lead?'2026-03-17':n.source))}</button>`
   const more=`<button class="text accent" data-read="${p.lead?p.id:parent(p).id}">${p.lead?n.read:n.guide}${icon('arrow-up-right',16)}</button>`
   stage.innerHTML=`<article id="dossier">
@@ -124,6 +128,7 @@ export function dossier({stage,current:p,go,popup,notify}){
     <section class="atlas-spread" data-atlas="${family(p)}" tabindex="-1">
       <div class="atlas-intro"><header id="atlas-head"></header><div class="atlas-gates">
         ${isReal(p.id)?`<a class="pill" data-reality="${p.id}" href="${esc(realityURL(p.id,lang))}">${icon('images',17)} Reality · 360°</a>`:''}
+        ${kept?`<a class="text frame-return" href="${esc(frameURL(kept))}">${icon('bookmark-check',17)}${t('Retrouver ma vue','Return to my view','Volver a mi vista')} · ${esc(tracks[kept.track].area)}</a>`:''}
         ${hasStreet(p.id)?`<button class="pill street-entry" data-street="${p.id}">${icon('navigation',17)} ${t('Entrer dans','Step into','Entrar en')} ${sets[p.id].name}</button>`:''}
         <div class="flex pair"><button class="cta" data-nav="compare">${icon('scale',18)}${n.compare}</button>
         <button class="pill" data-nav="community">${icon('users-round',18)}Connect</button></div>

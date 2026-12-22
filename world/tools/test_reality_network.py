@@ -56,7 +56,11 @@ def walk(browser,key,lang,w,h):
     def land(url,at):
         p.goto(url)
         settled(p,at)
-        assert loc('#area').inner_text()==study['area']
+        expected=study['area']
+        if cfg.get('district') and at!=start:
+            roads=read('references/streets/'+key+'.json')['streets']
+            expected=next(name for name,spans in roads if any(a<=at<=b for a,b in spans))
+        assert loc('#area').inner_text()==expected
         assert set(loc('#arrows button').evaluate_all('els=>els.map(b=>+b.dataset.to)'))==neighbors[at]
     try:
         land(root,start)
@@ -146,6 +150,7 @@ def walk(browser,key,lang,w,h):
         assert 2<=step<=5
         assert loc('#sheet a.by').first.get_attribute('href')==source
         assert datetime.now(timezone.utc).date().isoformat() in loc('#shareHunt').inner_text()
+        if key=='paris':assert loc('#learnHere').is_visible()
         hit('#again')
         p.wait_for_selector('#hunt canvas')
         assert loc('#matchSource').get_attribute('href')!=source

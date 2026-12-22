@@ -112,6 +112,16 @@ def test_entry():
         p.wait_for_selector('#view[data-index]')
         assert 'city=kyoto' in p.url and ('walk=kyoto-park' in p.url)==secondary
         check(p,'reality-secondary')
+        p.goto(base+'?lang=fr')
+        p.locator('.find').click()
+        p.fill('#search','Carnavalet')
+        if 'paris' in active:
+            p.locator('[data-walk=paris]').click()
+            p.wait_for_selector('#view[data-index="27"]')
+            p.locator('#detail').click()
+            assert 'Carnavalet' in p.inner_text('#title')
+        else:
+            assert p.locator('[data-walk=paris]').count()==0
         assert not errors,errors
         browser.close()
 

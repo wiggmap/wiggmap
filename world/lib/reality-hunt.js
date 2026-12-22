@@ -16,14 +16,33 @@ const card=(id,glyph,label,sub)=>`<button id="${id}" class="row">${icon(glyph)}<
 
 // One real destination a few steps from the start. At a junction, pick a
 // route that actually tests a choice. Never use an unrelated stock image.
-export function huntGame({data,graph,track,travel,action,notify,look,show,base,dialog,pose,current,ready,redraw,interrupt}){
+export function huntGame({data,graph,track,discover,stories=[],travel,action,notify,look,show,base,dialog,pose,current,ready,redraw,interrupt}){
   const route=tracks[track]
-  const origin=route.forks[0]??data.start
-  const targets=data.nodes.map((node,id)=>({node,id,steps:graph.path(origin,id)}))
-    .filter(x=>x.steps?.length>=2&&x.steps.length<=5)
   const shared=new URL(location.href).searchParams.get('hunt')
   const date=safeDate(shared)?shared:dayKey()
   const daily=seed(track+date)
+  // Pick a start two to five real steps away from an editorial stop.
+  // Limit the search to that neighbourhood rather than routing every pair.
+  const windows=stories.flatMap((story,i)=>{
+    const start=[],seen=new Set([story.stop])
+    let layer=[story.stop]
+    for(let depth=1;depth<=5;depth++){
+      const next=[]
+      for(const here of layer)for(const {id} of graph.exits[here]){
+        if(seen.has(id))continue
+        seen.add(id);next.push(id)
+        if(depth>=2)start.push(id)
+      }
+      layer=next
+    }
+    const candidate=start.filter(j=>graph.path(j,story.stop).length<=5)
+    if(!candidate.length)return []
+    const origin=candidate[(daily+i)%candidate.length]
+    return [{node:data.nodes[story.stop],id:story.stop,origin,steps:graph.path(origin,story.stop),story}]
+  })
+  const origin=route.forks[0]??data.start
+  const targets=windows.length>1?windows:data.nodes.map((node,id)=>({node,id,origin,steps:graph.path(origin,id)}))
+    .filter(x=>x.steps?.length>=2&&x.steps.length<=5)
   const panel=$('#hunt'),image=$('#snapshot span')
   let target,ticket=0,sequence=0,previous,preparing=false
   const active=()=>!!target||preparing
@@ -65,8 +84,9 @@ export function huntGame({data,graph,track,travel,action,notify,look,show,base,d
     preparing=true
     const mine=++ticket
     const choice=targets[(daily+sequence)%targets.length]
+    const {origin}=choice
     const before=choice.steps.at(-2)
-    const yaw=graph.exits[before].find(e=>e.id===choice.id).az
+    const yaw=choice.story?.az??graph.exits[before].find(e=>e.id===choice.id).az
     const img=new Image()
     img.src=base+'lite/'+choice.node.file
     notify(t('Préparation de la photo…','Preparing the photo…','Preparando la foto…'))
@@ -118,11 +138,12 @@ export function huntGame({data,graph,track,travel,action,notify,look,show,base,d
         pose.pitch<2?t('Regarde plus haut','Look up','Mira arriba'):t('Regarde plus bas','Look down','Mira abajo')
       return
     }
-    const {node}=target
+    const {node,story}=target
     if(!sequence&&date===dayKey())store.write('matched-'+track,date)
     quit()
     show(complete,`<h3>${esc(data.area)}</h3><p>${t('Tu as retrouvé le point de prise de vue et son orientation.','You matched the camera position and direction.','Has encontrado el lugar y la orientación de la cámara.')}</p>
       <a class="by" href="${esc(node.source)}" target="_blank" rel="noopener noreferrer">© ${esc(node.credit)} · ${esc(node.date.slice(0,10))} · CC BY-SA 4.0 ↗</a>
+      ${story?card('learnHere','book-open',story.name,story.caption[lang]):''}
       <button id="keepGoing" class="cta">${t('Continuer la promenade','Keep exploring','Seguir explorando')}</button>
       ${targets.length>1?card('again','shuffle',t('Autre cadrage','Another view','Otra vista'),route[lang]):''}
       <button id="shareHunt" class="row">${icon('link-2')}${t('Copier le défi du','Copy challenge for','Copiar reto del')} ${date}</button>`)
@@ -138,6 +159,7 @@ export function huntGame({data,graph,track,travel,action,notify,look,show,base,d
         btn.replaceWith(input);input.select()
       }
     }
+    if(story)$('#learnHere').onclick=()=>discover(story)
     $('#keepGoing').onclick=()=>dialog.close()
     if($('#again'))$('#again').onclick=()=>{dialog.close();sequence++;play()}
   },true)
