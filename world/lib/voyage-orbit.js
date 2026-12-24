@@ -4,7 +4,8 @@ const ramp=(t,a,b)=>{
   const u=Math.min(1,Math.max(0,(t-a)/(b-a)))
   return u*u*(3-2*u)
 }
-export const descent=6
+export const descent=4
+const units=6 // zoom curve in its original keyframe units
 // Soft alpha borders are calculated once, not at every level of magnification.
 function layer(path,width){
   const image=new Image(), layer={width}
@@ -22,7 +23,7 @@ function layer(path,width){
   image.src=path
   return layer
 }
-export function approach({earth,p,mount,reel}){
+export function approach({earth,p,mount,reel,origin}){
   const host=earth.host, marker=mount.querySelector('.vy-mark')
   const canvas=mount.querySelector('canvas'), ctx=canvas.getContext('2d',{alpha:true})
   const mist=new Image(), layers=[]
@@ -32,7 +33,7 @@ export function approach({earth,p,mount,reel}){
     layers.push(layer(prefix+'orbit.webp',5200),layer(prefix+'region.webp',320),layer(prefix+'city.webp',reel.width))
     mist.src='media/clouds-small.webp'
   }
-  const dx=p.id==='lisbon'?-18:22, dy=p.id==='bangkok'?-11:13
+  const dx=origin?((origin.lon-p.lon+540)%360-180):p.id==='lisbon'?-18:22, dy=origin?origin.lat-p.lat:p.id==='bangkok'?-11:13
   const portrait=matchMedia('(max-aspect-ratio: 9/10)')
   let at=0, last=-1, scale=1, w,h,d,origX,origY
   const saved=host.getAttribute('style')
@@ -41,15 +42,16 @@ export function approach({earth,p,mount,reel}){
     w=mount.clientWidth;h=mount.clientHeight
     if(!w||!h)return
     d=earth.size=host.clientWidth
-    origX=w*(portrait.matches?.5:.704);origY=h*(portrait.matches?.292:.457)
+    origX=w*(origin?.x??(portrait.matches?.5:.704));origY=h*(origin?.y??(portrait.matches?.292:.457))
     const density=Math.min(1.7,devicePixelRatio,Math.sqrt(2350000/(w*h)))
     canvas.width=w*density;canvas.height=h*density
     ctx.setTransform(density,0,0,density,0,0)
     last=-1;draw(at)
   }
-  function draw(t){
-    at=t
-    if(t>=descent+.96){
+  function draw(time){
+    at=time
+    const t=time*units/descent
+    if(t>=units+.96){
       host.style.opacity=0
       marker.hidden=canvas.hidden=true
       return
@@ -58,14 +60,15 @@ export function approach({earth,p,mount,reel}){
     if(last<0||turn===1&&last!==1||turn<1&&Math.abs(turn-last)>.014){
       earth.lat=p.lat+dy*(1-turn)
       earth.lon=p.lon+dx*(1-turn)
-      earth.zoom=1
+      earth.zoom=1+((origin?.zoom??1)-1)*(1-turn)
       earth.paint(turn>0&&turn<1)
       last=turn
     }
     const orbit=ramp(t,0,1.83)
     const x=origX+(w*.5-origX)*orbit, y=origY+(h*.5-origY)*orbit
     const diagonal=Math.hypot(w,h)
-    const base=d/(2*1.14*6371.0088)
+    const size=origin?d+(Math.min(w,h)*origin.diameter-d)*(1-orbit):d
+    const base=size/(2*1.14*6371.0088)
     // Keep velocity continuous while adapting to the narrower Lisbon crop.
     const magnification=Math.exp(Math.max(0,t-.11)**1.68*.409)
     const target=diagonal*3.1/(reel.width*base)
@@ -73,17 +76,17 @@ export function approach({earth,p,mount,reel}){
     const zoom=base*scale
     const hide=layers.some(l=>l.tile&&l.width*zoom>diagonal*1.66)
     host.style.opacity=hide||t>5.94?'0':'1'
-    if(!hide&&t<=5.94)host.style.transform=`translate3d(${x-d/2}px,${y-d/2}px,0) scale(${Math.min(scale,6)})`
+    if(!hide&&t<=5.94)host.style.transform=`translate3d(${x-d/2}px,${y-d/2}px,0) scale(${Math.min(scale*size/d,6)})`
     marker.hidden=t>2.66
     if(!marker.hidden){
       const [mx,my]=earth.xy(p)
-      marker.style.transform=`translate(${x+(mx-d/2)*scale}px,${y+(my-d/2)*scale}px)`
+      marker.style.transform=`translate(${x+(mx-d/2)*scale*size/d}px,${y+(my-d/2)*scale*size/d}px)`
       marker.style.opacity=1-ramp(t,1.5,2.66)
     }
     canvas.hidden=t<1.53
     if(canvas.hidden)return
     ctx.clearRect(0,0,w,h)
-    for(let i=0;i<layers.length&&t<descent;i++){
+    for(let i=0;i<layers.length&&t<units;i++){
       const {width,tile}=layers[i]
       if(!tile)continue
       const span=width*zoom
@@ -95,7 +98,7 @@ export function approach({earth,p,mount,reel}){
       const dw=Math.min(w,x+span/2)-ox, dh=Math.min(h,y+span/2)-oy
       if(dw>0&&dh>0)ctx.drawImage(tile,tile.width/2+(ox-x)*k,tile.height/2+(oy-y)*k,dw*k,dh*k,ox,oy,dw,dh)
     }
-    const arrival=ramp(t,descent-.02,descent+.96)
+    const arrival=ramp(t,units,units+.96)
     const haze=ramp(t,5.47,5.94)*(1-arrival)
     ctx.globalAlpha=haze
     ctx.fillStyle=p.id==='kyoto'?'#dce4ec':p.id==='lisbon'?'#f4e3ca':'#d7e5eb'
@@ -116,7 +119,7 @@ export function approach({earth,p,mount,reel}){
       const opening=ctx.createRadialGradient(x,y,Math.max(0,radius-size*.35),x,y,radius+size*.1)
       opening.addColorStop(0,'white');opening.addColorStop(1,'transparent')
       ctx.globalCompositeOperation='destination-out'
-      ctx.globalAlpha=ramp(t,descent-.02,descent+.54)
+      ctx.globalAlpha=ramp(t,units,units+.54)
       ctx.fillStyle=opening
       ctx.fillRect(0,0,w,h)
       ctx.globalCompositeOperation='source-over'
@@ -125,7 +128,7 @@ export function approach({earth,p,mount,reel}){
   }
   redraw()
   const resize=new ResizeObserver(redraw);resize.observe(mount)
-  return {prepare,draw,close(){
+  return {prepare,draw,ready:()=>layers.length===3&&layers.every(l=>l.tile)&&!!mist.naturalWidth,close(){
     resize.disconnect()
     host.inert=false
     if(saved===null)host.removeAttribute('style')

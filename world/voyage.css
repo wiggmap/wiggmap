@@ -1,4 +1,4 @@
-/* Côté fenêtre */
+/* Premiers pas */
 .film-link{border-radius:28px;gap:7px;min-height:40px;padding:8px 14px;border:1px solid #fff4;font-size:14px;background:#0615218c;color:white;justify-self:start}
 .film-link svg{fill:currentColor;color:var(--mint)}
 .ky-shortcut{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -125,3 +125,43 @@ body[data-view=voyage] #stage{position:fixed;inset:0;padding:0;z-index:2}
 }
 @media(max-height:380px) and (min-aspect-ratio:9/10){.vy-open p,.vy-strip img{display:none}}
 @media(prefers-reduced-motion:reduce){#voyage * ,#voyage *:after{animation:none;transition:none}}
+
+/* Premiers pas — an arrival title over the actual first shot. */
+#pins .film-pin::after{content:"";width:8px;height:9px;clip-path:polygon(0 0,100% 50%,0 100%);background:var(--mint)}
+#pins .film-pin:is(.selected,:hover)::after{background:#096750}
+.vy-signature{opacity:0;pointer-events:none;position:absolute;left:var(--rim);bottom:max(21dvh,140px);color:white;text-shadow:0 3px 23px #00101e99}
+.vy-signature:before{content:"";position:absolute;inset:-45% -50% -50% -100%;z-index:-1;background:radial-gradient(ellipse,#09131daa,transparent 71%)}
+.vy-signature span{display:flex;align-items:center;font-size:clamp(12px,1vw,17px);letter-spacing:.28em;font-weight:650;text-transform:uppercase;gap:15px;text-shadow:0 1px 5px #000b}
+.vy-signature i{position:relative;width:49px;height:1px;background:#fff9}
+.vy-signature i:after{position:absolute;content:'';right:0;top:-3px;height:7px;width:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 10px #84ffdf}
+.vy-signature em{display:block;color:#fffcf2;font:italic clamp(76px,min(12vw,20dvh),240px)/1.1 Instrument,serif;letter-spacing:-.038em;margin-left:-.03em}
+#voyage .vy-controls,#voyage .vy-bar{transition:opacity .5s}
+#voyage.vy-rest .vy-controls:not(:hover,:focus-within),#voyage.vy-rest .vy-bar:not(:hover,:has(:focus-visible)){opacity:.84}
+#voyage .vy-strip img{object-fit:cover}
+#voyage .vy-controls button,#voyage .vy-bar button{background-color:#04101dc4}
+#voyage .vy-strip{gap:3vw}
+@media(max-aspect-ratio:9/10){
+ .vy-signature{bottom:max(18dvh,115px)}
+ .vy-signature em{font-size:min(24vw,11dvh)}
+ .vy-signature span{font-size:11px}
+ #voyage .vy-bar{gap:11px}
+}
+@media(max-height:500px){
+ .vy-signature{bottom:22dvh}
+ .vy-signature em{font-size:16dvh}
+}
+@media(prefers-reduced-motion:reduce){#voyage .vy-controls,#voyage .vy-bar{transition:none}}
+/* Keep controls below the atlas and away from bookmarks on short screens. */
+[data-view=globe] .mapfoot:has(.film-link){grid-template-columns:max-content auto;align-items:center;gap:6px 16px}
+.mapfoot:has(.film-link)>small{grid-column:1/-1}
+[data-view=globe] #stage:has(.atlas-data) .mapfoot .film-link{display:none}
+@media(max-width:900px){
+ [data-view=globe] .mapfoot:has(.film-link){bottom:6px;gap:8px}
+ [data-view=globe] .mapfoot .film-link{font-size:13px;min-height:36px;padding:7px 12px}
+ [data-view=globe] .mapfoot .text{min-height:36px}
+ [data-view=globe] #stage:has(.film-link) #expedition.atlas{bottom:51px}
+}
+@media(max-width:365px){
+ [data-view=globe] .mapfoot .film-link{font-size:12px;padding:5px 8px;gap:4px}
+ [data-view=globe] .mapfoot .text{font-size:11px;gap:4px}
+}

@@ -415,6 +415,13 @@ function openAdditional(key){
   })
 }
 function render(){
+  const arriving=new URLSearchParams(location.search)
+  let origin
+  if(view==='globe'&&arriving.get('view')==='voyage'&&arriving.get('via')==='globe'&&earth.renderer){
+    const {x,y,width,height}=earth.host.getBoundingClientRect()
+    if(width>0)origin={lat:earth.lat,lon:earth.lon,zoom:earth.zoom,
+      x:(x+width/2)/innerWidth,y:(y+height/2)/innerHeight,diameter:width/Math.min(innerWidth,innerHeight)}
+  }
   leave();closeReader()
   endVista?.();endVista=null
   endRelief?.();endRelief=null
@@ -460,7 +467,7 @@ function render(){
     stage.replaceChildren(mount)
     document.title=series+' · '+current.name+' · WiggMap'
     arrival=import('./lib/voyage.js').then(({voyage})=>{
-      if(mount.isConnected)endVista=voyage({mount,earth,p:current,popup,go,notify})
+      if(mount.isConnected)endVista=voyage({mount,earth,p:current,popup,go,notify,origin,via:arriving.get('via'),quiet:quiet()})
     })
   }
   if(view==='day')loadDay()
@@ -564,6 +571,10 @@ document.addEventListener('click',e=>{
         }
       })
     }
+    return
+  }
+  if(nav==='voyage'&&screenings.includes(id)&&el.dataset.play!=='no'&&view!=='home'){
+    go('voyage',id,false,{via:view==='globe'?'globe':'play'},true)
     return
   }
   if(nav==='reperage'){

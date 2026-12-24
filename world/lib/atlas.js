@@ -5,6 +5,10 @@ import {citation,latest,label,signal,ref,missing} from './facts.js'
 import {sets,walkable,hasStreet} from './street-places.js'
 import {isReal,realityFlight,realCities} from './reality-cities.js'
 
+import {screenings,watch,library} from './voyage-status.js'
+import {quiet} from './wind.js'
+import {reduce} from './planet.js'
+
 const previous=t('Lieu précédent','Previous place','Lugar anterior')
 const next=t('Lieu suivant','Next place','Lugar siguiente')
 const overview=t('Explorer le monde','Explore the world','Explorar el mundo')
@@ -146,6 +150,24 @@ export function atlas({stage,earth,current,go,search,popup,repin,setLayer,metric
     range.classList.toggle('atlas-missing',i<0)
     range.setAttribute('aria-valuetext',place.name+' · '+value)
   }
+  function filmable(id){
+    return mode==='natural'&&!k&&screenings.includes(id)
+  }
+  function filmLabels(){
+    const film=$('.mapfoot .film-link',stage)
+    if(!film)return
+    const here=filmable(place.id)
+    film.dataset.id=here?place.id:screenings[0]
+    film.innerHTML=icon('play',16)+(here?watch:library)
+    film.dataset.play=here?'yes':'no'
+    for(const node of pins.children){
+      const on=canTravel(node.dataset.open)
+      node.classList.toggle('film-pin',on)
+      if(on)node.title=watch
+      else node.removeAttribute('title')
+    }
+  }
+  const canTravel=id=>filmable(id)&&!reduce.matches&&!quiet()&&!navigator.connection?.saveData&&!new URLSearchParams(location.search).has('lite')
   function render(focus){
     $('.mapbar [data-action=layers]',stage).classList.toggle('on',!!k||mode!=='natural'||earth.time!==null)
     root.classList.toggle('atlas-data',!!k)
@@ -163,6 +185,7 @@ export function atlas({stage,earth,current,go,search,popup,repin,setLayer,metric
       range.onchange=remember
     }
     repin(getPins(),place)
+    filmLabels()
     if(focus)$('[data-atlas="'+focus+'"]',root)?.focus({preventScroll:true})
   }
   function change(key,requestedMode,move=true){
@@ -185,7 +208,8 @@ export function atlas({stage,earth,current,go,search,popup,repin,setLayer,metric
     if(!button)return
     e.stopPropagation()
     const p=db[button.dataset.open]
-    if(p===place)navigate('read')
+    if(canTravel(p.id))go('voyage',p.id,false,{via:'globe'},true)
+    else if(p===place)navigate('read')
     else jump(p)
   }
   pins.addEventListener('click',pick)
@@ -195,6 +219,11 @@ export function atlas({stage,earth,current,go,search,popup,repin,setLayer,metric
     else select(point)
   }
   root.onclick=e=>{
+    if(e.target.closest('.atlas-copy h1 [data-open]')&&canTravel(place.id)){
+      e.stopPropagation()
+      go('voyage',place.id,false,{via:'globe'},true)
+      return
+    }
     const street=e.target.closest('a[data-reality]')
     if(street&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey){
       e.preventDefault()

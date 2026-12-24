@@ -1,4 +1,4 @@
-"""Côté fenêtre. Real Chromium playback on a private pilot, no external traffic.
+"""Premiers pas. Real Chromium playback on a private pilot, no external traffic.
 WIGG_PORT=3000 python3 world/tools/test_voyage.py [--full]
 Optional WIGG_SHOTS directory and WIGG_AXE axe-core JS file.
 """
@@ -66,7 +66,7 @@ def run(b,city,w,h,lang):
     hit=p.tap if w<800 else p.click
     key=city+'-'+lang
     films=[]
-    p.on('request',lambda r:films.append(r.url) if r.url.endswith('.mp4') else None)
+    p.on('request',lambda r:films.append(r.url) if '.mp4' in r.url else None)
     p.goto(base+'?view=voyage&lang='+lang+'&id='+city)
     p.wait_for_selector('#planet[data-engine]')
     p.wait_for_timeout(400)
@@ -86,7 +86,8 @@ def run(b,city,w,h,lang):
     if shots:
         p.wait_for_timeout(1640)
         p.screenshot(path=str(Path(shots)/(key+'-descent.jpg')),quality=82)
-    playing(p,1.25)
+    playing(p,5.75)
+    shot(p,key+'-title')
     hit('#vy-switch')
     elapsed=p.locator('video').evaluate('v=>v.currentTime')
     p.wait_for_timeout(340)
@@ -105,7 +106,8 @@ def run(b,city,w,h,lang):
     print(key,'ended',p.locator('video').evaluate("""v=>{const q=v.getVideoPlaybackQuality()
       return [v.duration,q.totalVideoFrames,q.droppedVideoFrames]}"""),flush=True)
     assert p.locator('video').evaluate('v=>v.ended&&v.videoWidth===1280&&v.videoHeight===720')
-    assert all(r.endswith('/'+city+'.mp4') for r in films)
+    assert films and all(r.split('?')[0].endswith('/'+city+'.mp4') for r in films)
+    assert p.locator('video').evaluate('v=>Math.abs(v.duration-18)<.03&&!v.muted')
     hit('#vy-replay')
     p.wait_for_selector('[data-phase=orbit]')
     hit('#vy-skip')
@@ -126,7 +128,7 @@ def reduced(b):
         p.tap('[data-reel='+city+']')
         p.wait_for_selector('[data-reel='+city+'][aria-current]')
     p.tap('#vy-start')
-    playing(p,0.25,4)
+    playing(p,4.7,4)
     p.set_viewport_size(dict(width=844,height=390))
     p.tap('#vy-skip')
     p.wait_for_timeout(300)
@@ -139,12 +141,12 @@ def reduced(b):
     p.goto(base+'?view=globe&id=bangkok&lang=es')
     p.tap('.mapfoot .film-link')
     p.wait_for_selector('[data-reel=bangkok][aria-current]')
-    p.route('**/bangkok.mp4',lambda r:r.abort())
+    p.route('**/bangkok.mp4*',lambda r:r.abort())
     p.tap('#vy-start')
     p.wait_for_selector('#voyage[data-phase=error]')
-    p.unroute('**/bangkok.mp4')
+    p.unroute('**/bangkok.mp4*')
     p.tap('#vy-continue')
-    playing(p,0.25,4)
+    playing(p,4.7,4)
     p.tap('#voyage [data-action=exit]')
     p.wait_for_selector('body[data-view=globe]')
     assert not p.locator('#planet').evaluate('e=>e.inert')
