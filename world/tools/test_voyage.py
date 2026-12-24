@@ -107,7 +107,7 @@ def run(b,city,w,h,lang):
       return [v.duration,q.totalVideoFrames,q.droppedVideoFrames]}"""),flush=True)
     assert p.locator('video').evaluate('v=>v.ended&&v.videoWidth===1280&&v.videoHeight===720')
     assert films and all(r.split('?')[0].endswith('/'+city+'.mp4') for r in films)
-    assert p.locator('video').evaluate('v=>Math.abs(v.duration-18)<.03&&!v.muted')
+    assert p.locator('video').evaluate('(v,seconds)=>Math.abs(v.duration-seconds)<.03&&!v.muted',30 if city=='bangkok' else 18)
     hit('#vy-replay')
     p.wait_for_selector('[data-phase=orbit]')
     hit('#vy-skip')

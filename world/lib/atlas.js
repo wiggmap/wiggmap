@@ -158,12 +158,12 @@ export function atlas({stage,earth,current,go,search,popup,repin,setLayer,metric
     if(!film)return
     const here=filmable(place.id)
     film.dataset.id=here?place.id:screenings[0]
-    film.innerHTML=icon('play',16)+(here?watch:library)
+    film.innerHTML=icon('play',16)+(here?watch(place.id):library)
     film.dataset.play=here?'yes':'no'
     for(const node of pins.children){
       const on=canTravel(node.dataset.open)
       node.classList.toggle('film-pin',on)
-      if(on)node.title=watch
+      if(on)node.title=watch(node.dataset.open)
       else node.removeAttribute('title')
     }
   }

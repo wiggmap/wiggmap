@@ -1,7 +1,7 @@
 import {$,$$,t,esc,icon,parent,db} from './catalog.js'
 import {reduce} from './planet.js'
 import {reels,sources} from './voyage-reels.js'
-import {series,screenings,duration} from './voyage-status.js'
+import {series,screenings,runningTime} from './voyage-status.js'
 import {todayLabel,todaysPlan} from './kyoto-thread.js'
 import {approach,descent} from './voyage-orbit.js'
 
@@ -10,7 +10,9 @@ const credits=t('Images et son','Picture and sound','Imagen y sonido')
 const enter=t('Lancer le voyage','Start the journey','Empezar el viaje')
 const replay=t('Revoir','Replay','Repetir')
 const close=t('Quitter la séance','Exit screening','Salir de la proyección')
-const sound=t('Musique originale','Original score','Música original')
+const stops=t('Étapes','Scenes','Etapas')
+const selectStop=t('Choisir une étape','Choose a scene','Elegir una etapa')
+const edition=id=>id==='bangkok'?'river3':'arrival2'
 const play=t('Reprendre','Resume','Continuar')
 const pause=t('Pause','Pause','Pausa')
 const fit=t('Voir le cadre entier','Show entire frame','Ver todo el encuadre')
@@ -19,9 +21,23 @@ const retry=t('Réessayer','Retry','Reintentar')
 const twod=n=>String(n).padStart(2,'0')
 // Only keep the opt-in while switching films within the same screening.
 let nextSound=null
+// Evenly spaced object-position keys let a portrait crop follow a subject
+// that changes speed. Use a smooth tangent, clamped to the segment bounds.
+function follow(focus,u){
+  if(focus.length===2){
+    const t=focus[1]-focus[0]>25?u*u*(3-2*u):u
+    return focus[0]+(focus[1]-focus[0])*t
+  }
+  const pos=u*(focus.length-1)
+  const i=Math.min(Math.floor(pos),focus.length-2),t=pos-i
+  const a=focus[i],b=focus[i+1]
+  const m=(b-(focus[i-1]??a))/2, n=((focus[i+2]??b)-a)/2
+  const x=a+(b-a)*t*t*(3-2*t)+t*(1-t)*((1-t)*m-t*n)
+  return Math.max(Math.min(a,b),Math.min(x,Math.max(a,b)))
+}
 function strip(id){
   return screenings.map((key,i)=>`<button data-reel="${key}" ${key===id?'aria-current="true"':''}>
-    <img alt="" src="${media}${key}-still.webp?v=arrival2" width="104" height="58">
+    <img alt="" src="${media}${key}-still.webp?v=${edition(key)}" width="104" height="58">
     <span><small>${twod(i+1)} &nbsp; / &nbsp; ${esc(parent(db[key]).name)}</small>${esc(db[key].name)}</span>
     ${icon('arrow-up-right',19)}</button>`).join('')
 }
@@ -30,7 +46,8 @@ function labelled(label,glyph){
 }
 export function voyage({mount,earth,p,popup,go,origin,via,quiet}){
   const id=p.id, reel=reels[id], name=esc(p.name)
-  const file=media+id+'.mp4?v=arrival2'
+  const file=media+id+'.mp4?v='+edition(id), duration=runningTime(id)
+  const sound=reel.chapters?t('Musique et ambiances recréées','Music and recreated ambience','Música y ambientes recreados'):t('Musique originale','Original score','Música original')
   const pos=[p.lat,p.lon].map((x,i)=>Math.abs(x).toFixed(2)+'° '+(i?(x>=0?'E':t('O','W','O')):(x>=0?'N':'S'))).join('   ')
   const desc=reel.scenes.map(s=>s[1]).join(' → ')
   const noMotion=reduce.matches||quiet
@@ -53,6 +70,7 @@ export function voyage({mount,earth,p,popup,go,origin,via,quiet}){
     <button class="brand" data-nav="home"><img src="media/brand.svg" alt="">WiggMap</button>
     <span class="vy-brand">${series}</span>
     <div class="vy-controls">
+      ${reel.chapters?`<button id="vy-chapters" hidden aria-haspopup="dialog" title="${selectStop}">${icon('layout-grid',16)}${stops}</button>`:''}
       <button id="vy-audio" aria-pressed="false" title="${sound}">${icon('audio-lines',19)}<span></span></button>
       <button id="vy-info" ${labelled(credits,'info')}</button>
       <button id="vy-fit" aria-pressed="false" hidden ${labelled(fit,'shrink')}</button>
@@ -71,6 +89,7 @@ export function voyage({mount,earth,p,popup,go,origin,via,quiet}){
     <h2 tabindex="-1">${reel.question}</h2>
     <div>
       <button class="cta" ${id==='kyoto'?'data-today':`data-nav="reperage" data-id="${id}"`}>${id==='kyoto'&&todaysPlan()?todayLabel():reel.action} ${icon('arrow-right',18)}</button>
+      ${reel.chapters?`<button id="vy-revisit" aria-haspopup="dialog">${icon('layout-grid',16)} ${selectStop}</button>`:''}
       <button class="vy-guide" data-open="${id}">${t('Découvrir','Explore','Explorar')} ${name} ${icon('arrow-up-right',17)}</button>
       <button id="vy-replay">${icon('rotate-ccw',16)} ${replay}</button>
     </div>
@@ -81,7 +100,7 @@ export function voyage({mount,earth,p,popup,go,origin,via,quiet}){
     <div class="vy-place"><small></small><strong></strong></div>
     <time></time>
     <button id="vy-skip">${skip} ${icon('move-right',16)}</button>
-    <div class="vy-track" aria-hidden="true"><i></i></div>
+    <div class="vy-track" aria-hidden="true"><i></i>${reel.chapters?reel.scenes.filter(([sec])=>sec>startTime).map(([sec])=>`<b style="left:${100*(sec-startTime)/(duration-startTime)}%"></b>`).join(''):''}</div>
   </div>
   <button id="vy-continue" hidden>${icon('play')} ${play}</button>
   <span class="vy-note" role="status"></span>`
@@ -107,6 +126,7 @@ export function voyage({mount,earth,p,popup,go,origin,via,quiet}){
     bar.hidden=next==='end'||next==='ready'
     choices.hidden=!bar.hidden
     full.hidden=next!=='screen'
+    if(reel.chapters)one('#vy-chapters').hidden=next!=='screen'&&next!=='orbit'
     video.style.visibility=(next==='screen'||next==='orbit'&&!live||next==='end'&&video.currentTime>0&&!video.error)?'visible':'hidden'
     if(next!=='screen')signature.style.opacity=0
   }
@@ -151,7 +171,7 @@ export function voyage({mount,earth,p,popup,go,origin,via,quiet}){
     setPhase('end');orbit.draw(descent+1);onScreen()
     if(poster){
       video.style.visibility='hidden'
-      mount.style.backgroundImage=`url(${media}${id}-still.webp?v=arrival2)`
+      mount.style.backgroundImage=`url(${media}${id}-still.webp?v=${edition(id)})`
     }
     end.querySelector('h2').focus({preventScroll:true})
   }
@@ -198,9 +218,7 @@ export function voyage({mount,earth,p,popup,go,origin,via,quiet}){
     if(portrait.matches&&!mount.classList.contains('vy-fit')){
       const next=reel.scenes[index+1]?.[0]??duration
       const u=Math.max(0,Math.min(1,(at-start)/(next-start)))
-      // Ease into a long reveal, keep tracking a steady pan at constant speed.
-      const track=focus[1]-focus[0]>25?u*u*(3-2*u):u
-      const position=Math.round((focus[0]+(focus[1]-focus[0])*track)*10)/10
+      const position=Math.round(follow(focus,u)*10)/10
       if(position!==lastPosition){
         video.style.objectPosition=position+'% 50%'
         lastPosition=position
@@ -222,16 +240,16 @@ export function voyage({mount,earth,p,popup,go,origin,via,quiet}){
     draw()
     frame=requestAnimationFrame(tick)
   }
-  function start(){
+  function start(from=startTime){
     if(disposed)return
     mount.style.backgroundImage=''
-    live=!manual&&!!earth.renderer&&(!!origin||portrait.matches)
+    live=from<descent&&!manual&&!!earth.renderer&&(!!origin||portrait.matches)
     if(live){orbit.prepare();orbit.draw(0)}
     else orbit.draw(descent+1)
     const reload=phase==='error'||!video.hasAttribute('src')
     if(reload){video.src=file;video.preload="auto";video.load()}
-    video.currentTime=startTime
-    setPhase('orbit')
+    video.currentTime=from
+    setPhase(from>=descent?'screen':'orbit')
     playing=true;onScreen()
     toggle.focus({preventScroll:true})
     requestFilm()
@@ -261,9 +279,38 @@ export function voyage({mount,earth,p,popup,go,origin,via,quiet}){
   listen(mount,'focusin',wake)
   listen(portrait,'change',()=>{
     if(['orbit','screen'].includes(phase))draw()
-    else if(phase==='end')video.style.objectPosition=portrait.matches?reel.scenes.at(-1)[2][1]+'% 50%':''
+    else if(phase==='end')video.style.objectPosition=portrait.matches?reel.scenes.at(-1)[2].at(-1)+'% 50%':''
   })
-  one('#vy-start').onclick=one('#vy-replay').onclick=start
+  one('#vy-start').onclick=one('#vy-replay').onclick=()=>start()
+  if(reel.chapters){
+    const jump=index=>{
+      if(!reel.scenes[index]||disposed)return
+      if(playing)stop()
+      start(Math.max(startTime,reel.scenes[index][0]))
+    }
+    function browse(){
+      if(playing)stop()
+      const current=reel.scenes.findLastIndex(([sec])=>sec<=video.currentTime)
+      const items=reel.scenes.map(([sec,caption],i)=>
+        `<button data-chapter="${i}" ${i===current&&phase!=='end'?'aria-current="true"':''}>
+          <span style="background-image:url(${media}${id}-stops.webp?v=${edition(id)});background-position:0 ${100*i/(reel.scenes.length-1)}%">
+            <small>0:${twod(Math.floor(sec))}</small></span>${esc(caption)}</button>`).join('')
+      popup(name+' · '+stops,`<div class="vy-stops">${items}</div>`)
+      const dialog=$('.vy-stops').closest('dialog')
+      for(const button of $$('[data-chapter]',dialog))button.onclick=()=>{
+        dialog.close()
+        jump(Number(button.dataset.chapter))
+      }
+    }
+    one('#vy-chapters').onclick=one('#vy-revisit').onclick=browse
+    listen(document,'keydown',e=>{
+      if(!['ArrowLeft','ArrowRight'].includes(e.key)||e.repeat||e.altKey||e.ctrlKey||e.metaKey||
+          $('dialog[open]')||!['orbit','screen'].includes(phase))return
+      e.preventDefault()
+      const current=reel.scenes.findLastIndex(([sec])=>sec<=video.currentTime+.015)
+      jump(Math.max(0,current+(e.key==='ArrowRight'?1:-1)))
+    })
+  }
   one('#vy-skip').onclick=finish
   toggle.onclick=resume.onclick=switchPlayback
   full.onclick=()=>{

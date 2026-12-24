@@ -22,7 +22,7 @@ def launch(browser,city,w,h,lang,selector):
     assert p.locator('.vy-signature').evaluate("e=>+getComputedStyle(e).opacity>.65")
     v=p.locator('video')
     assert v.evaluate("v=>v.muted&&!v.paused")
-    for at in (10.55,14.95,17.4):
+    for at in ((9.5,12.4,15.2,17.9,21,23.5,26,28.7,29.4) if city=='bangkok' else (10.55,14.95,17.4)):
         v.evaluate("""(v,t)=>new Promise(resolve=>{
             v.addEventListener('seeked',()=>v.requestVideoFrameCallback(()=>resolve(true)),{once:true})
             v.currentTime=t
