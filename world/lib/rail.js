@@ -11,12 +11,14 @@ export function rail(root,after){
   const mark=()=>{
     const line=innerHeight*.38
     let i=-1
-    parts.forEach((n,k)=>{if(n.getBoundingClientRect().top<=line)i=k})
+    // A section may still be waiting for its content, or have none.
+    parts.forEach((n,k)=>{const there=n.isConnected&&!n.hidden;buttons[k].hidden=!there;if(there&&n.getBoundingClientRect().top<=line)i=k})
     if(i===now)return
     now=i;buttons.forEach((b,k)=>b.toggleAttribute('aria-current',k===i))
     const b=buttons[i],box=nav.firstChild
     if(b)box.scrollTo({left:b.offsetLeft-box.clientWidth/2+b.offsetWidth/2,behavior:'smooth'})
   }
   addEventListener('scroll',mark,{passive:true});mark()
-  return ()=>removeEventListener('scroll',mark)
+  const grown=new ResizeObserver(mark);grown.observe(root)
+  return ()=>{removeEventListener('scroll',mark);grown.disconnect()}
 }
