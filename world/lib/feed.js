@@ -5,6 +5,7 @@ import {palettes} from './palettes.js'
 import {reduce} from './planet.js'
 import {readScenes,route,picture,relief} from './scenes.js'
 import {drift} from './drift.js'
+import {filmOf,still as poster,play} from './films.js'
 
 let last
 // The city the visitor will find again when coming back from a page.
@@ -12,16 +13,18 @@ export const leftAt=id=>{last=id}
 const still=()=>reduce.matches||navigator.connection?.saveData||new URLSearchParams(location.search).has('lite')
 export const enterLabel=t('Entrer','Go in','Entrar')
 
+const front=id=>filmOf(id)?poster(id):picture(id)
+
 export function feed({stage,go,notify}){
   const ids=route()
   stage.innerHTML=`<section class="feed" tabindex="0" aria-label="${t('Les villes, une par écran','Cities, one per screen','Las ciudades, una por pantalla')}">${ids.map((id,i)=>{
     const p=db[id],[h,c,h2]=palettes[id]||palettes[p.parent]||[15,.075,85]
     return `<article class="fc" data-city="${id}" style="--h:${h};--c:${c};--h2:${h2}">
-      <div class="fc-picture">${i?'':`<img src="${picture(id)}" alt="" fetchpriority="high">`}</div>
+      <div class="fc-picture">${i?'':`<img src="${front(id)}" alt="" fetchpriority="high">`}</div>
       <div class="fc-text">
         ${i?'':`<h1>${t('Une planète. Mille vies.','One planet. A thousand lives.','Un planeta. Mil vidas.')}<br>${t('Laquelle est la tienne ?','Which one is yours?','¿Cuál es la tuya?')}</h1>`}
         <h2>${esc(p.name)}</h2>
-        <p class="fc-where">${esc(parent(p).name)}, <time data-zone="${esc(p.zone)}">${clock(p.zone)}</time></p>
+        <p class="fc-where">${p.zone?`<button data-open="${p.parent}">${esc(parent(p).name)}</button>, <time data-zone="${esc(p.zone)}">${clock(p.zone)}</time>`:t('Le pays entier','The whole country','El país entero')}</p>
         <p class="fc-scene"></p>
         <div class="fc-act"><button class="cta" data-open="${id}" aria-label="${enterLabel} : ${esc(p.name)}">${enterLabel} ${icon('arrow-right',19)}</button>${mark(p)}</div>
       </div>
@@ -30,14 +33,14 @@ export function feed({stage,go,notify}){
       <button data-step="1" aria-label="${t('Ville suivante','Next city','Ciudad siguiente')}">${icon('chevron-down',22)}</button></div>
     <p class="feed-hint">${icon('chevron-up',18)}${t('Glisse pour changer de ville','Swipe to change city','Desliza para cambiar de ciudad')}</p>
     <small class="feed-ai">${t('Illustration IA','AI illustration','Ilustración IA')}</small>`
-  const box=$('.feed',stage),cards=$$('.fc',box),hint=$('.feed-hint',stage)
-  let at=-1,camera,texts,wait,closed=false
+  const box=$('.feed',stage),cards=$$('.fc',box),hint=$('.feed-hint',stage),label=$('.feed-ai',stage)
+  let at=-1,film,camera,texts,wait,closed=false
   const move=still()?null:()=>camera===undefined?camera=drift():camera
   const paint=i=>{
     const card=cards[i]
     if(!card)return
     const id=card.dataset.city
-    if(!$('img',card)){const img=new Image();img.alt='';img.decoding='async';img.src=picture(id);$('.fc-picture',card).append(img)}
+    if(!$('img',card)){const img=new Image();img.alt='';img.decoding='async';img.src=front(id);$('.fc-picture',card).append(img)}
     if(texts&&!card.dataset.said){card.dataset.said='1';$('.fc-scene',card).textContent=texts[id][1]}
   }
   function arrive(i){
@@ -51,8 +54,10 @@ export function feed({stage,go,notify}){
     $('[data-step="1"]',stage).disabled=i===cards.length-1
     if(!first)hint.classList.add('gone')
     // The camera waits until the swipe is over: scrolling stays free.
-    clearTimeout(wait)
-    if(move)wait=setTimeout(()=>move()?.show($('.fc-picture',cards[i]),picture(ids[i]),relief(ids[i])).then(()=>paint(i+2)).catch(()=>{}),first?500:320)
+    clearTimeout(wait);film?.remove();film=null
+    label.textContent=filmOf(ids[i])?t('Images réelles','Real footage','Imágenes reales'):t('Illustration IA','AI illustration','Ilustración IA')
+    if(move&&filmOf(ids[i])){camera?.rest();wait=setTimeout(()=>{film=play($('.fc-picture',cards[i]),ids[i])},first?500:320)}
+    else if(move)wait=setTimeout(()=>move()?.show($('.fc-picture',cards[i]),picture(ids[i]),relief(ids[i])).then(()=>paint(i+2)).catch(()=>{}),first?500:320)
   }
   const settle=()=>arrive(Math.round(box.scrollTop/(box.clientHeight||1)))
   box.addEventListener('scroll',settle,{passive:true})

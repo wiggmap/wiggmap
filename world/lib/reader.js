@@ -1,8 +1,10 @@
 import {lenses,focusName,readingFiles,guideSources,marker,bindLens,bindReview,navigatorBar} from './reading.js'
 import {corrections,editArchive} from './editorial.js'
+import {weave,about,shelve,placeCard,cover,tidy} from './threads.js'
+import {hasScene,picture} from './scenes.js'
 import {supported,walk} from './street-entry.js'
 import {prepareEditions,editionHTML,bindEdition,sourceDate} from './city-editions.js'
-import {$, $$, storiesTitle, names as n, lang, t, icon, esc, button, db, parent, normalize, fetchJSON, mark, store, photo, dayKey, seed} from './catalog.js'
+import {$, $$, storiesTitle, names as n, lang, t, icon, esc, button, db, parent, normalize, fetchJSON, mark, store, dayKey, seed} from './catalog.js'
 import {observations,thermal,bindThermal} from './facts.js'
 
 let index,dispose
@@ -50,7 +52,8 @@ export async function readView({stage,go,popup},archive=false){
     const next=Object.keys(index).filter(k=>!!index[k].place===!!article?.place)
     const related=p?parent(p).children.filter(k=>k.id!==key&&index[k.id]):[]
     const following=related[0]?.id||next[(next.indexOf(key)+1)%next.length]
-    const notes=`<div id="reading-review"></div>${review?.html||''}${p?guideSources(parent(p),sources):''}`
+    // A story about 1966 is read as a story. The others say what to check, after the text.
+    const tale=/^(1966|2056)-/.test(key),first=review?.html||'',notes=`<div id="reading-review"></div>${edition?first:''}${p?guideSources(parent(p),sources):''}`
     const imageLabel=edition?t('Illustration générée','Generated illustration','Ilustración generada'):t('Illustration','Illustration','Ilustración')
     document.title=caption+' · WiggMap'
     host.innerHTML=`<article class="reader${edition?' dispatch':''}">
@@ -58,10 +61,9 @@ export async function readView({stage,go,popup},archive=false){
         <button class="pill" data-nav="stories">${icon('book-open',17)}${title}</button>
         <div class="flex">${depth>.03&&depth<.98?`<button id="resume-reading" class="chip">${readOn} ${Math.round(depth*100)}%</button>`:''}
         ${button('share','share-2',n.link)}${p?mark(p):''}</div></div>
-      <header class="spread portrait-lede">${photo(article||p,'',true)}
-        <div><div class="eyebrow">WiggMap · ${marker(key,article)}</div>
-        <h1>${esc(caption)}</h1>
-        <div class="wrap"><b>Wigg</b> · ${article?.date||t('Archive','Archive','Archivo')} · ~${minutes} min · ${imageLabel}</div></div></header>
+      <header class="spread portrait-lede"><img src="${esc(article?cover({key,...article}):hasScene(key)?picture(key):p.photo)}" alt="" fetchpriority="high">
+        <div><h1>${esc(caption)}</h1>
+        <p class="rd-by">${article?.date?new Intl.DateTimeFormat(lang,{dateStyle:'long',timeZone:'UTC'}).format(new Date(article.date)):t('Archive','Archive','Archivo')}, ${minutes} ${t('min de lecture','min read','min de lectura')}. ${imageLabel}</p></div></header>
       <div class="book-grid">
         <aside class="book-side stack"><button class="text accent" id="contents">${icon('list',19)}${book}</button>
           <button class="text" id="magnify" aria-pressed="false">${icon('scan',18)}${focusName}</button>
@@ -71,12 +73,14 @@ export async function readView({stage,go,popup},archive=false){
 
         </aside>
         <div class="book-flow">
-          <div class="origin-note">${icon('info',17)}<small>${edition?sourceDate:warning}</small></div>
-          ${edition?'':notes}
+          ${tale?'':`<div class="origin-note">${icon('info',17)}<small>${edition?sourceDate:warning}</small></div>`}
+          ${edition?'':first}
           ${navigatorBar()}<section id="chapter">${html}</section>
-          ${edition?notes:''}
+          ${notes}
           ${p?`<section class="surface" id="context"><h2>${details}</h2>${thermal(p)}${observations(p,true)}</section>`:''}
-          <button data-read="${following}" class="next-read">${photo(index[following])}<span>${esc(index[following].title)}</span>${icon('arrow-right')}</button>
+          <section class="rd-places" hidden><h2>${t('Entre dans les lieux de cette chronique','Step into the places in this chronicle','Entra en los lugares de esta crónica')}</h2><div class="tr-places"></div></section>
+          <section class="rd-more" hidden><h2>${t('Sur le même chemin','Along the same road','Por el mismo camino')}</h2><div class="tr-books"></div></section>
+          <button data-read="${following}" class="next-read"><img src="${esc(cover({key:following,...index[following]}))}" alt="" loading="lazy" decoding="async"><span>${esc(index[following].title)}</span>${icon('arrow-right')}</button>
         </div>
       </div>
       <progress id="progress" max="1" value="0" aria-label="${readOn}"></progress></article>`
@@ -130,11 +134,21 @@ export async function readView({stage,go,popup},archive=false){
     }
     addEventListener('scroll',track,{passive:true})
     if(edition)bindEdition(chapter)
-    if(!edition||key==='kyoto')bindReview({chapter,key,place:p?parent(p):null,patterns:reading.patterns,sources,popup,title:caption,date:article?.date})
+    if(!tale&&(!edition||key==='kyoto'))bindReview({chapter,key,place:p?parent(p):null,patterns:reading.patterns,sources,popup,title:caption,date:article?.date})
     review?.annotate(chapter)
+    // Every place named in the text is a door. The main ones wait at the end.
+    tidy(chapter)
+    const met=weave(chapter,p?[p.id]:[])
+    const main=[...(p?[p,...(p.parent?[parent(p)]:[])]:[]),...met.map(id=>db[id])].filter((x,i,a)=>x&&a.indexOf(x)===i).slice(0,p?6:8)
+    if(main.length){const box=$('.rd-places',host);$('.tr-places',box).innerHTML=main.map(x=>placeCard(x)).join('');box.hidden=false}
+    const theme=main[p?.parent?1:0]
+    if(theme)about(theme.id).then(list=>{
+      const box=$('.rd-more',host),rows=list.filter(b=>b.key!==key).slice(0,3)
+      if(box&&rows.length){$('.tr-books',box).innerHTML=shelve(rows);box.hidden=false}
+    }).catch(()=>{})
     bindLens(chapter,reading.patterns)
     dispose=()=>{clearTimeout(timer);removeEventListener('scroll',track)}
-  }catch{if(host.isConnected)host.innerHTML='<a href="" class="pill">'+t('Réessayer','Retry','Reintentar')+'</a>'}
+  }catch(e){console.error(e);if(host.isConnected)host.innerHTML='<a href="" class="pill">'+t('Réessayer','Retry','Reintentar')+'</a>'}
 }
 function browse(host,reading,go){
   let group='all'
@@ -148,7 +162,7 @@ function browse(host,reading,go){
   const noHits=t('Aucun texte pour cette recherche.','No stories found.','No hay textos para esta búsqueda.')
   const clear=t('Effacer les filtres','Clear filters','Quitar filtros')
   document.title=title+' · WiggMap'
-  host.innerHTML=`<section class="page-heading spread"><div><div class="eyebrow">WiggMap · ${books.length}</div><h1>${title}<em>.</em></h1></div></section>
+  host.innerHTML=`<section class="page-heading spread"><div><h1>${title}</h1><p>${t('105 récits et guides, écrits pour WiggMap. Chacun ouvre sur les lieux qu’il raconte.','105 stories and guides, written for WiggMap. Each one opens onto the places it describes.','105 relatos y guías, escritos para WiggMap. Cada uno abre los lugares que cuenta.').replace('105',books.length)}</p></div></section>
      <div class="library-tools">
      ${prior?.title&&prior.lang===lang&&prior.depth<.98&&(index[prior.key]||db[prior.key])?`<button class="text accent continue-book" data-read="${esc(prior.key)}">${readOn} · ${esc(index[prior.key]?.title||prior.title)}</button>`:''}
      <div class="library-controls"><input type="search" id="library-search" placeholder="${placeholder}" aria-label="${placeholder}">
@@ -173,7 +187,7 @@ function browse(host,reading,go){
     $('#dates').textContent=list.length+' / '+books.length
     $('.shelf').innerHTML=list.map(([k,a],i)=>{
       const tag=topic?lenses[topic]+' · '+reading.hits[k][at]+' '+t('mentions','mentions','menciones'):marker(k,a)
-      return `<button data-read="${k}">${photo(a,'',i===0)}<span><small>${tag}</small>${esc(a.title)}<small>${a.date||'—'} · ${Math.ceil(a.words/220)} min ${icon('arrow-up-right',16)}</small></span></button>`
+      return `<button data-read="${k}"><img src="${esc(cover({key:k,...a}))}" alt="" ${i?'loading="lazy"':'fetchpriority="high"'} decoding="async"><span><small>${tag}</small>${esc(a.title)}<small>${a.date||'—'} · ${Math.ceil(a.words/220)} min ${icon('arrow-up-right',16)}</small></span></button>`
     }).join('')||`<div class="empty-shelf"><p>${noHits}</p><button class="pill" id="reset-books">${clear}</button></div>`
     if(!list.length)$('#reset-books').onclick=()=>{picker.value='';input.value='';group='all';render();input.focus()}
     if(topic)$$('.shelf [data-read]').forEach(b=>b.onclick=e=>{

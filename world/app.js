@@ -3,7 +3,7 @@ import {frames,photoJournal} from './lib/reality-journal.js'
 import {intention} from './lib/direction.js'
 import {reperage,visits} from './lib/reperage.js'
 import {feed} from './lib/feed.js'
-import {hasScene} from './lib/scenes.js'
+import {hasScene,hasLand} from './lib/scenes.js'
 import {studies,studioURL} from './lib/cinema-catalog.js'
 import {photoFlights} from './lib/street-entry.js'
 import {realCities,tracks,realityURL} from './lib/reality-cities.js'
@@ -380,7 +380,7 @@ let endVista,endExpedition,arrival
 // page has settled. The home page then starts with a third of the code.
 let play,library
 const rooms={
-  city:()=>import('./lib/city.js'),dossier:()=>import('./lib/dossier.js'),
+  city:()=>import('./lib/city.js'),country:()=>import('./lib/country.js'),dossier:()=>import('./lib/dossier.js'),
   projects:()=>import('./lib/projects.js'),casebook:()=>import('./lib/casebook.js'),
   match:()=>import('./lib/compass.js'),compare:()=>import('./lib/life.js'),
   game:()=>import('./lib/game.js').then(m=>play=m),globe:()=>import('./lib/expedition.js'),
@@ -397,7 +397,7 @@ function enter(needs,run){
 }
 function warm(){
   if(navigator.connection?.saveData||new URLSearchParams(location.search).has('lite'))return
-  const next=['city','dossier','match','globe','compare','reader','game']
+  const next=['city','country','dossier','match','globe','compare','reader','game']
   const step=()=>{const k=next.shift();if(k)rooms[k]().catch(()=>{}).then(()=>setTimeout(step,400))}
   setTimeout(()=>(window.requestIdleCallback||setTimeout)(step),view==='home'?900:3500)
 }
@@ -446,7 +446,7 @@ function settle(){
 }
 // A city opens on its scene. The full record keeps its own address, and any
 // older link that asks for a tool, a date or a view still lands on it.
-const simple=url=>hasScene(url.searchParams.get('id'))&&!['full','scene','at','date','trip','edition','pose','walk','stand','topic','to','temp','month'].some(k=>url.searchParams.has(k))
+const simple=url=>(hasScene(url.searchParams.get('id'))||hasLand(url.searchParams.get('id')))&&!['full','scene','at','date','trip','edition','pose','walk','stand','topic','to','temp','month'].some(k=>url.searchParams.has(k))
 function render(){
   const ask=new URLSearchParams(location.search)
   if(!complete&&(ask.get('view')||'home')!=='home'){
@@ -564,7 +564,8 @@ function render(){
         if(mount.isConnected)mount.innerHTML=`<button class="pill st-loading" data-open="${active.id}">${n.open} ${esc(active.name)} →</button>`
       })
       endVista=()=>{cleanup?.();document.body.classList.remove('in-street')}
-    }else if(simple(url))enter(['city'],m=>{endVista=m.city({stage,p:active,go,notify})})
+    }else if(simple(url)&&hasLand(active.id))enter(['country'],m=>{endVista=m.country({stage,p:active,go,notify})})
+    else if(simple(url))enter(['city'],m=>{endVista=m.city({stage,p:active,go,notify,popup})})
     else enter(['dossier'],m=>{endVista=m.dossier({stage,current:active,go,popup,notify})})
   }
   if(view==='compare'){const chosen=current;enter(['compare'],m=>m.life({stage,current:chosen,search,notify,go,popup}))}

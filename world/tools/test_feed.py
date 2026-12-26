@@ -25,7 +25,8 @@ with sync_playwright() as p:
             g.goto(base+lang);g.wait_for_selector('.fc.here .fc-scene:not(:empty)')
             over=g.evaluate(fits);check(not over,f'{lang} {w}x{h}: {over}')
         ids=g.evaluate("[...document.querySelectorAll('.fc')].map(n=>n.dataset.city)")
-        check(len(set(ids))==76,f'{lang}: {len(set(ids))} cities in the feed')
+        lands=['japan'];check(len(set(ids))==76+len(lands),f'{lang}: {len(set(ids))} cards in the feed')
+        ids=[i for i in ids if i not in lands]
         g.set_viewport_size({'width':320,'height':640})
         for id in ids:
             g.goto(base+lang+'&view=place&id='+id);g.wait_for_selector('.cy-list:not([aria-busy])',timeout=15000)
@@ -46,7 +47,7 @@ with sync_playwright() as p:
     g.click('.cy-next');g.wait_for_timeout(700);third=g.evaluate("new URL(location).searchParams.get('id')");check(third!=second,'next city')
     g.click('.cy-back');g.wait_for_selector('.fc.here');check(g.evaluate("document.querySelector('.fc.here').dataset.city")==third,'back to the same card')
     g.go_back();g.wait_for_selector('.city');g.click('[data-full]');g.wait_for_selector('#vista');check('full=1' in g.url,'full record')
-    g.goto(base+'fr&view=place&id=japan');g.wait_for_selector('#vista');check(not g.query_selector('.city'),'countries keep their page')
+    g.goto(base+'fr&view=place&id=portugal');g.wait_for_selector('#vista');check(not g.query_selector('.city'),'other countries keep their page')
     for old in('community','globe','match','compare','stories','game','saved'):
         g.goto(base+'fr&view='+old);g.wait_for_timeout(900);check(len(g.inner_text('#stage')+g.inner_text('#tools'))>20,'view '+old)
     b.close()

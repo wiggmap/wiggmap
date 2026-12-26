@@ -17,7 +17,7 @@ export const src={
   language:{name:'Unicode CLDR',href:'https://github.com/unicode-org/cldr-json/blob/main/cldr-json/cldr-core/supplemental/territoryInfo.json',when:t('Langue officielle','Official language','Idioma oficial')}
 }
 export const essentials={
-  rent:{big:'290 – 340 €',sub:t('Un studio avec cuisine (1K), par mois : 49 600 ¥ à Fushimi, 59 400 ¥ à Nakagyō, au centre.','A studio with a kitchen (1K), per month: ¥49,600 in Fushimi, ¥59,400 in central Nakagyō.','Un estudio con cocina (1K), al mes: 49 600 ¥ en Fushimi, 59 400 ¥ en Nakagyō, en el centro.'),source:src.rent},
+  rent:{big:'290 – 340 €',euros:[290,340],sub:t('Un studio avec cuisine (1K), par mois : 49 600 ¥ à Fushimi, 59 400 ¥ à Nakagyō, au centre.','A studio with a kitchen (1K), per month: ¥49,600 in Fushimi, ¥59,400 in central Nakagyō.','Un estudio con cocina (1K), al mes: 49 600 ¥ en Fushimi, 59 400 ¥ en Nakagyō, en el centro.'),source:src.rent},
   wage:{big:'≈ 2 120 €',sub:t('366 800 ¥ par mois en moyenne dans la préfecture, brut, avant primes.','¥366,800 a month on average in the prefecture, gross, before bonuses.','366 800 ¥ al mes de media en la prefectura, bruto, sin primas.'),source:src.wage},
   hard:[{label:t('Rester et travailler','Staying and working','Quedarse y trabajar'),text:t('Le statut des nomades numériques demande 10 millions de yens de revenus par an et s’arrête à six mois, sans prolongation. Un emploi japonais suit d’autres règles.','Digital nomad status requires ¥10 million a year in income and ends after six months, with no extension. A Japanese job follows other rules.','El estatus de nómada digital exige 10 millones de yenes de ingresos al año y termina a los seis meses, sin prórroga. Un empleo japonés sigue otras reglas.'),source:src.visa}]
 }

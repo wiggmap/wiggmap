@@ -10,6 +10,7 @@ import {essentials as rio} from './rio-facts.js'
 import {hasLiving} from './living-cities.js'
 
 const verified={bangkok,kyoto,'rio-de-janeiro':rio}
+export const rentOf=p=>verified[p.id]?.rent?.euros
 const soon=t('Pas encore vérifié','Not verified yet','Aún sin verificar')
 const month=(m,style='long')=>new Intl.DateTimeFormat(lang,{month:style,timeZone:'UTC'}).format(Date.UTC(2020,m,1))
 const cite=s=>s?`<a href="${esc(s.href)}" target="_blank" rel="noopener noreferrer">${esc(s.name)}</a> · ${esc(s.when)}`:''

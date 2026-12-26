@@ -28,3 +28,23 @@ Seulement avec des droits vérifiés. Elle prendrait la place de l'image dans `.
 
 ## Vérifier
 `python3 world/tools/test_feed.py` : 76 villes, trois langues, quatre tailles d'écran, et le parcours complet.
+
+# Un chemin fini : Japon → Kyoto → chronique (26 décembre 2026)
+
+Flo : « l'immersion, la journée, les connexions entre pages, c'est nul ». Avant d'étendre, un seul chemin terminé.
+
+## Ce qui est nouveau
+- **Page pays** (`lib/country.js`, contenu dans `lib/countries/japan.js`) : une longue page avec un petit menu qui suit (`lib/rail.js`). Chaque chiffre a été revérifié et porte sa source. L'ancienne fiche reste à `&full=1`. Les 159 autres pays gardent leur page pour l'instant.
+- **Film de Kyoto** (`lib/films.js`, `media/films/`) : 21 secondes, muet, il part tout seul sur l'accueil, en haut de la page ville et dans la carte de Kyoto sur la page Japon. Trois plans filmés et trois photos mises en mouvement, sources Wikimedia Commons. Le crédit s'ouvre depuis « Images réelles, sources ». Montage : `python3 world/tools/kyoto-film.py`, partagé en CC BY-SA 4.0.
+- **Liens entre pages** (`lib/threads.js`) : dans chaque chronique, le premier passage qui cite un lieu ouvre ce lieu ; à la fin, les lieux cités et trois lectures proches. Sur un lieu, les chroniques qui en parlent (`data/threads.json`, refait par `python3 world/tools/threads.py`).
+- **« Et avec ton budget ? »** (`lib/budget.js`) remplace la journée sur les pages ville et compare les villes d'un pays. Le revenu ne quitte pas le navigateur. La journée reste dans le menu Plus.
+- **Chroniques** : même entrée en image que les autres pages. Les récits 1966 et 2056 n'ont plus de panneau d'avertissement avant le texte ; pour les guides, il passe à la fin.
+
+## Ajouter un pays
+Copier `lib/countries/japan.js`, l'ajouter à `told` dans `lib/country.js`, à `lands` et à l'ordre dans `lib/scenes.js`, puis son image et son relief dans `media/cities/`.
+
+## Ajouter un film
+Deux fichiers `media/films/<ville>-wide.mp4` et `-tall.mp4`, deux images `.webp` du premier plan, puis une entrée dans `lib/films.js` avec les droits de chaque plan. Pour Kyoto et la première image du site, voir aussi `boot.js`.
+
+## Vérifier
+`python3 world/tools/test_path.py` : le chemin entier en trois langues, et les 105 chroniques.

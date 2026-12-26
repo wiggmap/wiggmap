@@ -15,7 +15,7 @@ export const src={
   homicide:{name:'World Bank · WDI',href:'https://data.worldbank.org/indicator/VC.IHR.PSRC.P5',when:t('Brésil entier, 2022','All of Brazil, 2022','Todo Brasil, 2022')}
 }
 export const essentials={
-  rent:{big:'290 – 580 €',sub:t('Pour 45 m², par mois : environ 1 750 R$ à Tijuca, 3 480 R$ à Copacabana. Charges d’immeuble en plus.','For 45 m², per month: about R$1,750 in Tijuca, R$3,480 in Copacabana. Building fees on top.','Por 45 m², al mes: unos 1750 R$ en Tijuca, 3480 R$ en Copacabana. Gastos de comunidad aparte.'),source:src.rent},
+  rent:{big:'290 – 580 €',euros:[290,580],sub:t('Pour 45 m², par mois : environ 1 750 R$ à Tijuca, 3 480 R$ à Copacabana. Charges d’immeuble en plus.','For 45 m², per month: about R$1,750 in Tijuca, R$3,480 in Copacabana. Building fees on top.','Por 45 m², al mes: unos 1750 R$ en Tijuca, 3480 R$ en Copacabana. Gastos de comunidad aparte.'),source:src.rent},
   wage:{big:'≈ 680 €',sub:t('4 086 R$ par mois en moyenne dans l’État de Rio.','R$4,086 a month on average in the state of Rio.','4086 R$ al mes de media en el estado de Río.'),source:src.wage},
   hard:[{label:t('Rester et travailler','Staying and working','Quedarse y trabajar'),text:t('Le visa des nomades numériques demande 1 500 $ de revenus étrangers par mois, ou 18 000 $ d’épargne. Un emploi brésilien suit d’autres règles.','The digital nomad visa requires US$1,500 a month in foreign income, or US$18,000 in savings. A Brazilian job follows other rules.','El visado de nómada digital exige 1500 $ al mes de ingresos extranjeros, o 18 000 $ de ahorros. Un empleo brasileño sigue otras reglas.'),source:src.visa}]
 }
