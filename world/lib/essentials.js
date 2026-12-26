@@ -60,7 +60,7 @@ function obstacles(p,known){
   return list.slice(0,4)
 }
 // The figures, full width, in the colours of the place.
-export function essentials(p){
+export function essentials(p,{next=true}={}){
   const known=verified[p.id]
   const rent=known?.rent?cell('house',t('Loyer','Rent','Alquiler'),known.rent.big,known.rent.sub,cite(known.rent.source)):
     `<div class="es-cell open" data-rent><small>${icon('house',17)}${t('Loyer','Rent','Alquiler')}</small><b>…</b><p></p><footer></footer></div>`
@@ -70,8 +70,8 @@ export function essentials(p){
     ['scale','data-nav="compare"',t('Comparer avec une autre destination','Compare with another place','Comparar con otro destino')]
   return `<section class="essentials" aria-labelledby="es-title" tabindex="-1"><h2 id="es-title">${t('Vivre ici, en chiffres','Living here, in figures','Vivir aquí, en cifras')}</h2>
     <div class="es-grid">${rent}${pay(p,known)}${prices(p)}${weather(p)}</div>
-    <div class="es-next"><button class="cta" ${action}>${icon(glyph,19)}${line}</button>
-      <button class="pill" data-nav="community" data-id="${p.id}">${icon('messages-square',18)}${t('Demander à quelqu’un sur place','Ask someone who lives there','Preguntar a alguien de allí')}</button></div></section>`
+    ${next?`<div class="es-next"><button class="cta" ${action}>${icon(glyph,19)}${line}</button>
+      <button class="pill" data-nav="community" data-id="${p.id}">${icon('messages-square',18)}${t('Demander à quelqu’un sur place','Ask someone who lives there','Preguntar a alguien de allí')}</button></div>`:''}</section>`
 }
 export function difficulties(p){
   const hard=obstacles(p,verified[p.id])

@@ -8,7 +8,7 @@ with sync_playwright() as pw:
     p=browser.new_page(viewport=dict(width=375,height=812),reduced_motion='reduce')
     p.on('pageerror',lambda e: errors.append(str(e)))
     p.on('response',lambda r:errors.append(str(r.status)+' '+r.url) if r.status>=400 else None)
-    p.goto(base+'?lang=fr&lite')
+    p.goto(base+'?lang=fr&lite&view=globe')
     p.wait_for_selector('#planet[data-engine]')
     info=p.evaluate("""async()=>{
       const {places,db,loadLegacy}=await import('./lib/catalog.js')
@@ -22,7 +22,7 @@ with sync_playwright() as pw:
         if(r.date!==date||new Set(r.ids).size!==3||r.ids.some(id=>!db[id]||db[id].zone))issues.push([date,'route'])
       }
       for(const p of places){
-        history.replaceState({},'','?lang=fr&view=place&lite&id='+p.id)
+        history.replaceState({},'','?lang=fr&view=place&lite&full=1&id='+p.id)
         dispatchEvent(new PopStateEvent('popstate'))
         const ready=await new Promise(resolve=>{
           const timer=setTimeout(()=>{listener.disconnect();resolve(false)},4000)

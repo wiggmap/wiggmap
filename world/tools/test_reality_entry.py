@@ -51,7 +51,7 @@ def test_entry():
             if not auto:
                 p.locator('#notes').click()
                 assert p.locator('#links a[href*="reality.html"]').count()==1
-            p.goto(base+'?view=place&id='+city+'&lang='+lang)
+            p.goto(base+'?view=place&full=1&id='+city+'&lang='+lang)
             p.locator('.atlas-gates [data-reality]').click()
             p.wait_for_selector('#view[data-index]')
             p.locator('#notes').click()
@@ -64,7 +64,7 @@ def test_entry():
             p.close()
         p=page(browser,390,844)
         p.goto(base+'?lang=fr')
-        p.locator('.find').click()
+        p.locator('#head [data-action=find]').click()
         p.locator('[data-type=photos]').click()
         p.fill('#search','BeLEM')
         p.locator('#search').press('ArrowDown')
@@ -80,7 +80,7 @@ def test_entry():
         assert sorted(p.locator('#modal [data-reality]').evaluate_all('els=>els.map(e=>e.dataset.reality)'))==photos(p)
         check(p,'reality-menu')
         p.keyboard.press('Escape')
-        p.locator('.find').click()
+        p.locator('#head [data-action=find]').click()
         p.locator('[data-type=photos]').click()
         p.fill('#search','Kioto')
         secondary=(world/'media/reality/kyoto-park/cover.webp').is_file()
@@ -89,7 +89,7 @@ def test_entry():
         assert 'city=kyoto' in p.url and ('walk=kyoto-park' in p.url)==secondary
         check(p,'reality-secondary')
         p.goto(base+'?lang=fr')
-        p.locator('.find').click()
+        p.locator('#head [data-action=find]').click()
         p.fill('#search','Carnavalet')
         if 'paris' in active:
             p.locator('[data-walk=paris]').click()

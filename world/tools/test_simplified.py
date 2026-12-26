@@ -1,5 +1,5 @@
 """Retired views redirect, kept views load, and the main path stays short."""
-import os
+import os,re
 from urllib.parse import urlsplit,parse_qs
 from playwright.sync_api import sync_playwright
 base=os.environ.get('WIGG','http://127.0.0.1:3000/world/')
@@ -47,12 +47,12 @@ def run():
                 if g.locator('#debug').count():errs.append('retry link')
                 text=g.locator('#stage').inner_text()
                 for junk in ('undefined','NaN','null','[object'):
-                    if junk in text:errs.append('text: '+junk)
+                    if re.search(r'(?<!\w)'+re.escape(junk)+r'(?!\w)' if junk!='[object' else r'\[object',text):errs.append('text: '+junk)
                 if errs:bad.append((w,lang,q,errs[:3]))
                 g.close()
-            g=c.new_page();g.goto(base+'?lite&lang='+lang);g.wait_for_selector('#gateway')
-            n=g.evaluate("[...document.querySelectorAll('button,a')].filter(e=>e.checkVisibility()).length")
-            assert n<=40,n
+            g=c.new_page();g.goto(base+'?lite&lang='+lang);g.wait_for_selector('.fc.here')
+            n=g.evaluate("[...document.querySelectorAll('button,a')].filter(e=>{const r=e.getBoundingClientRect();return e.checkVisibility()&&r.width&&r.bottom>0&&r.top<innerHeight}).length")
+            assert n<=14,n
             g.close();c.close()
         b.close()
         for row in bad:print(*row)

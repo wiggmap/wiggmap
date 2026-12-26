@@ -40,9 +40,9 @@ def run(browser,lang,width,height,motion):
     try:
         phrase,_,config=samples[lang][5]
         home=base+'?lang='+lang
-        p.goto(home)
-        p.fill('#gateway',phrase)
-        p.press('#gateway','Enter')
+        p.goto(home+'&view=match')
+        p.fill('#life-words',phrase)
+        p.press('#life-words','Enter')
         p.wait_for_selector('#try-kyoto')
         audit('match')
         hit('#try-kyoto')
@@ -113,13 +113,13 @@ def run(browser,lang,width,height,motion):
         # A fresh tab uses the same browser profile. No history state.
         p.close()
         new=ctx.new_page()
-        new.goto(home+'&view=place&id=kyoto')
+        new.goto(home+'&view=place&id=kyoto&full=1')
         new.click('#vista [data-today]')
         new.wait_for_selector('.kd-report')
         assert new.evaluate("async()=> (await import('./lib/kyoto-thread.js')).todaysPlan()")==saved
         new.click('[data-kd=clear]')
         new.click('[data-kd=erase]')
-        new.wait_for_selector('#vista')
+        new.wait_for_selector('.city')
         assert new.evaluate("async()=> (await import('./lib/kyoto-thread.js')).todaysPlan()") is None
         new.close()
         print(lang,'connect, mirror, new tab and reset OK',flush=True)

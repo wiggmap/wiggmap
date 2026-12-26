@@ -400,7 +400,7 @@ export async function compass({stage,search,go,popup,notify,phrase=''}){
     panel.innerHTML=s.searching&&(s.selectedKyoto||suits)?kyotoInvitation(snapshot,s.selectedKyoto):''
     if($('#try-kyoto'))$('#try-kyoto').onclick=()=>{
       if(!recordKyotoMatch(snapshot))notify(t('Profil conservé dans cet onglet seulement.','Profile kept only in this tab.','Perfil guardado solo en esta pestaña.'))
-      go('place','kyoto')
+      go('place','kyoto',false,{full:1})
     }
     switchPanel()
     const choices=pivots(baseline)

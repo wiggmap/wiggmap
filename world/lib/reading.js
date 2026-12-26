@@ -16,7 +16,7 @@ export const readingFiles=()=>files??=Promise.all([
 ]).catch(error=>{files=undefined;throw error})
 
 const union=new Set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE'.split(' '))
-const kyotoNotes=[
+export const kyotoNotes=[
   {
     id:'pass',pattern:/¥\s*700\b/,
     title:t('Kyoto · Le pass à 700 ¥ a expiré','Kyoto · The ¥700 pass has expired','Kioto · El pase de 700 ¥ ya no es válido'),

@@ -1,9 +1,9 @@
 import {screenings,filmLink,series} from './lib/voyage-status.js'
 import {frames,photoJournal} from './lib/reality-journal.js'
 import {intention} from './lib/direction.js'
-import {projects} from './lib/projects.js'
 import {reperage,visits} from './lib/reperage.js'
-import {departure} from './lib/departure.js'
+import {feed} from './lib/feed.js'
+import {hasScene} from './lib/scenes.js'
 import {studies,studioURL} from './lib/cinema-catalog.js'
 import {photoFlights} from './lib/street-entry.js'
 import {realCities,tracks,realityURL} from './lib/reality-cities.js'
@@ -12,9 +12,7 @@ import {sets,walkable,hasStreet} from './lib/street-places.js'
 import {withDay} from './lib/crossings.js'
 import {dress} from './lib/light.js'
 import {quiet} from './lib/wind.js'
-import {dossier} from './lib/dossier.js'
 import {hasLiving,scripts as livingCities} from './lib/living-cities.js'
-import {checklist} from './lib/casebook.js'
 import {leave} from './lib/landing.js'
 import {prepare,latest,climate,signal,mapped,label as measure,ref} from './lib/facts.js'
 import {todayLink} from './lib/kyoto-thread.js'
@@ -205,24 +203,20 @@ function menu(){
     <a class="text" href="/${lang}/privacy.html">${t('Confidentialité','Privacy','Privacidad')} ↗</a></div>`)
 }
 function heading(){
-  const sections={globe:n.home,match:'WiggMatch',compare:t('Comparer','Compare','Comparar'),connect:t('Échanger','Connect','Conectar')}
+  const sections={home:t('Villes','Cities','Ciudades'),globe:t('Globe','Globe','Globo'),match:t('Trouver','Find','Encontrar'),connect:t('Échanger','Connect','Conectar')}
   const myWorld=t('Mon monde','My world','Mi mundo')
   head.innerHTML=`<button class="brand" data-nav="home"><img src="media/brand.svg" alt="">WiggMap</button>
-    <nav aria-label="WiggMap">${[['globe','compass'],['match','sparkles'],['compare','scale'],['connect','users-round']].map(([key,glyph])=>{
-      const active=key===view||key==='connect'&&view==='community'||key==='globe'&&['place','home'].includes(view)
+    <nav aria-label="WiggMap">${[['home','images'],['globe','earth'],['match','sparkles'],['connect','users-round']].map(([key,glyph])=>{
+      const active=key===view||key==='connect'&&view==='community'||key==='home'&&view==='place'
       return `<button data-nav="${key==='connect'?'community':key}" ${active?'class="active" aria-current="page"':''}>${icon(glyph,19)}${sections[key]}</button>`
-    }).join('')}<button data-action="menu" aria-haspopup="dialog" class="${['day','reader','stories','reperage','game'].includes(view)?'active':''}">${icon('layout-grid',19)}<span>${more}</span></button></nav>
-    <div class="flex"><button data-action="lang" class="lang" aria-label="Language">${icon('globe',18)}${lang.toUpperCase()}${icon('chevron-down',14)}</button>
+    }).join('')}<button data-action="menu" aria-haspopup="dialog" class="${['day','reader','stories','reperage','game','compare'].includes(view)?'active':''}">${icon('layout-grid',19)}<span>${more}</span></button></nav>
+    <div class="flex">${button('find','search',n.search,'round')}<button data-action="lang" class="lang" aria-label="Language">${icon('globe',18)}${lang.toUpperCase()}${icon('chevron-down',14)}</button>
     <button class="pill" id="journal" data-nav="saved" aria-label="${myWorld}">${icon('bookmark',18)}<span>${myWorld}</span>${saved.size||frames().length||visits().length?'<i></i>':''}</button></div>`
 }
 window.addEventListener('wigg-visits',heading)
-let front,matchText=''
+let matchText=''
 function home(){
-  front=departure({stage,earth,go,notify,popup,search,share,match(text){
-    matchText=text
-    go('match')
-  }})
-  endVista=()=>{front.close();front=null}
+  endVista=feed({stage,go,notify})
 }
 function setPins(){
   const known=['lisbon','istanbul','dubai','kenya','thailand','iceland','rio-de-janeiro','new-york','tokyo','sydney','vancouver','bali','cancun','peru','south-africa','paris','kyoto','montreal','portugal','mexico-city','barcelona','indonesia','buenos-aires']
@@ -264,7 +258,7 @@ function clusters(model){
 }
 function drawLabels(model){
   if(view==='voyage')return
-  if(view==='home')return front?.paint(model)
+  if(view==='home')return
   if(view==='place'&&pins.length)return clusters(model)
   const seen=[],nodes=$('#pins').children
   const size=model.size
@@ -333,7 +327,7 @@ function go(mode,id='',replace=false,params={},instant=false){
   const frame=take
   const url=new URL(location.href)
   url.hash=''
-  for(const key of ['to','challenge','resume','topic','story','temp','m','band','pace','start','limit','month','date','at','trip','edition','pose','walk','scene','stand','light','doc','mode','look','engine','via'])url.searchParams.delete(key)
+  for(const key of ['to','challenge','resume','topic','story','temp','m','band','pace','start','limit','month','date','at','trip','edition','pose','walk','scene','stand','light','doc','mode','look','engine','via','full'])url.searchParams.delete(key)
   for(const [key,value] of Object.entries(params))url.searchParams.set(key,value)
   if(mode==='home')url.searchParams.delete('view')
   else url.searchParams.set('view',mode)
@@ -348,7 +342,7 @@ function go(mode,id='',replace=false,params={},instant=false){
   if(instant||reduce.matches||quiet()||document.hidden||url.searchParams.has('lite')||navigator.connection?.saveData){
     commit();return
   }
-  const fromSpace=landing&&(view!=='home'||front?.inSpace())&&['home','globe'].includes(view)&&earth.renderer&&$('#planet').getBoundingClientRect().bottom>innerHeight*.28
+  const fromSpace=landing&&view==='globe'&&earth.renderer&&$('#planet').getBoundingClientRect().bottom>innerHeight*.28
   const root=document.documentElement
   const roll=()=>{
     if(frame!==take)return
@@ -358,11 +352,11 @@ function go(mode,id='',replace=false,params={},instant=false){
       stage.animate?.([{opacity:.5,transform:'translateY(9px)'},{opacity:1,transform:'none'}],{duration:280})
       return
     }
-    root.dataset.cut=fromSpace?'orbit':view==='place'&&landing?'horizon':landing?'iris':mode==='home'?'lift':'page'
+    root.dataset.cut=landing&&hasScene(id)&&!Object.keys(params).length&&!fromSpace?'enter':view==='place'&&mode==='home'?'enter':fromSpace?'orbit':view==='place'&&landing?'horizon':landing?'iris':mode==='home'?'lift':'page'
     cut=document.startViewTransition(async()=>{
       if(frame!==take)return
       commit()
-      const picture=$('.view-landscape, .portrait-inset img')
+      const picture=$('.view-landscape, .portrait-inset img, .cy-picture img, .fc.here img')
       const ready=picture?.decode().catch(()=>{})||arrival
       if(ready)await Promise.race([ready,new Promise(r=>setTimeout(r,340))])
     })
@@ -386,6 +380,8 @@ let endVista,endExpedition,arrival
 // page has settled. The home page then starts with a third of the code.
 let play,library
 const rooms={
+  city:()=>import('./lib/city.js'),dossier:()=>import('./lib/dossier.js'),
+  projects:()=>import('./lib/projects.js'),casebook:()=>import('./lib/casebook.js'),
   match:()=>import('./lib/compass.js'),compare:()=>import('./lib/life.js'),
   game:()=>import('./lib/game.js').then(m=>play=m),globe:()=>import('./lib/expedition.js'),
   reader:()=>import('./lib/reader.js').then(m=>library=m)
@@ -401,9 +397,9 @@ function enter(needs,run){
 }
 function warm(){
   if(navigator.connection?.saveData||new URLSearchParams(location.search).has('lite'))return
-  const next=['match','globe','compare','reader','game']
+  const next=['city','dossier','match','globe','compare','reader','game']
   const step=()=>{const k=next.shift();if(k)rooms[k]().catch(()=>{}).then(()=>setTimeout(step,400))}
-  setTimeout(()=>(window.requestIdleCallback||setTimeout)(step),3500)
+  setTimeout(()=>(window.requestIdleCallback||setTimeout)(step),view==='home'?900:3500)
 }
 // No account code or account requests until the visitor chooses a social
 // surface. Guard against a slow download completing after another navigation.
@@ -448,7 +444,16 @@ function settle(){
     else move('place',['scene','date'])
   }
 }
+// A city opens on its scene. The full record keeps its own address, and any
+// older link that asks for a tool, a date or a view still lands on it.
+const simple=url=>hasScene(url.searchParams.get('id'))&&!['full','scene','at','date','trip','edition','pose','walk','stand','topic','to','temp','month'].some(k=>url.searchParams.has(k))
 function render(){
+  const ask=new URLSearchParams(location.search)
+  if(!complete&&(ask.get('view')||'home')!=='home'){
+    if(view!=='home')stage.innerHTML='<span class="loading">WiggMap</span>'
+    arrival=rest().then(render)
+    return
+  }
   settle()
   const arriving=new URLSearchParams(location.search)
   let origin
@@ -493,7 +498,7 @@ function render(){
   earth.highlight=hovered=0
   if(view!=='globe'){earth.borders=false;earth.layer=false;earth.time=null;filter=''}
   const ground=view==='globe'&&current&&!target&&['atlas','region','horizon'].includes(url.searchParams.get('pose'))
-  if(!ground&&(['home','globe','voyage'].includes(view)))loadPlanet()
+  if(!ground&&(['globe','voyage'].includes(view)))loadPlanet()
   if(view==='voyage'){
     pins=[];$('#pins').replaceChildren()
     const mount=document.createElement('section')
@@ -559,7 +564,8 @@ function render(){
         if(mount.isConnected)mount.innerHTML=`<button class="pill st-loading" data-open="${active.id}">${n.open} ${esc(active.name)} →</button>`
       })
       endVista=()=>{cleanup?.();document.body.classList.remove('in-street')}
-    }else endVista=dossier({stage,current,go,popup,notify})
+    }else if(simple(url))enter(['city'],m=>{endVista=m.city({stage,p:active,go,notify})})
+    else enter(['dossier'],m=>{endVista=m.dossier({stage,current:active,go,popup,notify})})
   }
   if(view==='compare'){const chosen=current;enter(['compare'],m=>m.life({stage,current:chosen,search,notify,go,popup}))}
   if(view==='game')enter(['game'],m=>{if(m.usesGlobe()){loadPlanet();setPins();tools()}return m.game({stage,earth,search,notify,popup,go,share})})
@@ -632,7 +638,6 @@ document.addEventListener('click',e=>{
   }
   if(nav==='walk'){
     modal.close()
-    if(front){front.stepDown();return}
     const url=new URL(location.pathname,location.origin)
     const a=el.dataset.a,b=el.dataset.b||current?.id
     const params=new URLSearchParams()
@@ -651,11 +656,9 @@ document.addEventListener('click',e=>{
     return
   }
   if(nav){
-    const focus=front&&!document.body.classList.contains('below-hero')?db[front.scene()]:
-      view==='day'?db[new URL(location.href).searchParams.get('id')]:current
-    // A landing illustration does not imply the visitor has picked its city.
+    const focus=view==='day'?db[new URL(location.href).searchParams.get('id')]:current
     const contextual=['day','community','connect','compare','globe']
-    const inherit=contextual.includes(nav)&&(!front||!['community','connect','compare'].includes(nav))
+    const inherit=contextual.includes(nav)
     go(nav,db[id]?.id||(inherit?focus?.id:'')||'')
     return
   }
@@ -675,9 +678,9 @@ document.addEventListener('click',e=>{
   const actions={
     menu,find:()=>search(),close:()=>modal.close(),save:()=>save(id),lang:language,
     random:()=>go('place',places[Math.floor(Math.random()*places.length)].id),
-    expand:()=>go('globe',front?.scene()||current?.id),layers:()=>layers(),
+    expand:()=>go('globe',current?.id),layers:()=>layers(),
     plus:()=>earth.fly(earth,earth.zoom*1.35,300),minus:()=>earth.fly(earth,earth.zoom/1.35,300),
-    reset:()=>view==='home'?front.reset():earth.fly(flight.length?flight[Math.floor(flight.length/2)]:current||initial,1),share:()=>share(),about:()=>about(),
+    reset:()=>earth.fly(flight.length?flight[Math.floor(flight.length/2)]:current||initial,1),share:()=>share(),about:()=>about(),
   }
   if(actions[action])actions[action]()
   else routeAction(action,el)
@@ -696,9 +699,16 @@ function loadPlanet(){
   })
 }
 const initialRoute=new URL(location.href).searchParams
-if(!initialRoute.has('view')||['home','crossings'].includes(initialRoute.get('view'))||
-   (initialRoute.get('view')==='globe'&&!initialRoute.has('pose')))loadPlanet()
-Promise.all([prepare(),load()]).then(()=>{render();warm()}).catch(error=>{
+if(initialRoute.get('view')==='crossings'||initialRoute.get('view')==='globe'&&!initialRoute.has('pose'))loadPlanet()
+// The home page only needs the list of places. Figures and the other pages'
+// styles arrive just behind it; every other page waits for them.
+let complete=false,waiting
+const rest=()=>waiting??=Promise.all([prepare(),...$$('link[data-later]').map(link=>link.sheet||new Promise(done=>{
+  link.onload=link.onerror=done
+  if(!link.href)link.href=link.dataset.later
+}))]).then(()=>{complete=true})
+if(document.body.dataset.view!=='home')rest()
+load().then(()=>{render();rest().then(warm)}).catch(error=>{
   console.error(error)
   stage.innerHTML='<a href="" id="debug">'+t('Réessayer','Retry','Reintentar')+'</a>'
 })
@@ -871,9 +881,9 @@ function notebook({shortlist},{stamps,passport}){
     <button class="text" data-nav="stories">${storiesTitle} →</button>
     <a class="text" href="/${lang}/privacy.html">${t('Confidentialité','Privacy','Privacidad')} ↗</a></div>
     </div>`
-  projects($('#projects'),go)
+  rooms.projects().then(m=>{const n=$('#projects');if(n)m.projects(n,go)}).catch(console.error)
   photoJournal($('#photo-book'))
-  checklist(short,go,notify)
+  rooms.casebook().then(m=>{if(short.isConnected)m.checklist(short,go,notify)}).catch(console.error)
   const entry=$('#live-days')
   if(store.read('diary',null)?.length)import('./lib/diary.js').then(({journalDays,restoreDay,forget})=>{
     if(!entry.isConnected)return
