@@ -81,17 +81,10 @@ with sync_playwright() as pw:
         page.click('.official-guide summary')
         assert page.locator('.official-guide a').count() == 1
         page.goto(url+'stories&id=lisbon')
-        page.wait_for_selector('[data-visit]')
-        assert page.locator('[data-story]').count() == 76
+        page.wait_for_selector('.shelf [data-read]')
+        page.fill('#library-search','kyoto')
+        assert page.locator('.shelf [data-read=kyoto]').count() == 1
         check(page, 'stories')
-        dest = page.locator('[data-visit]').first.get_attribute('data-visit')
-        page.locator('[data-visit]').first.click()
-        assert 'id='+dest in page.url
-        page.click('[data-action=next-story]')
-        page.click('[data-action=prev-story]')
-        assert 'id='+dest in page.url
-        page.click('#storymap')
-        assert 'view=globe' in page.url
         print(lang, width, 'done', flush=True)
         page.close()
     browser.close()

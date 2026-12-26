@@ -1,19 +1,17 @@
-import {$,$$,names as n,t,lang,icon,esc,parent,field,fetchJSON,photo,loadLegacy} from './catalog.js'
+import {$,$$,storiesTitle,names as n,t,lang,icon,esc,parent,field,fetchJSON,photo,loadLegacy} from './catalog.js'
 import {observations,thermal,bindThermal} from './facts.js'
-import {workTitle} from './work.js'
-import {storiesTitle} from './stories.js'
+import {essentials,bindEssentials} from './essentials.js'
 import {landing} from './landing.js'
 import {sets,hasStreet} from './street-places.js'
 import {vista,family} from './vista.js'
 import {localGuide,scout,placeQuestion} from './guide-city.js'
 import {intention} from './direction.js'
-import {reliefTitle,withDay} from './crossings.js'
+import {withDay} from './crossings.js'
 import {moveIn,arrivalTitle} from './move-in.js'
 import {evenings} from './after-work.js'
 import {studies,studioURL} from './cinema-catalog.js'
 import {isReal,realityURL,tracks} from './reality-cities.js'
 import {frames,frameURL} from './reality-journal.js'
-const shared=t('Vies parallèles','Parallel lives','Vidas paralelas')
 const chartLabels={
   salary:n.salary,rent:n.rent,sun:n.sun,crime:n.crime,coffee:t('Café','Coffee','Café'),meal:t('Repas','Meal','Comida'),
   utilities_monthly:t('Charges','Utilities','Gastos'),transport_pass:t('Abonnement transport','Transit pass','Abono transporte'),
@@ -69,7 +67,8 @@ const topics={
     'Look for a regular gathering that fits your language and schedule. What would still be easy to join after the first month?',
     'Busca una actividad habitual que encaje con tu idioma y horarios. ¿Qué sería fácil seguir haciendo después del primer mes?')]
 }
-const extra={housing:'compare',work:'work',culture:'stories',transport:'parallel'}
+const extra={housing:'compare',culture:'stories'}
+const stageNode=()=>$('#dossier')
 function questions(node,p,go,guide){
   const host=$('.local-questions',node),selector=$('select',host)
   selector.onchange=()=>{
@@ -78,7 +77,7 @@ function questions(node,p,go,guide){
     const link=extra[k]
     const action=k==='transport'&&p.zone?
       `<button class="text" data-nav="reperage" data-id="${p.id}" data-mode="${guide.angle==='visit'?'holiday':'move'}">${scout} ${icon('arrow-up-right',15)}</button>`:
-      link&&!(link==='parallel'&&!p.zone&&!p.children.length)?`<button class="text" data-nav="${link}">${({compare:n.compare,work:workTitle,stories:storiesTitle,parallel:shared})[link]} ${icon('arrow-up-right',15)}</button>`:''
+      link?`<button class="text" data-nav="${link}">${({compare:n.compare,stories:storiesTitle})[link]} ${icon('arrow-up-right',15)}</button>`:''
     $('.local-check',host).innerHTML=`<p>${topics[k][1]}</p><div class="spread wrap"><button class="text accent" id="ask-here">${icon('messages-square',17)}${ask} · ${esc(to.name)}</button>${action}</div>`
     $('#ask-here',host).onclick=()=>go('community',to.id,false,{topic:k})
   }
@@ -92,7 +91,7 @@ function questions(node,p,go,guide){
     // Keep this guide in sync without changing the visitor’s global intention.
     guide.angle=angle
     $('#vista .verse').textContent=placeQuestion(p,angle)
-    $('#vista [data-nav=reperage]').dataset.mode=angle==='visit'?'holiday':'move'
+    for(const b of $$('[data-nav=reperage]',stageNode()))b.dataset.mode=angle==='visit'?'holiday':'move'
     choose(angle)
   })
 }
@@ -106,7 +105,7 @@ const tabs={
 export function dossier({stage,current:p,go,popup,notify}){
   const params=new URL(location.href).searchParams
   const scene=params.get('scene')
-  if(scene==='trial'||scene==='calculator'){
+  if(scene==='calculator'){
     const pending=document.createElement('span')
     pending.className='loading'
     pending.textContent='WiggMap…'
@@ -114,14 +113,6 @@ export function dossier({stage,current:p,go,popup,notify}){
     let dispose
     document.body.classList.add('in-trial')
     const show=async()=>{
-      if(scene==='trial'){
-        const {hasDay,lived}=await import('./lived.js')
-        if(!pending.isConnected)return
-        if(hasDay(p)){
-          dispose=lived({mount:stage,p,go,notify,popup})
-          return
-        }
-      }
       const {trial}=await import('./trial.js')
       if(pending.isConnected)dispose=trial({stage,current:p,go})
     }
@@ -132,7 +123,7 @@ export function dossier({stage,current:p,go,popup,notify}){
     })
     return ()=>{document.body.classList.remove('in-trial');dispose?.()}
   }
-  let tab=scene==='move-in'?'move':'overview',stopEvening
+  let tab=scene==='move-in'?'move':'overview',stopEvening,stopEssentials
   const eveningState={},guide={angle:intention()}
   const near=parent(p).children.filter(k=>k!==p)
   const localFrames=isReal(p.id)?frames().filter(f=>tracks[f.track].city===p.id):[]
@@ -151,11 +142,9 @@ export function dossier({stage,current:p,go,popup,notify}){
         <div id="facts"></div>
         <div id="sun-slot"></div>
         <div class="atlas-gates">
-        ${isReal(p.id)?`<a class="pill" data-reality="${p.id}" href="${esc(realityURL(p.id,lang))}">${icon('images',17)} Reality · 360°</a>`:''}
+        ${isReal(p.id)?`<a class="pill" data-reality="${p.id}" href="${esc(realityURL(p.id,lang))}">${icon('images',17)} ${t('Voir la vraie rue','See the real street','Ver la calle real')}</a>`:''}
         ${kept?`<a class="text frame-return" href="${esc(frameURL(kept))}">${icon('bookmark-check',17)}${t('Retrouver ma vue','Return to my view','Volver a mi vista')} · ${esc(tracks[kept.track].area)}</a>`:''}
         ${hasStreet(p.id)?`<button class="pill street-entry" data-street="${p.id}">${icon('navigation',17)} ${t('Entrer dans','Step into','Entrar en')} ${sets[p.id].name}</button>`:''}
-        <button class="pill" id="to-trial"></button>
-        <button class="pill" id="atlas-sculpt" data-relief="${p.id}">${icon('mountain-snow',18)}${reliefTitle}</button>
         <div id="atlas-day"></div>
         </div></div>
     </section></article>`
@@ -193,7 +182,7 @@ export function dossier({stage,current:p,go,popup,notify}){
     $('[data-tab=move]').focus({preventScroll:true})
     $('#tabs').scrollIntoView({block:'start',behavior:'instant'})
   }
-  return ()=>{stopEvening?.();endVista()}
+  return ()=>{stopEvening?.();stopEssentials?.();endVista()}
 
   function openTab(key){
     const button=$('[data-tab='+key+']')
@@ -201,25 +190,29 @@ export function dossier({stage,current:p,go,popup,notify}){
     button.click()
   }
   function placeTab(){
-    stopEvening?.()
+    stopEvening?.();stopEssentials?.();stopEvening=stopEssentials=null
     $$('[data-tab]',stage).forEach(b=>b.ariaPressed=String(b.dataset.tab===tab))
     // Keep the solar control and immersive links mounted across tab changes.
     node.after(sun,gates)
+    sun.hidden=gates.hidden=tab!=='overview'
     if(tab==='overview'){
       const cities=near.length?`<h3>${n.cities} · ${esc(parent(p).name)}</h3><p id="city-evening" class="small"></p><div class="city-row">${near.map(k=>`<button data-open="${k.id}">${photo(k)}${esc(k.name)}<small data-light="${k.id}"></small></button>`).join('')}</div>`:''
       const national=`${observations(p)}<button class="text" id="see-data">${n.source} →</button>`
-      node.innerHTML=`${p.zone?'<section class="local-guidebook"></section>':cities||national}
+      node.innerHTML=`${essentials(p)}
+        <h3 id="visit-here">${t('Y être','Be there','Estar allí')}</h3>
+        ${p.zone?'<section class="local-guidebook"></section>':cities||national}
         <div class="local-questions"><label for="local-topic">${call}</label>
           <select id="local-topic">${Object.entries(topics).map(([k,[v]])=>`<option value="${k}">${v}</option>`).join('')}</select>
           <div class="local-check"></div></div>
         <button id="open-arrival"><span>${arrivalTitle}</span>${icon('arrow-right',19)}</button>
-        <h3 id="visit-here">${t('Se projeter ici','Picture yourself here','Imagínate aquí')}</h3>
         ${p.zone?cities:''}
-        ${p.zone?thermal(p):''}
         <div class="wrap reading-actions">${more}
-        ${p.zone||p.children.length?`<button class="text accent" data-nav="parallel">${icon('clock-3',16)}${shared} →</button>`:''}</div>
+        </div>
+        <details class="es-more"><summary>${t('Climat, lumière et pays en détail','Climate, daylight and country details','Clima, luz y país en detalle')}${icon('chevron-down',18)}</summary>
+        ${p.zone?thermal(p):''}
         ${p.zone||cities?national:''}
-        <div id="afterwork"></div>`
+        <div id="afterwork"></div></details>`
+      stopEssentials=bindEssentials(node,p,()=>openTab('cost'))
       $('#visit-here').after(gates)
       $('#afterwork').after(sun)
       stopEvening=evenings($('#afterwork'),p,popup,go,eveningState)
@@ -247,7 +240,7 @@ export function dossier({stage,current:p,go,popup,notify}){
       }
       node.innerHTML=`<div class="archival"><p>${gaps}</p>${src}</div>
         ${metricsHTML(p,['salary','rent','utilities_monthly','electricity','mobile','transport_pass','coffee','meal','price_sqm','internet_mbps','sun','crime','health','healthcare','pollution','airport_access','english_level','expat_scene','min_wage','income_tax','vat','immigration','population'])}
-        <div class="wrap"><button class="text accent" data-nav="work">${icon('briefcase-business',18)}${workTitle} →</button>${more}</div>`
+        <div class="wrap">${more}</div>`
     }else{
       node.innerHTML=`<div class="archival">${editorial} · ${esc(p.updated||'WiggMap')}</div>
         <div id="excerpt" class="prose"></div><div class="wrap">${more}<button class="text" data-nav="stories">${icon('book-open',18)}${storiesTitle}</button></div>`

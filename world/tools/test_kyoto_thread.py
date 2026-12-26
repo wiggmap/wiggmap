@@ -113,8 +113,8 @@ def run(browser,lang,width,height,motion):
         # A fresh tab uses the same browser profile. No history state.
         p.close()
         new=ctx.new_page()
-        new.goto(home)
-        new.click('.ky-shortcut [data-today]')
+        new.goto(home+'&view=place&id=kyoto')
+        new.click('#vista [data-today]')
         new.wait_for_selector('.kd-report')
         assert new.evaluate("async()=> (await import('./lib/kyoto-thread.js')).todaysPlan()")==saved
         new.click('[data-kd=clear]')

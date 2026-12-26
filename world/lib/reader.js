@@ -2,11 +2,11 @@ import {lenses,focusName,readingFiles,guideSources,marker,bindLens,bindReview,na
 import {corrections,editArchive} from './editorial.js'
 import {supported,walk} from './street-entry.js'
 import {prepareEditions,editionHTML,bindEdition,sourceDate} from './city-editions.js'
-import {$, $$, names as n, lang, t, icon, esc, button, db, parent, normalize, fetchJSON, mark, store, photo, dayKey, seed} from './catalog.js'
+import {$, $$, storiesTitle, names as n, lang, t, icon, esc, button, db, parent, normalize, fetchJSON, mark, store, photo, dayKey, seed} from './catalog.js'
 import {observations,thermal,bindThermal} from './facts.js'
 
 let index,dispose
-const title=t('Bibliothèque','Library','Biblioteca')
+const title=storiesTitle
 const topics={all:n.all,city:n.cities,long:t('Enquêtes','Features','Reportajes'),past:t('Histoire','History','Historia'),future:t('Prospective','Future','Futuro')}
 const warning=t('Texte d’archive. Les montants, lois et visas restent à confirmer auprès des autorités.','Archive text. Confirm amounts, laws and visa rules with the authorities.','Texto de archivo. Reconfirma cifras, leyes y visados con las autoridades.')
 const readOn=t('Reprendre','Continue','Continuar')
@@ -55,7 +55,7 @@ export async function readView({stage,go,popup},archive=false){
     document.title=caption+' · WiggMap'
     host.innerHTML=`<article class="reader${edition?' dispatch':''}">
       <div class="spread wrap reading-head">
-        <button class="pill" data-nav="archive">${icon('book-open',17)}${title}</button>
+        <button class="pill" data-nav="stories">${icon('book-open',17)}${title}</button>
         <div class="flex">${depth>.03&&depth<.98?`<button id="resume-reading" class="chip">${readOn} ${Math.round(depth*100)}%</button>`:''}
         ${button('share','share-2',n.link)}${p?mark(p):''}</div></div>
       <header class="spread portrait-lede">${photo(article||p,'',true)}
@@ -148,8 +148,7 @@ function browse(host,reading,go){
   const noHits=t('Aucun texte pour cette recherche.','No stories found.','No hay textos para esta búsqueda.')
   const clear=t('Effacer les filtres','Clear filters','Quitar filtros')
   document.title=title+' · WiggMap'
-  host.innerHTML=`<section class="page-heading spread"><div><div class="eyebrow">WiggMap · ${books.length}</div><h1>${title}<em>.</em></h1></div>
-     <button class="pill" data-nav="stories">${icon('book-open',17)}${t('Premières lignes','Opening lines','Primeras líneas')}</button></section>
+  host.innerHTML=`<section class="page-heading spread"><div><div class="eyebrow">WiggMap · ${books.length}</div><h1>${title}<em>.</em></h1></div></section>
      <div class="library-tools">
      ${prior?.title&&prior.lang===lang&&prior.depth<.98&&(index[prior.key]||db[prior.key])?`<button class="text accent continue-book" data-read="${esc(prior.key)}">${readOn} · ${esc(index[prior.key]?.title||prior.title)}</button>`:''}
      <div class="library-controls"><input type="search" id="library-search" placeholder="${placeholder}" aria-label="${placeholder}">

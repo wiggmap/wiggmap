@@ -20,7 +20,7 @@ with sync_playwright() as pw:
             page.goto(f'{base}?lang={lang}&view=place&lite&id={city}')
             page.wait_for_selector('#street-note h3')
             assert page.locator('[data-angle][aria-pressed=true]').get_attribute('data-angle') == intent
-            assert page.locator('#vista [data-nav=reperage]').get_attribute('data-id') == city
+            if city != 'bangkok': assert page.locator('#vista [data-nav=reperage]').get_attribute('data-id') == city
             if city != 'lyon':
                 assert page.locator('#vista .cover-plate').evaluate('e=>e.decode().then(()=>e.naturalWidth>0)')
                 page.click('#view-lens')
@@ -47,7 +47,7 @@ with sync_playwright() as pw:
             page.click('[data-tab=overview]')
             page.wait_for_selector('#street-note')
             assert page.locator('[data-angle][aria-pressed=true]').get_attribute('data-angle') == intent
-            assert page.locator('#atlas-day [data-live]').count() == 1
+            assert page.locator('#atlas-day [data-live]').count() == (city != 'bangkok')
             assert page.locator('#year-cursor').count() == 1
             if city == ids[-1]:
                 page.click('#vista [data-nav=reperage]')

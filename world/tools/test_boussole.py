@@ -10,7 +10,6 @@ def run(browser, w, h, lang, phrase):
     p.goto(url)
     p.wait_for_selector('#gateway')
     check(p, 'welcome-'+lang)
-    hit('[data-intent=visit]')
     hit('#gateway')
     p.fill('#gateway','Kyôto')
     p.wait_for_selector('#waypoints [aria-selected=true]')
@@ -23,10 +22,9 @@ def run(browser, w, h, lang, phrase):
         p.keyboard.press('ArrowDown')
         p.keyboard.press('Enter')
     hit('#vista [data-nav=reperage]')
-    p.wait_for_selector('[data-mode-choice=holiday][aria-pressed=true]')
+    p.wait_for_selector('[data-mode-choice=move][aria-pressed=true]')
     hit('.brand')
-    p.wait_for_selector('[data-intent=visit][aria-pressed=true]')
-    hit('[data-intent=move]')
+    p.wait_for_selector('.doors')
     p.fill('#gateway', phrase)
     p.keyboard.press('Enter')
     p.wait_for_selector('#life-conclusion')
@@ -34,11 +32,7 @@ def run(browser, w, h, lang, phrase):
     assert phrase not in p.url and 'match' in p.url
     p.wait_for_selector('.spotlight [data-nav=reperage]')
     p.go_back()
-    p.wait_for_selector('[data-intent=move][aria-pressed=true]')
-    hit('[data-choice="1"]')
-    hit('#close-up [data-nav=community]')
-    p.wait_for_selector('body[data-view=community]')
-    assert 'id=kyoto' in p.url
+    p.wait_for_selector('.doors')
     for city, status in (('lisbon','no'),('kyoto','unknown')):
         p.goto(url+'&view=reperage&id='+city)
         hit('[data-rp=begin]')

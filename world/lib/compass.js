@@ -473,7 +473,7 @@ export async function compass({stage,search,go,popup,notify,phrase=''}){
         ${street(p.id)?`<button class="text accent" data-city-walk="${p.id}">${walk} →</button>`:''}<button class="text accent" data-pair="${p.id}">${t('Comparer les budgets','Compare budgets','Comparar presupuestos')} →</button>
         <button class="text" data-try-city="${p.id}">${trial} ↗</button>
         ${pair.button(p.id)}
-        <button class="text" data-duo="${p.id}">${t('Vies parallèles','Parallel lives','Vidas paralelas')}</button>
+        <button class="text" data-duo="${p.id}">${n.compare}</button>
         ${other!==p?`<button class="text" data-vs="${p.id}">${icon('scale',16)}${t('Comparer avec','Compare with','Comparar con')} ${esc(other.name)}</button>`:''}</div>
         </div></article>${overview?pathsAcross(subset,p.id):''}${overview&&!fork&&!picked&&all.length>1?pivotPanel(choices,active,baseline):''}`
     }).join('')||`<p class="surface">${t('Aucun résultat. Vérifie le périmètre, le métier et tes priorités.','No results. Check scope, sector and priorities.','Sin resultados. Revisa el ámbito, el sector y tus prioridades.')}</p>`
@@ -516,7 +516,7 @@ export async function compass({stage,search,go,popup,notify,phrase=''}){
     $$('#matches [data-adjust]').forEach(b=>b.onclick=()=>adjust(b.dataset.adjust))
     $$('#matches [data-sector]').forEach(b=>b.onclick=()=>go('work',b.dataset.sector))
     $$('[data-hub]').forEach(b=>b.onclick=()=>go('community',b.dataset.hub))
-    $$('[data-duo]').forEach(b=>b.onclick=()=>go('parallel',home.id,false,{to:b.dataset.duo}))
+    $$('[data-duo]').forEach(b=>b.onclick=()=>go('compare',home.id,false,{to:b.dataset.duo}))
     $$('[data-pair]').forEach(b=>b.onclick=()=>go('compare',home.id,false,{to:b.dataset.pair}))
     $$('[data-vs]').forEach(b=>b.onclick=()=>go('compare',all[0].p.id,false,{to:b.dataset.vs}))
   }

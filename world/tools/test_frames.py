@@ -83,7 +83,7 @@ with sync_playwright() as pw:
         p.wait_for_selector('.gf-finale')
         check(p)
         p.locator('.gf-finale button').first.click()
-        p.wait_for_selector('#lived')
+        p.wait_for_selector('.in-street,.lv,#vista,.habit-year')
         p.go_back()
         p.wait_for_selector('.gf-finale')
         p.click('.gf-tail button')

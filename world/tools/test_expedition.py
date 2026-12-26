@@ -84,7 +84,7 @@ class Expedition(unittest.TestCase):
             self.assertIn('to=lisbon',p.url)
             self.assertEqual(p.evaluate('document.body.scrollWidth'),w)
             p.click('#pairing')
-            p.wait_for_selector('[data-action=parallel-compare]')
+            p.wait_for_selector('#keep')
             self.assertEqual(p.locator('#expedition').count(),0)
 
     def test_animation_interrupt(self):

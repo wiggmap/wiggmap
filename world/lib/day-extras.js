@@ -51,16 +51,11 @@ export async function dayClimate({host,day,p,home,s,changeDate,go,popup}){
       <div class="flex">${photo(c)}<div><button class="text" data-open="${c.id}"><h3>${esc(c.name)}</h3> ↗</button>
        <small class="block">${t('Moyenne jour et nuit','Day and night average','Media de día y noche')} · ${loc?temp(loc.months[m]):'—'}</small></div></div>
       ${display('TMAX')}${display('PRCP')}
-      ${loc?`<button class="text accent" data-follow="${c.id}">${t('Suivre cette température','Follow this temperature','Seguir esta temperatura')} ↗</button>`:''}
      </section>`
   }
   function chart(){
     if(hasData)$('.heat-limit output').textContent=temp(s.threshold)
     $('#climate-pair').innerHTML=side(p)+side(home)
-    $$('[data-follow]').forEach(b=>b.onclick=()=>{
-      const c=db[b.dataset.follow]
-      go('seasons',c.id,false,{temp:Math.max(-5,Math.min(32,Math.round(climate(c).months[m]))),m,start:m})
-    })
   }
   if(hasData)$('#heat').oninput=e=>{s.threshold=+e.target.value;chart()}
   $('#weather-notes').onclick=()=>popup(n.source,`<div class="stack"><p>${why}</p>

@@ -38,7 +38,6 @@ with sync_playwright() as pw:
         if(!document.querySelector('#facts [data-read]'))issues.push([p.id,'story'])
         const mesh=await unpack(await (await fetch('./mesh/'+p.id+'.json')).json())
         if(mesh.metres.length!==66049||!(mesh.step>0))issues.push([p.id,'mesh'])
-        if(!document.querySelector('[data-relief="'+p.id+'"]'))issues.push([p.id,'relief link'])
         const img=document.querySelector('#vista .picture img')
         try{await img.decode()}catch{issues.push([p.id,'artwork'])}
         if(p.zone){

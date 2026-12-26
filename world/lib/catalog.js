@@ -103,3 +103,4 @@ export function tile(p){
   return `<article class="tile">${photo(p)}<button class="tilelink" data-open="${p.id}"><b>${esc(p.name)}</b><span>${icon('map-pin',14)} ${esc(kind(p))}</span></button>${mark(p)}</article>`
 }
 export const row=p=>`<button class="result" data-open="${p.id}">${photo(p)}<span><b>${esc(p.name)}</b><small>${esc(kind(p))}</small></span>${icon('arrow-up-right',18)}</button>`
+export const storiesTitle=t('Les Chroniques','Chronicles','Crónicas')

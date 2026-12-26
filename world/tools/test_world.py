@@ -73,10 +73,7 @@ class World(unittest.TestCase):
             p.locator('[data-weight=sea]').press('End')
             p.locator('[data-weight=relief]').press('End')
             p.click('.match:first-child [data-duo]')
-            p.click('[data-action=flight]')
-            p.wait_for_selector('.journey-line')
-            p.click('#pairing')
-            p.click('[data-action=parallel-compare]')
+            p.wait_for_selector('#keep')
             self.assertEqual(p.locator('#short .tile').count(),2)
             self.assertEqual(p.evaluate('document.documentElement.scrollWidth'),w)
             self.assertNotIn('2000',p.url)
@@ -97,7 +94,8 @@ class World(unittest.TestCase):
           return error
         }""")
         self.assertLess(err,0.00001)
-        p.click('#tools [data-action=layers]')
+        p.goto(BASE+'lang=fr&view=globe')
+        p.click('.mapbar [data-action=layers]')
         p.check('#borders')
         p.click('[data-layer=wage]')
         p.wait_for_selector('.spectrum')
@@ -124,29 +122,6 @@ class World(unittest.TestCase):
         p.click('[data-lang=es]')
         p.wait_for_selector('html[lang=es] #dossier')
         self.assertEqual(p.inner_text('h1'),'Francia')
-    def test_sun_and_time(self):
-        p=self.page
-        p.goto(BASE+'lang=fr&view=parallel&id=lisbon&to=kyoto')
-        p.wait_for_selector('#scrub')
-        p.fill('#date','2030-01-03')
-        p.locator('#scrub').press('Home')
-        self.assertEqual(p.locator('.hh').all_inner_texts(),['00:00','09:00'])
-        p.fill('#date','2030-07-03')
-        self.assertEqual(p.locator('.hh').all_inner_texts(),['01:00','09:00'])
-        p.click('#nextSlot')
-        with p.expect_download() as save:
-            p.click('#calendar')
-        text=save.value.path().read_text()
-        self.assertIn('DTSTART:20300703T070000Z',text)
-        self.assertIn('DTEND:20300703T071500Z',text)
-        self.assertNotIn('ATTENDEE',text)
-        check=p.evaluate("""async()=>{
-            const {sundays}=await import('./lib/compass.js')
-            const {clock}=await import('./lib/catalog.js')
-            return ['Europe/Paris','America/Vancouver','Australia/Sydney','Asia/Tokyo','Pacific/Auckland','Pacific/Kiritimati'].every(zone=>
-            sundays(zone,18).every(time=>clock(zone,time)==='18:00'&&new Intl.DateTimeFormat('en',{weekday:'short',timeZone:zone}).format(time)==='Sun'))
-        }""")
-        self.assertTrue(check)
     def test_daily_and_passport(self):
         p=self.page
         p.goto(BASE+'lang=fr&view=game&challenge=five&lite')
@@ -174,53 +149,6 @@ class World(unittest.TestCase):
         self.assertEqual(p.locator('#trails [data-open]').count(),5)
         p.wait_for_selector('.stamp')
         self.assertIn(key,p.locator('.stamp').evaluate_all("nodes=>nodes.map(el=>el.dataset.open)"))
-    def test_stories_and_work(self):
-        p=self.page
-        p.goto(BASE+'lang=fr&lite')
-        p.click('[data-action=menu]')
-        p.click('.page-menu [data-nav=stories]')
-        p.wait_for_selector('.story-frame')
-        self.assertEqual(p.locator('[data-story]').count(),76)
-        p.fill('#word','Bairro Alto')
-        p.click('[data-story=lisbon]')
-        self.assertIn('Lisbonne',p.inner_text('.plate'))
-        p.click('[data-action=next-story]')
-        self.assertNotIn('Lisbonne',p.inner_text('.plate'))
-        p.click('[data-action=prev-story]')
-        p.click('[data-action=menu]')
-        p.click('.page-menu [data-nav=work]')
-        p.wait_for_selector('[data-work]')
-        self.assertEqual(p.locator('[data-work]').count(),160)
-        self.assertIn('Portugal',p.inner_text('#work-feature'))
-        p.fill('#sector','robotique')
-        p.wait_for_selector('[data-work=japan]')
-        self.assertEqual(p.locator('[data-work]').count(),1)
-        p.click('#add-lead')
-        p.fill('#profession','Testlocal123')
-        with p.expect_download() as save:
-            p.click('#export')
-        text=save.value.path().read_text()
-        self.assertIn('Testlocal123',text)
-        self.assertIn('Japon',text)
-        self.assertFalse(p.evaluate("JSON.stringify(localStorage).includes('Testlocal123')"))
-        p.click('#work-connect')
-        p.wait_for_selector('#join')
-        self.assertEqual(p.input_value('select[name=ask]'),'work')
-        self.assertNotIn('Testlocal123',p.content())
-        p.go_back()
-        p.fill('#sector','robotique')
-        p.click('#apply-work')
-        p.wait_for_selector('#industry:checked')
-        self.assertEqual(p.input_value('#profession'),'robotique')
-        self.assertGreater(p.locator('.match').count(),0)
-        self.assertTrue(all('Japon' in s for s in p.locator('.match').all_inner_texts()))
-        p.uncheck('#industry')
-        p.click('#further')
-        self.assertEqual(p.locator('.match').count(),16)
-        p.goto(BASE+'lang=es&view=place&id=turkey&lite')
-        p.wait_for_selector('#dossier')
-        self.assertEqual(p.inner_text('h1'),'Turquía')
-
     def test_map_and_reading(self):
         p=self.page
         for l,w in [('fr',1366),('en',768),('es',360)]:
@@ -236,6 +164,7 @@ class World(unittest.TestCase):
             p.locator('.profile-cut input').press('Home')
             self.assertIn('-40 km',p.inner_text('.profile-cut output'))
             p.click('[data-action=slice]')
+            p.click('.es-more summary')
             p.click('[data-month="6"]')
             self.assertIn('/30',p.inner_text('.therm output'))
             p.click('#facts [data-read=lisbon]')
@@ -352,162 +281,6 @@ class World(unittest.TestCase):
         self.assertNotEqual(old,p.get_attribute('.geo-vector','style'))
         p.click('[data-action=local-reset]')
         self.assertTrue(p.is_disabled('[data-action=map-out]'))
-
-    def test_climate_cycle(self):
-        p=self.page
-        p.goto(BASE+'lang=fr&view=seasons&m=6&temp=20&lite')
-        p.wait_for_selector('#year-months')
-        result=p.evaluate("""async()=>{
-          const {annualRoute,solveCycle}=await import('./lib/seasons.js')
-          const {distance}=await import('./lib/planet.js')
-          const {climate}=await import('./lib/facts.js')
-          // Exhaustively enumerate small directed cases, including closures and ties.
-          for(let seed=1;seed<90;seed++){
-            const km=Array.from({length:6},(_,i)=>Array.from({length:6},(_,j)=>i===j?0:(i*17+j*31+seed*3)%23))
-            const layers=Array.from({length:5},(_,i)=>Array.from({length:1+(i+seed)%3},(_,j)=>({index:(3*i+seed+j)%6,gap:(seed+i+j)%11})))
-            const costs=layers.reduce((a,l)=>a.flatMap(v=>l.map(r=>[...v,r])),[[]]).map(rows=>rows.reduce((sum,r,i)=>sum+r.gap+100000*km[r.index][rows[(i+1)%5].index],0))
-            const route=solveCycle(layers,km)
-            const actual=route.order.reduce((sum,r,i)=>sum+r.gap+100000*km[r.index][route.order[(i+1)%5].index],0)
-            if(Math.min(...costs)!==actual||Math.floor(actual/100000)!==route.km)return 'error '+seed
-          }
-          for(let temp=-5;temp<=32;temp++){
-            const strict=annualRoute({temp,band:1,precise:true})
-            let prev=Infinity
-            for(const band of [1,2,4]){
-              const r=annualRoute({temp,band})
-              if(r.km>prev||r.km>strict.km||r.error<strict.error-1e-8||r.order.length!==12)return 'order '+temp
-              const d=r.order.reduce((sum,x,i)=>sum+distance(x.p,r.order[(i+1)%12].p),0)
-              if(d!==r.km||!r.order.every((x,i)=>x.value===climate(x.p).months[i]))return 'distance'
-              prev=r.km
-            }
-          }
-          const r=annualRoute({temp:20,band:2})
-          return [r.count,r.km,r.inRange,r.order.map(v=>v.p.id)]
-        }""")
-        self.assertEqual(result[:3],[68,13807,12])
-        self.assertEqual(p.get_attribute('#weather-post [data-open]','data-open'),result[3][6])
-        p.click('#future-month')
-        self.assertIn('m=7',p.url)
-        p.click('#fixed')
-        p.fill('#search','lisbon')
-        p.click('#results [data-open=lisbon]')
-        p.locator('#degrees').press('Home')
-        p.wait_for_url('**/*temp=-5*')
-        self.assertTrue(p.query_selector('[data-period="7"].outside'))
-        self.assertEqual(p.get_attribute('#weather-post [data-open]','data-open'),'lisbon')
-        p.select_option('#pace','exact')
-        p.click('#season-info')
-        self.assertIn('NOAA',p.inner_text('#modal'))
-        p.keyboard.press('Escape')
-        p.click('#save-season')
-        p.click('#journal')
-        p.click('a[href*="view=seasons"]')
-        p.wait_for_selector('#weather-post [data-open=lisbon]')
-        self.assertEqual(p.input_value('#degrees'),'-5')
-        self.assertEqual(p.input_value('#pace'),'exact')
-        p.click('#season-talk')
-        p.wait_for_selector('.local-cover')
-        self.assertIn('id=lisbon',p.url)
-        self.assertNotIn('temp=',p.url)
-    def test_two_bases(self):
-        p=self.page
-        p.goto(BASE+'lang=fr&view=seasons&m=6&temp=20&lite')
-        p.wait_for_selector('#year-months')
-        status=p.evaluate("""async()=>{
-          const {annualRoute,solveSeasons}=await import('./lib/seasons.js')
-          // Independent oracle. One city for January and optionally one
-          // uninterrupted block elsewhere, including a December departure.
-          for(let seed=1;seed<=96;seed++){
-            const km=Array.from({length:5},(_,i)=>Array.from({length:5},(_,j)=>i===j?0:((17*i+31*j+seed)%100)+1))
-            const rows=Array.from({length:12},(_,m)=>km.map((_,i)=>({index:i,gap:(seed*i+13*m+seed)%44,inside:(seed+11*m+7*i)%5<3})))
-            const pin=seed%6-1,start=(seed*5)%12,limit=(seed*13)%191
-            const score=path=>{
-              if(pin!==-1&&path[start]!==pin)return Infinity
-              const distance=path.reduce((sum,id,m)=>sum+km[id][path[(m+1)%12]],0)
-              if(distance>limit)return Infinity
-              return path.reduce((total,id,m)=>total+(rows[m][id].inside?0:1e6)+rows[m][id].gap*1000,distance)
-            }
-            let best=Infinity
-            for(let a=0;a<5;a++){
-              best=Math.min(best,score(Array(12).fill(a)))
-              for(let b=0;b<5;b++)for(let m=1;m<=9;m++)for(let len=3;len<=9&&m+len<=12;len++){
-                best=Math.min(best,score(Array(12).fill(a).fill(b,m,m+len)))
-              }
-            }
-            const r=solveSeasons(rows,km,pin,start,limit)
-            if(score(r.order.map(x=>x.index))!==best||r.km!==best%1000)return ['incorrect split',seed]
-          }
-          for(let temp=-5;temp<=32;temp++)for(const band of [1,2,4]){
-            let feasible=-1
-            for(const limit of [0,5000,Infinity]){
-              const r=annualRoute({temp,band,pair:true,limit})
-              const ids=r.order.map(x=>x.p.id)
-              const moves=ids.filter((v,i)=>ids[(i+1)%12]!==v).length
-              if(r.inRange<feasible||r.km>limit||moves>2||ids.some(id=>ids.filter(k=>k===id).length<3))return [temp,band,limit]
-              feasible=r.inRange
-            }
-          }
-          return 'ok'
-        }""")
-        self.assertEqual(status,'ok')
-        p.click('#try-pair')
-        self.assertEqual(p.input_value('#pace'),'pair')
-        self.assertIn('Melbourne',p.inner_text('#change-year'))
-        p.fill('#km-limit','5000')
-        self.assertIn('8/12',p.inner_text('#stats-year'))
-        self.assertIn('Buenos Aires',p.inner_text('#change-year'))
-        self.assertIn('São Paulo',p.inner_text('#change-year'))
-        self.assertIn('3350',p.inner_text('#stats-year').replace('\u202f',''))
-        p.click('#try-pair')
-        self.assertEqual(p.locator('.base-run .base-0').count(),6)
-        p.fill('#pay','2700')
-        p.fill('#rent','1100')
-        p.fill('#food','300')
-        p.fill('#saving','950')
-        p.click('#between .base-1[data-base]')
-        p.fill('[data-edit=rent]','900')
-        p.click('#specific button.cta')
-        p.fill('#transfer','1800.50')
-        # 6 * 1300 + 6 * 1500 - 1800.50, relative to 12 * 1300.
-        def amounts():
-            return [x.replace('\u202f','').replace('\xa0','').replace('€','').replace(',','.') for x in p.locator('#annual-results b').all_inner_texts()]
-        self.assertEqual(amounts(),['14999.5','-600.5','5400'])
-        self.assertIn('partiel',p.inner_text('#annual-results'))
-        p.eval_on_selector('#shock',"el=>{el.value=10;el.dispatchEvent(new Event('input'))}")
-        self.assertEqual(amounts(),['13439.5','-480.5','3840'])
-        p.fill('#transfer','')
-        self.assertEqual(amounts(),['15240','3840'])
-        self.assertNotIn('2700',p.url)
-        self.assertNotIn('1800',p.evaluate('JSON.stringify(localStorage)'))
-        p.click('#back-year')
-        self.assertEqual(p.input_value('#km-limit'),'5000')
-        p.fill('#km-limit','0')
-        self.assertIn('1 ville',p.inner_text('#stats-year'))
-        p.click('#fixed')
-        p.fill('#search','lisbon')
-        p.click('#results [data-open=lisbon]')
-        self.assertEqual(p.locator('#year-months span').all_inner_texts(),['Lisbonne']*12)
-        p.click('#unlimited')
-        self.assertEqual(p.locator('[data-period="6"] span').inner_text(),'Lisbonne')
-        p.click('#season-talk')
-        self.assertNotIn('limit=',p.url)
-
-    def test_from_climate(self):
-        p=self.page
-        for lang,w in [('fr',1366),('en',768),('es',360)]:
-            p.set_viewport_size(dict(width=w,height=810))
-            p.goto(BASE+'lang='+lang+'&view=place&id=lisbon&lite')
-            p.click('[data-month="6"]')
-            p.click('[data-season=lisbon]')
-            self.assertEqual(p.get_attribute('#weather-post [data-open]','data-open'),'lisbon')
-            self.assertEqual(p.get_attribute('[data-period="6"]','aria-pressed'),'true')
-            p.click('[data-band="1"]')
-            p.click('#fixed')
-            p.click('[data-period="4"]')
-            self.assertEqual(p.evaluate('document.documentElement.scrollWidth'),w)
-            p.click('#season-money')
-            p.wait_for_selector('#bars')
-            self.assertNotIn('start=',p.url)
 
     def test_inputs(self):
         p=self.page

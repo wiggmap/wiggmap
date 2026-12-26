@@ -1,12 +1,8 @@
 import {$,$$,icon,esc,button,t,lang,names as n,clock,db,cities,countries,parent} from './catalog.js'
-import {startHere,crossroads,invite} from './first-step.js'
-import {isReal,realityURL} from './reality-cities.js'
+import {startHere,discover,invite} from './first-step.js'
 import {reduce} from './planet.js'
-import {crossingsTitle,two} from './crossings.js'
 import {family} from './vista.js'
 import {score} from './wind.js'
-import {evening} from './evening.js'
-import {sets} from './street-places.js'
 
 const scenes=[
   ['kyoto','kyoto',20,113,'Asia/Tokyo'],
@@ -14,19 +10,13 @@ const scenes=[
   ['fjord','norway',47,-11,'Europe/Oslo']
 ]
 const pause=t('Couper le son','Mute','Silenciar')
-const surprise=t('Surprends-moi','Surprise me','Sorpréndeme')
 const other=t('Autre paysage','Change scene','Otro paisaje')
-const last=t('Paysage précédent','Previous landscape','Paisaje anterior')
-const next=t('Paysage suivant','Next landscape','Paisaje siguiente')
-const heading=t('Une planète.','One planet.','Un planeta.')
-const second=t('Mille vies.','A thousand lives.','Mil vidas.')
+const heading=t('Où serais-tu','Where would you','¿Dónde estarías')
+const second=t('bien ?','feel at home?','bien?')
 const local=t('heure locale','local time','hora local')
 const cover=t('Illustration générée par IA, inspirée de','AI-generated illustration inspired by','Ilustración generada por IA inspirada en')
 const info=t('Dans les coulisses','Behind the scene','Entre bastidores')
 const placeName=p=>p.zone?p.name:'Lofoten'
-const firstStreet=isReal('paris')?'paris':'kyoto'
-const realityName=firstStreet==='paris'?'Reality 360° · '+t('Paris','Paris','París'):'Reality 360°'
-const reality=firstStreet==='paris'?t('Explorer le Marais','Explore Le Marais','Explorar Le Marais'):t('Explorer Kyoto','Explore Kyoto','Explorar Kioto')
 const trip=t('Explorer le globe','Explore the globe','Explorar el globo')
 const guide=t('Fais pivoter la Terre, puis choisis un lieu.','Spin the Earth, then choose a place.','Gira la Tierra y elige un lugar.')
 const src=s=>'media/life-'+s+'.webp'
@@ -92,7 +82,7 @@ export function departure({stage,earth,go,notify,popup,search,share,match}){
     <div class="opening">
       <div class="edition-label">${icon('compass',19)}${t('Explorer le monde','Explore the world','Explora el mundo')} <i></i> ${countries.length} ${t('pays','countries','países')}</div>
       <h1 id="life-title" aria-live="polite" aria-atomic="true"></h1>
-      <p id="promise" aria-live="polite"></p>
+      <p id="promise">${t('Décris la vie que tu cherches. Entre dans la ville. Vois ce qu’elle coûte vraiment.','Describe the life you want. Step into the city. See what it really costs.','Describe la vida que buscas. Entra en la ciudad. Mira cuánto cuesta de verdad.')}</p>
       ${startHere()}
     </div>
     <div class="local-time"><button id="entry-local"></button><div class="ticker"><span></span><time></time>
@@ -100,54 +90,15 @@ export function departure({stage,earth,go,notify,popup,search,share,match}){
     </div>
     <div class="scene-deck">
       <div class="revolutions">
-        <div class="frame-controls">${button('previous-scene','chevron-left',last)}<span id="frame-count"></span>${button('following-scene','chevron-right',next)}</div>
         <div class="locations" role="group" aria-label="${other}">${scenes.map(([asset,id],k)=>`<button data-scene="${k}" aria-label="${placeName(db[id])}" title="${placeName(db[id])}"><img width="74" height="51" src="media/life-${asset}-sm.webp" alt=""></button>`).join('')}</div>
       </div>
-      <button class="keep-going" id="keep-going">${icon('arrow-down',16)}${t('Idées de départ','Get inspired','Inspiración')}</button>
       <div class="caption"><button data-action="sound" class="listen" aria-label="${pause}"></button>
        <button id="altitude" aria-pressed="false"></button></div>
     </div></section>
-    ${crossroads()}
-    <section class="atlas-streets" tabindex="-1">
-      <header><div><div class="eyebrow">${t('Scènes générées par IA · Photographies d’archives','AI-generated scenes · Archive photographs','Escenas generadas por IA · Fotos de archivo')}</div>
-        <h2>${t('De quel côté <em>de la rue ?</em>','Which side <em>of the street?</em>','¿A qué lado <em>de la calle?</em>')}</h2></div>
-        <button class="text" data-action="random">${icon('shuffle',17)}${surprise}</button></header>
-      <div class="street-actions">
-        <a id="open-reality" aria-label="WiggMap ${realityName} · ${reality}" href="${esc(realityURL(firstStreet,lang))}">
-          <svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M5 10V4h6m10 0h6v6M5 22v6h6m10 0h6v-6"/>
-            <path d="M10 11C-2 12-2 20 15 20s17-8 7-9M12 17l3 3-3 3"/><circle cx="16" cy="13" r="2" fill="currentColor"/>
-          </svg>
-          <span><small>${realityName}</small>${reality}</span>${icon('arrow-up-right',19)}
-        </a>
-        <div class="tour-actions"><button id="enter-street"></button><button id="taste"></button>
-          <button id="skyline-link">${icon('mountain-snow',16)}${t('Horizon 360°','360° horizon','Horizonte 360°')}</button>
-        </div>
-      </div>
-      <div class="atlas-stops">${['kyoto','rio-de-janeiro'].map((id,i)=>`<button data-street="${id}">
-        <img decoding="async" alt="" src="media/cinema/${sets[id].cover}-sm.webp">
-        <span>${esc(db[id].name)} · ${esc(parent(db[id]).name)}</span>
-        <strong>${esc(sets[id].name)}</strong>
-        <small>${i?t('Des balcons à la plage','From the balconies to the beach','De los balcones a la playa'):t('Promenade libre · 3D ou 360°','Free walk · 3D or 360°','Paseo libre · 3D o 360°')} ${icon('arrow-up-right',19)}</small>
-      </button>`).join('')}</div>
-      <div class="archive-line">
-        <span>${t('Les archives','The archive','El archivo')}</span>
-        <button data-archive="yasaka">${icon('image',17)} Higashiyama <small>2019</small></button>
-        <button data-archive="katsura">${icon('orbit',18)} Arashiyama <small>360°</small></button>
-        <button data-archive="ipanema">${icon('image',17)} Ipanema <small>2010</small></button>
-      </div>
-    </section>
-    <div id="next-life" tabindex="-1" hidden></div>
-    <div class="journey-divider quick"><button data-nav="crossings">${icon('route')} ${crossingsTitle} ${icon('arrow-up-right',19)}</button>
-     <button data-nav="game">${icon('gamepad-2')} ${n.day} ${icon('arrow-up-right',19)}</button>
-     <button data-nav="stories">${icon('book-open')} ${t('Les Chroniques','Chronicles','Crónicas')} ${icon('arrow-up-right',19)}</button>
-    </div>`
+    ${discover()}
+    <div id="next-life" tabindex="-1" hidden></div>`
   const here=$('.departure')
-  const leaveWelcome=invite({stage,go,search,match,notify})
-  $$('[data-archive]',stage).forEach(btn=>btn.onclick=()=>{
-    const doc=btn.dataset.archive
-    go('place',doc==='ipanema'?'rio-de-janeiro':'kyoto',false,{scene:'street',stand:doc==='katsura'?5:0,doc})
-  })
+  const leaveWelcome=invite({go,search,match})
   $('.big-sky').append(system)
   const tools=$('#tools')
   tools.innerHTML=`<button data-action="expand" id="go-earth" title="${guide}" aria-label="${trip}">${icon('maximize',17)}<span>${trip}</span></button>
@@ -158,7 +109,6 @@ export function departure({stage,earth,go,notify,popup,search,share,match}){
   }
   let orbit=false,travel
   const lite=navigator.connection?.saveData||url.searchParams.has('lite')
-  const tryIt=t('Vivre une journée','Try a day there','Vivir un día')
   const goUp=t('Voir le globe','View globe','Ver el globo')
   const goDown=t('Retour sur Terre','Back to Earth','Volver a la Tierra')
   const lift=$('#altitude')
@@ -203,16 +153,6 @@ export function departure({stage,earth,go,notify,popup,search,share,match}){
   }
   const street=$('.streetlight')
   const effects=()=>{
-    const p=db[scenes[active][1]]
-    const primary=$('#enter-street')
-    const action=p.zone?t('Entrer à ','Enter ','Entrar en ')+(active?t('Rio','Rio','Río'):p.name):t('Voir la Norvège','See Norway','Ver Noruega')
-    primary.innerHTML=`${icon('navigation',21)}${esc(action)} ${icon('arrow-up-right',19)}`
-    primary.onclick=()=>p.zone?(orbit?go('globe',p.id,false,{pose:'flyin'}):go('place',p.id,false,{scene:'street'})):go('place',p.id)
-    $('#taste').hidden=!p.zone
-    $('#taste').innerHTML=`${icon('sunrise',17)}${tryIt}`
-    $('#taste').ariaLabel=tryIt+' · '+placeName(p)
-    $('#taste').onclick=()=>go('place',p.id,false,{scene:'trial'})
-
     street.innerHTML=''
     if(!reduce.matches&&!lite){
       for(let i=0;i<16;i++){
@@ -252,10 +192,6 @@ export function departure({stage,earth,go,notify,popup,search,share,match}){
     const entry=$('#entry-local')
     entry.innerHTML=`<i aria-hidden="true"></i>${esc(placeName(p))}<span>, ${esc(parent(p).name)}</span> ${icon('arrow-up-right',18)}`
     entry.onclick=()=>go('place',id)
-    const sunrise=$('#skyline-link')
-    sunrise.hidden=!p.zone
-    sunrise.ariaLabel=t('Horizon 360°','360° horizon','Horizonte 360°')+' · '+placeName(p)
-    sunrise.onclick=()=>go('globe',id,false,{pose:'horizon',at:'rise'})
     const tick=()=>{
       if(dead)return
       const now=new Date()
@@ -263,7 +199,6 @@ export function departure({stage,earth,go,notify,popup,search,share,match}){
       timer=setTimeout(tick,(60-now.getSeconds())*1000)
     }
     tick()
-    $('#frame-count').innerHTML=two(active+1)+'<span> / 03</span>'
     $('#behind').onclick=()=>popup(info,`<div class="stack"><b>${cover} ${esc(placeName(p))}</b><p>${darken}</p>
        <button class="pill" data-action="about">${n.source} ${icon('arrow-right',16)}</button></div>`)
     const listening=$('.listen').ariaPressed==='true'
@@ -309,8 +244,6 @@ export function departure({stage,earth,go,notify,popup,search,share,match}){
     if(i===active)return reset()
     show(i)
   })
-  $('[data-action=previous-scene]').onclick=()=>show(active-1)
-  $('[data-action=following-scene]').onclick=()=>show(active+1)
   const move=e=>{
     if(reduce.matches||lite||orbit||e.pointerType!=='mouse'||e.buttons||queued)return
     queued=true
@@ -321,17 +254,16 @@ export function departure({stage,earth,go,notify,popup,search,share,match}){
   }
   here.addEventListener('pointermove',move,{passive:true})
   const bottom=$('#next-life')
-  $('#keep-going').onclick=()=>{
-    const streets=$('.crossroad')
-    streets.focus({preventScroll:true})
-    streets.scrollIntoView({behavior:reduce.matches?'instant':'smooth'})
-  }
   const stepDown=()=>{
     if(!bottom.isConnected)return
     if(bottom.hidden){
       bottom.hidden=false
-      tear=evening({bottom,go,popup,search,share,scene:db[scenes[active][1]]})
-      tear.start()
+      import('./evening.js').then(({evening})=>{
+        if(dead)return
+        tear=evening({bottom,go,popup,search,share,scene:db[scenes[active][1]]})
+        tear.start()
+        bottom.scrollIntoView({behavior:'instant'})
+      })
     }
     bottom.focus({preventScroll:true})
     bottom.scrollIntoView({behavior:reduce.matches?'instant':'smooth'})
@@ -341,28 +273,11 @@ export function departure({stage,earth,go,notify,popup,search,share,match}){
     if(!dead)document.body.classList.toggle('below-hero',entry.intersectionRatio<.23)
   },{threshold:.23})
   scrolled.observe(here)
-  // Native lazy loading fetches both large stills while the globe is still
-  // loading. Leave the low-resolution prints until the reader approaches.
-  const prints=new IntersectionObserver(entries=>{
-    for(const entry of entries){
-      if(dead||!entry.isIntersecting)continue
-      const img=entry.target
-      prints.unobserve(img)
-      const full=new Image()
-      full.src=img.src.replace('-sm.webp','.webp')
-      full.alt=''
-      full.decode().then(()=>{
-        if(!dead&&img.isConnected)img.replaceWith(full)
-      }).catch(()=>{ /* The thumbnail remains visible when offline. */ })
-    }
-  },{rootMargin:'0px 0px 32px'})
-  document.querySelectorAll('.atlas-stops img').forEach(img=>prints.observe(img))
   return {paint,reset,stepDown,scene:()=>scenes[active][1],inSpace:()=>orbit,close(){
     leaveWelcome()
     compact.removeEventListener('change',inertMini)
     planet.inert=false
     scrolled.disconnect()
-    prints.disconnect()
     document.body.classList.remove('below-hero')
     dead=true;tear?.();stop?.()
     clearTimeout(timer);cancelAnimationFrame(raf);travel?.cancel()

@@ -366,8 +366,7 @@ export function dayView({stage,current,search,go,popup,share}){
      ${data.longest?`<button class="day-callout" data-minute="${data.runStart}">${interval(data.runStart,data.longest,p)} ${icon('arrow-up-right')}</button>`:`<h3>${t('Aucune pause de jour','No daylight break','Sin descanso de día')}</h3>`}
      <p>${link?talk+' · '+actualCity+' '+interval(data.linkStart,data.overlap,p)+' · '+homeName+' '+interval(data.linkStart,data.overlap,home):quiet+' '+homeName+'.'}</p>
      ${data.conflict?`<b class="negative">${span(data.conflict)} · ${t('de sommeil en conflit avec le travail ou les trajets','of sleep overlaps work or travel','de sueño coinciden con el trabajo o el trayecto')}</b>`:''}
-     <div class="wrap"><button class="pill" data-goto="year">${yearWord} ${icon('arrow-right',16)}</button>
-     <button class="text" id="to-parallel">${t('Trouver une heure d’appel','Find a call time','Buscar hora para llamar')} ↗</button></div></section>
+     <div class="wrap"><button class="pill" data-goto="year">${yearWord} ${icon('arrow-right',16)}</button></div></section>
      <section class="from-wigg"><div>${photo(p)}</div><div class="stack"><div class="eyebrow">${n.city} · ${actualCity}</div>${quote?`<p>${esc(quote)}</p>`:''}
      <div class="wrap"><button class="text accent" data-read="${p.lead?p.id:parent(p).id}">${p.lead?n.read:n.guide} →</button>
      <button class="text" id="from-day">${thread} ↗</button></div></div></section>
@@ -386,7 +385,6 @@ export function dayView({stage,current,search,go,popup,share}){
     $('#day-home').onclick=homePicker
     $('#review-day').onclick=edit
     $('#from-day').onclick=()=>go('community',p.id,false,{topic:scene})
-    $('#to-parallel').onclick=()=>go('parallel',p.id,false,{to:home.id})
     $$('[data-minute]',host).forEach(b=>b.onclick=()=>{seek(+b.dataset.minute);showDay()})
     $('[data-goto]',host).onclick=()=>selectTab('year')
   }

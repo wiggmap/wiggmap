@@ -4,8 +4,8 @@ export const intentions=['curious','visit','move']
 let temporary
 export function intention(){
   if(temporary)return temporary
-  const choice=store.read('intention','curious')
-  return intentions.includes(choice)?choice:'curious'
+  const choice=store.read('intention','move')
+  return intentions.includes(choice)?choice:'move'
 }
 export function setIntention(choice){
   if(!intentions.includes(choice))return false

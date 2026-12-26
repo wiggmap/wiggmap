@@ -133,7 +133,7 @@ function sharedClock(host,a,b,go){
   }
   sync()
   range.oninput=sync
-  $('.pair-clock button',host).onclick=()=>go('parallel',a.id,false,{to:b.id})
+  $('.pair-clock button',host).onclick=()=>go('compare',a.id,false,{to:b.id})
 }
 export function connect({stage,current,search,notify,popup,go}){
   const letter=kyotoLetter(current)

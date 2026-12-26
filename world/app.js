@@ -9,23 +9,15 @@ import {photoFlights} from './lib/street-entry.js'
 import {realCities,tracks,realityURL} from './lib/reality-cities.js'
 import {souvenir} from './lib/kyoto-names.js'
 import {sets,walkable,hasStreet} from './lib/street-places.js'
-import {crossings,crossingsTitle,reliefTitle,withDay} from './lib/crossings.js'
+import {withDay} from './lib/crossings.js'
 import {quiet} from './lib/wind.js'
-import {horizons} from './lib/horizons.js'
 import {dossier} from './lib/dossier.js'
-import {expedition} from './lib/expedition.js'
-import {seasons,seasonsTitle,drawSeason,routeLink} from './lib/seasons.js'
+import {hasLiving} from './lib/living-cities.js'
 import {checklist} from './lib/casebook.js'
-import {readView,closeReader} from './lib/reader.js'
 import {leave} from './lib/landing.js'
 import {prepare,latest,climate,signal,mapped,label as measure,ref} from './lib/facts.js'
-import {work,workTitle} from './lib/work.js'
-import {stories,storiesTitle} from './lib/stories.js'
 import {todayLink} from './lib/kyoto-thread.js'
-import {compass} from './lib/compass.js'
-import {game, usesGlobe, guess, drawGuesses, stamps, passport} from './lib/game.js'
-import {life, shortlist} from './lib/life.js'
-import { $, $$, names as n, t, lang, icon, esc, button, row, tile, mark, parent, number, byValue, db, places, countries, cities, saved, store, normalize, seed, dayKey, load, fmt, usd, clock } from './lib/catalog.js'
+import { $, $$, storiesTitle, names as n, t, lang, icon, esc, button, row, tile, mark, parent, number, byValue, db, places, countries, cities, saved, store, normalize, seed, dayKey, load, fmt, usd, clock } from './lib/catalog.js'
 import { Planet, arc, distance, reduce } from './lib/planet.js'
 import { fetchJSON, source, photo } from './lib/catalog.js'
 
@@ -47,7 +39,7 @@ const earth=new Planet($('#planet'),{
   select(hit){
     hint.hidden=true
     const p=byValue[hit.value]
-    if(view==='game')return guess(hit)
+    if(view==='game')return play?.guess(hit)
     if(p)go('place',p.id)
     else if(hit.value)notify(t('Ce territoire n’a pas encore de guide.','No guide for this area yet.','Esta zona aún no tiene guía.'))
     else earth.fly(hit,earth.zoom,600)
@@ -166,7 +158,6 @@ function search(callback,options={}){
   update();input.focus()
 }
 const more=t('Plus','More','Más')
-const shared=t('Vies parallèles','Parallel lives','Vidas paralelas')
 const imagine=t('Une journée ailleurs','A day elsewhere','Un día en otro lugar')
 let endDay
 function loadDay(){
@@ -188,30 +179,28 @@ function loadDay(){
 }
 function menu(){
   const pages=[
-    [t('Voyager','Explore','Explorar'),[
-      ['globe','earth',n.globe,t('Explorer un pays, entrer en ville','Explore a country, step into a city','Explorar un país, entrar en la ciudad')],
-      ['cinema','images',t('Dans les rues','In the streets','En las calles'),t('Marcher en 3D ou à 360°','Walk in 3D or 360°','Paseos en 3D o 360°')],
-      ['game','gamepad-2',t('Jouer','Play','Jugar'),n.day],
-      ['stories','book-open',storiesTitle,t('Les lieux par le récit','Places through stories','Lugares y relatos')]
+    [t('Trouver','Find','Encontrar'),[
+      ['match','sparkles','WiggMatch',t('Décrire ma vie, trouver ma ville','Describe my life, find my city','Describir mi vida, encontrar mi ciudad')],
+      ['globe','earth',n.globe,t('Explorer sans plan','Explore without a plan','Explorar sin plan')],
+      ['compare','scale',t('Comparer','Compare','Comparar'),t('Deux ou trois villes, mon budget','Two or three cities, my budget','Dos o tres ciudades, mi presupuesto')]
     ]],
-    [t('Se projeter','Plan a move','Imaginar mi vida'),[
-      ['match','sparkles','WiggMatch',t('Trouver une ville pour moi','Find a city for me','Encontrar mi ciudad')],
+    [t('Ressentir','Experience','Sentir'),[
+      ['living','sunrise',t('Un mardi à Bangkok','A Tuesday in Bangkok','Un martes en Bangkok'),t('Vivre une journée et faire ses choix','Live a day, make the choices','Vivir un día y decidir')],
+      ['morning','coffee',t('Un matin à Kyoto','A morning in Kyoto','Una mañana en Kioto'),t('Un café, un voisin, une rue','A coffee, a neighbour, a street','Un café, un vecino, una calle')],
+      ['cinema','images',t('Marcher dans les rues','Walk the streets','Pasear por las calles'),t('Kyoto et Rio, en 3D ou à 360°','Kyoto and Rio, in 3D or 360°','Kioto y Río, en 3D o 360°')],
+      ['stories','book-open',storiesTitle,t('Les villes par le récit','Cities through stories','Ciudades y relatos')],
+      ['game','gamepad-2',t('Jouer','Play','Jugar'),n.day]
+    ]],
+    [t('Avancer','Move forward','Avanzar'),[
       ['reperage','map-pinned',t('Mon repérage','My scouting trip','Mi visita'),t('Tester une ville en trois étapes','Try a city in three steps','Probar una ciudad en tres pasos')],
-      ['live-day','sunrise',n.live,t('Kyoto, Rio ou Bangkok','Kyoto, Rio or Bangkok','Kioto, Río o Bangkok')],
-      ['compare','scale','WiggLife',t('Comparer mes budgets','Compare my budgets','Comparar mis presupuestos')],
-    ]],
-    [t('Partager','Share','Compartir'),[
-      ['community','messages-square',t('Entraide locale','Local help','Ayuda local'),t('Une question pour la ville','Ask the city a question','Una pregunta para la ciudad')],
-      ['connect','users-round',t('Trajets miroirs','Mirror routes','Rutas espejo'),t('Échanger les rôles','Trade places','Intercambiar papeles')],
-      ['tuesdays','book-heart',t('Montre-moi ton mardi','Show me your Tuesday','Muéstrame tu martes'),t('Raconter mon quartier','Tell a neighbourhood story','Contar mi barrio')]
+      ['community','messages-square',t('Demander à quelqu’un sur place','Ask someone who lives there','Preguntar a alguien de allí'),t('Une question pour la ville','A question for the city','Una pregunta para la ciudad')],
+      ['saved','bookmark',t('Mon monde','My world','Mi mundo'),t('Mes villes et mes notes','My cities and notes','Mis ciudades y notas')]
     ]]
   ]
   popup('WiggMap',`<div class="page-menu departure-menu">${pages.map(([section,items])=>`
       <section><h3>${section}</h3>
       ${items.map(([key,glyph,label,sub])=>`<button data-nav="${key}">${icon(glyph,21)}<span>${label}<small>${sub}</small></span></button>`).join('')}</section>`).join('')}</div>
-    <details class="other-tools"><summary>${t('Travail, relief, horaires et saisons','Work, terrain, times and seasons','Trabajo, relieve, horarios y estaciones')}</summary>
-    <div class="wrap">${[['work',workTitle],['crossings',crossingsTitle],['day',imagine],['seasons',seasonsTitle],['walk',t('Balade à deux','A walk together','Paseo juntos')],['parallel',shared]].map(([key,title])=>`<button class="pill" data-nav="${key}">${title}</button>`).join('')}</div></details>
-    <div class="menu-footer"><button class="text" data-nav="saved">${icon('bookmark',16)}${n.saved}</button><button class="text" data-action="about">${icon('info',16)}${n.source}</button>
+    <div class="menu-footer"><button class="text" data-action="about">${icon('info',16)}${n.source}</button>
     <a class="text" href="/${lang}/privacy.html">${t('Confidentialité','Privacy','Privacidad')} ↗</a></div>`)
 }
 function heading(){
@@ -219,9 +208,9 @@ function heading(){
   const myWorld=t('Mon monde','My world','Mi mundo')
   head.innerHTML=`<button class="brand" data-nav="home"><img src="media/brand.svg" alt="">WiggMap</button>
     <nav aria-label="WiggMap">${[['globe','compass'],['match','sparkles'],['compare','scale'],['connect','users-round']].map(([key,glyph])=>{
-      const active=key===view||key==='connect'&&view==='community'||key==='globe'&&['place','home','relief'].includes(view)
+      const active=key===view||key==='connect'&&view==='community'||key==='globe'&&['place','home'].includes(view)
       return `<button data-nav="${key==='connect'?'community':key}" ${active?'class="active" aria-current="page"':''}>${icon(glyph,19)}${sections[key]}</button>`
-    }).join('')}<button data-action="menu" aria-haspopup="dialog" class="${['crossings','day','seasons','reader','archive','stories','work','parallel','reperage','game'].includes(view)?'active':''}">${icon('layout-grid',19)}<span>${more}</span></button></nav>
+    }).join('')}<button data-action="menu" aria-haspopup="dialog" class="${['day','reader','stories','reperage','game'].includes(view)?'active':''}">${icon('layout-grid',19)}<span>${more}</span></button></nav>
     <div class="flex"><button data-action="lang" class="lang" aria-label="Language">${icon('globe',18)}${lang.toUpperCase()}${icon('chevron-down',14)}</button>
     <button class="pill" id="journal" data-nav="saved" aria-label="${myWorld}">${icon('bookmark',18)}<span>${myWorld}</span>${saved.size||frames().length||visits().length?'<i></i>':''}</button></div>`
 }
@@ -232,8 +221,7 @@ function home(){
     matchText=text
     go('match')
   }})
-  const close=horizons({stage,go,share,popup})
-  endVista=()=>{front.close();front=null;close()}
+  endVista=()=>{front.close();front=null}
 }
 function setPins(){
   const known=['lisbon','istanbul','dubai','kenya','thailand','iceland','rio-de-janeiro','new-york','tokyo','sydney','vancouver','bali','cancun','peru','south-africa','paris','kyoto','montreal','portugal','mexico-city','barcelona','indonesia','buenos-aires']
@@ -276,7 +264,6 @@ function clusters(model){
 function drawLabels(model){
   if(view==='voyage')return
   if(view==='home')return front?.paint(model)
-  if(view==='seasons')return drawSeason(model)
   if(view==='place'&&pins.length)return clusters(model)
   const seen=[],nodes=$('#pins').children
   const size=model.size
@@ -311,7 +298,7 @@ function drawLabels(model){
       }
     }
   }
-  if(view==='game')drawGuesses()
+  if(view==='game')play?.drawGuesses()
   if($('#coords'))$('#coords').textContent=coord(model.lat,model.lon)
 }
 const coord=(lat,lon)=>Math.abs(lat).toFixed(1)+'° '+(lat>=0?'N':'S')+'   '+Math.abs(lon).toFixed(1)+'° '+(lon>=0?'E':t('O','W','O'))
@@ -370,7 +357,7 @@ function go(mode,id='',replace=false,params={},instant=false){
       stage.animate?.([{opacity:.5,transform:'translateY(9px)'},{opacity:1,transform:'none'}],{duration:280})
       return
     }
-    root.dataset.cut=fromSpace?'orbit':mode==='relief'?'terrain':view==='place'&&landing?'horizon':landing?'iris':mode==='home'?'lift':'page'
+    root.dataset.cut=fromSpace?'orbit':view==='place'&&landing?'horizon':landing?'iris':mode==='home'?'lift':'page'
     cut=document.startViewTransition(async()=>{
       if(frame!==take)return
       commit()
@@ -393,18 +380,40 @@ function go(mode,id='',replace=false,params={},instant=false){
     flightTimer=setTimeout(roll,380)
   }else roll()
 }
-let endVista,endRelief,endExpedition,arrival
+let endVista,endExpedition,arrival
+// Heavy rooms load when a visitor heads for them, or quietly once the first
+// page has settled. The home page then starts with a third of the code.
+let play,library
+const rooms={
+  match:()=>import('./lib/compass.js'),compare:()=>import('./lib/life.js'),
+  game:()=>import('./lib/game.js').then(m=>play=m),globe:()=>import('./lib/expedition.js'),
+  reader:()=>import('./lib/reader.js').then(m=>library=m)
+}
+function enter(needs,run){
+  const pending=document.createElement('span')
+  pending.className='loading';pending.textContent='WiggMap'
+  stage.replaceChildren(pending)
+  arrival=Promise.all(needs.map(k=>rooms[k]())).then(modules=>{if(pending.isConnected)return run(...modules)}).catch(err=>{
+    console.error(err)
+    if(pending.isConnected)pending.innerHTML=`<a href="">${t('Réessayer','Retry','Reintentar')}</a>`
+  })
+}
+function warm(){
+  if(navigator.connection?.saveData||new URLSearchParams(location.search).has('lite'))return
+  const next=['match','globe','compare','reader','game']
+  const step=()=>{const k=next.shift();if(k)rooms[k]().catch(()=>{}).then(()=>setTimeout(step,400))}
+  setTimeout(()=>(window.requestIdleCallback||setTimeout)(step),3500)
+}
 // No account code or account requests until the visitor chooses a social
 // surface. Guard against a slow download completing after another navigation.
 const additional={
   community:()=>import('./lib/community.js'),
-  connect:()=>import('./lib/connect.js'),
-  parallel:()=>import('./lib/parallel.js')
+  connect:()=>import('./lib/connect.js')
 }
 function openAdditional(key){
   const pending=document.createElement('span')
   pending.className='loading'
-  pending.textContent=key==='parallel'?shared:'Connect'
+  pending.textContent='Connect'
   stage.replaceChildren(pending)
   arrival=additional[key]().then(module=>{
     if(pending.isConnected)return module[key]({stage,current,search,notify,popup,go,share})
@@ -414,7 +423,32 @@ function openAdditional(key){
     pending.innerHTML=`<a href="">${t('Réessayer','Retry','Reintentar')}</a>`
   })
 }
+// Retired views keep working: every old link lands on the page that now
+// answers the same question. Nothing here needs an entry in browser history.
+function settle(){
+  const url=new URL(location.href),q=url.searchParams
+  const view=q.get('view'),p=db[q.get('id')]
+  const move=(next,drop=[],scene)=>{
+    q.set('view',next)
+    for(const key of drop)q.delete(key)
+    if(scene)q.set('scene',scene)
+    history.replaceState(history.state,'',url)
+  }
+  if(view==='relief')move(p?'place':'globe',['pose','trip','scene'])
+  else if(view==='seasons')move(p?'place':'match',['temp','m','band','start','limit','month'])
+  else if(view==='crossings')move('globe',['trip','edition','id'])
+  else if(view==='parallel')move('compare')
+  else if(view==='work')move(p?'place':'match')
+  else if(view==='archive')move('stories')
+  else if(view==='place'&&q.get('scene')==='trial'&&p){
+    if(hasLiving(p.id))move('place',['date'],'living')
+    else if(p.id==='kyoto')move('place',['date'],'today')
+    else if(p.zone)move('day',['scene'])
+    else move('place',['scene','date'])
+  }
+}
 function render(){
+  settle()
   const arriving=new URLSearchParams(location.search)
   let origin
   if(view==='globe'&&arriving.get('view')==='voyage'&&arriving.get('via')==='globe'&&earth.renderer){
@@ -422,9 +456,8 @@ function render(){
     if(width>0)origin={lat:earth.lat,lon:earth.lon,zoom:earth.zoom,
       x:(x+width/2)/innerWidth,y:(y+height/2)/innerHeight,diameter:width/Math.min(innerWidth,innerHeight)}
   }
-  leave();closeReader()
+  leave();library?.closeReader()
   endVista?.();endVista=null
-  endRelief?.();endRelief=null
   endExpedition?.();endExpedition=null
   arrival=null
   if(stage.contains($('#system')))stage.before($('#system'))
@@ -434,7 +467,7 @@ function render(){
   $('#toast').textContent=''
   const url=new URL(location.href)
   const next=url.searchParams.get('view')
-  view=['voyage','reperage','crossings','relief','day','seasons','community','reader','archive','stories','work','match','parallel','compare','game','saved','place','globe','connect'].includes(next)?next:'home'
+  view=['voyage','reperage','day','community','reader','stories','match','compare','game','saved','place','globe','connect'].includes(next)?next:'home'
   current=db[url.searchParams.get('id')]
   if(view==='voyage'){
     if(!screenings.length)view='home'
@@ -445,9 +478,9 @@ function render(){
   flight=view==='globe'&&current&&target&&current!==target?arc(current,target):[]
   cancelAnimationFrame(earth.frame)
   $('#planet').ariaLabel=n.globe+' · '+t('Flèches pour tourner, entrée pour sélectionner','Arrows to rotate, enter to select','Flechas para girar, intro para elegir')
-  if(['place','relief'].includes(view)&&!current||view==='reperage'&&!current?.parent)view='home'
+  if(view==='place'&&!current||view==='reperage'&&!current?.parent)view='home'
   document.body.dataset.view=view
-  document.title=({reperage:t('Mon repérage','My scouting trip','Mi visita')+' · '+current?.name,community:'Connect',match:'WiggMatch',work:workTitle,stories:storiesTitle,parallel:shared,place:current?.name}[view]||n[view]||n.home)+' · WiggMap'
+  document.title=({reperage:t('Mon repérage','My scouting trip','Mi visita')+' · '+current?.name,community:'Connect',match:'WiggMatch',stories:storiesTitle,place:current?.name}[view]||n[view]||n.home)+' · WiggMap'
   modal.close();hint.hidden=true
   onPick=null
   window.scrollTo(0,0)
@@ -458,7 +491,7 @@ function render(){
   earth.highlight=hovered=0
   if(view!=='globe'){earth.borders=false;earth.layer=false;earth.time=null;filter=''}
   const ground=view==='globe'&&current&&!target&&['atlas','region','horizon'].includes(url.searchParams.get('pose'))
-  if(!ground&&(['home','globe','seasons','voyage'].includes(view)||view==='game'&&usesGlobe()))loadPlanet()
+  if(!ground&&(['home','globe','voyage'].includes(view)))loadPlanet()
   if(view==='voyage'){
     pins=[];$('#pins').replaceChildren()
     const mount=document.createElement('section')
@@ -471,17 +504,13 @@ function render(){
     })
   }
   if(view==='day')loadDay()
-  if(view==='seasons')seasons({stage,earth,search,popup,go,notify})
   if(view==='home')home()
   if(view==='reperage')endVista=reperage({stage,p:current,go,notify,search})
-  if(view==='reader'||view==='archive')readView({stage,go,popup,notify},view==='archive')
-  if(view==='work')work({stage,current,go,notify})
-  if(view==='stories')stories({stage,current,go})
-  if(view==='match')compass({stage,search,go,popup,notify,phrase:matchText})
+  if(view==='reader'||view==='stories'){const list=view==='stories';enter(['reader'],m=>m.readView({stage,go,popup,notify},list))}
+  if(view==='match'){const phrase=matchText;enter(['match'],m=>m.compass({stage,search,go,popup,notify,phrase}))}
   matchText=''
   if(Object.hasOwn(additional,view))openAdditional(view)
   if(view==='globe')globe()
-  if(view==='crossings')crossings({stage,go})
   if(view==='place'){
     const active=current
     if(active.id==='kyoto'&&url.searchParams.get('scene')==='today'){
@@ -498,6 +527,17 @@ function render(){
         if(mount.isConnected)mount.innerHTML='<button data-open="kyoto" class="pill st-loading">← Kyoto</button>'
       })
       endVista=()=>{cleanup?.();document.body.classList.remove('in-street')}
+    }else if(url.searchParams.get('scene')==='living'&&hasLiving(active.id)){
+      const mount=document.createElement('section')
+      mount.innerHTML=`<div class="st-loading">${esc(active.name)}</div>`
+      stage.replaceChildren(mount)
+      document.body.classList.add('in-living')
+      let cleanup
+      arrival=import('./lib/living.js').then(({living})=>living({mount,p:active,go,notify})).then(end=>{if(mount.isConnected)cleanup=end;else end?.()}).catch(e=>{
+        console.error(e)
+        if(mount.isConnected)mount.innerHTML=`<button data-open="${active.id}" class="pill st-loading">← ${esc(active.name)}</button>`
+      })
+      endVista=()=>{cleanup?.();document.body.classList.remove('in-living')}
     }else if(url.searchParams.get('scene')==='street'&&hasStreet(active.id)){
       const mount=document.createElement('section')
       mount.id='street'
@@ -515,9 +555,8 @@ function render(){
       endVista=()=>{cleanup?.();document.body.classList.remove('in-street')}
     }else endVista=dossier({stage,current,go,popup,notify})
   }
-  if(view==='relief')loadRelief()
-  if(view==='compare')life({stage,current,search,notify,go,popup})
-  if(view==='game'){if(usesGlobe()){setPins();tools()}game({stage,earth,search,notify,popup,go,share})}
+  if(view==='compare'){const chosen=current;enter(['compare'],m=>m.life({stage,current:chosen,search,notify,go,popup}))}
+  if(view==='game')enter(['game'],m=>{if(m.usesGlobe()){loadPlanet();setPins();tools()}return m.game({stage,earth,search,notify,popup,go,share})})
   if(view==='saved')journal()
 }
 function save(id){
@@ -541,13 +580,9 @@ document.addEventListener('click',e=>{
     go('day',live,false,{...(view==='place'?withDay():{}),...(at?{at}:{}),...(month?{month}:{}),...(base?{to:base}:{})})
     return
   }
-  if(el.dataset.season){
-    const from=+$('.therm-bars [aria-pressed=true]').dataset.month
-    const c=climate(db[el.dataset.season])
-    go('seasons',el.dataset.season,false,{start:from,m:from,temp:Math.min(32,Math.max(-5,Math.round(c.months[from])))})
-    return
-  }
   if(el.dataset.read){go('reader','',false,{story:el.dataset.read});return}
+  if(nav==='morning'){go('place','kyoto',false,{scene:'today'});return}
+  if(nav==='living'){go('place',hasLiving(id)?id:'bangkok',false,{scene:'living'});return}
   if(['cinema','live-day','tuesdays'].includes(nav)){
     const film=nav==='cinema',voices=nav==='tuesdays'
     const cities=film?walkable:[...walkable,'bangkok']
@@ -606,9 +641,9 @@ document.addEventListener('click',e=>{
   }
   if(nav){
     const focus=front&&!document.body.classList.contains('below-hero')?db[front.scene()]:
-      ['day','stories'].includes(view)?db[new URL(location.href).searchParams.get('id')]:current
+      view==='day'?db[new URL(location.href).searchParams.get('id')]:current
     // A landing illustration does not imply the visitor has picked its city.
-    const contextual=['day','community','connect','compare','parallel','work','stories','globe']
+    const contextual=['day','community','connect','compare','globe']
     const inherit=contextual.includes(nav)&&(!front||!['community','connect','compare'].includes(nav))
     go(nav,db[id]?.id||(inherit?focus?.id:'')||'')
     return
@@ -650,9 +685,9 @@ function loadPlanet(){
   })
 }
 const initialRoute=new URL(location.href).searchParams
-if(!initialRoute.has('view')||['home','seasons'].includes(initialRoute.get('view'))||
+if(!initialRoute.has('view')||['home','crossings'].includes(initialRoute.get('view'))||
    (initialRoute.get('view')==='globe'&&!initialRoute.has('pose')))loadPlanet()
-Promise.all([prepare(),load()]).then(render).catch(error=>{
+Promise.all([prepare(),load()]).then(()=>{render();warm()}).catch(error=>{
   console.error(error)
   stage.innerHTML='<a href="" id="debug">'+t('Réessayer','Retry','Reintentar')+'</a>'
 })
@@ -686,7 +721,6 @@ function layers(){
     <div class="atlas-season">
       <div class="wrap">
         <button class="chip" data-atlas-season>${icon('cloud-sun',16)}${t('Saisons miroirs','Mirror seasons','Estaciones espejo')} ↗</button>
-        <button class="chip" data-nav="seasons">${icon('sunrise',17)}${seasonsTitle} ↗</button>
       </div>
       <label class="spread">${sunLabel}<input type="checkbox" id="sunlight" ${earth.time===null?'':'checked'}></label>
       <small>${t('Lumière calculée en UTC. Nuages et lumières urbaines fixes.','Light calculated in UTC. Clouds and city lights are static.','Luz calculada en UTC. Nubes y luces urbanas fijas.')}</small>
@@ -718,7 +752,7 @@ function globe(){
     <small class="flex">${icon('hand',16)}${t('Fais pivoter la Terre et choisis un lieu','Drag Earth and choose a place','Gira la Tierra y elige un lugar')}</small></div>`
   setPins()
   if(flight.length){
-    $('#pairing').onclick=()=>go('parallel',current.id,false,{to:target.id})
+    $('#pairing').onclick=()=>go('compare',current.id,false,{to:target.id})
     earth.fly(flight[Math.floor(flight.length/2)],1,900)
   }else earth.fly(current||(mirrors?earth:db.kyoto),1,490)
   // Moving the range changes only the leading marker within a lens.
@@ -745,8 +779,12 @@ function globe(){
     endExpedition.atlas.change(k)
     updateMap()
   }
+  const bar=$('.mapbar')
+  arrival=rooms.globe().then(({expedition})=>{
+  if(!bar.isConnected)return
   endExpedition=expedition({stage,earth,current,target,search,popup,notify,go,share,repin,setLayer,metric:filter,initialMode:pose==='photos'?'photos':'natural'})
   if($('#legend'))updateMap()
+  }).catch(err=>console.error(err))
 }
 function updateMap(){
   const metrics=countries.map(p=>latest(p,filter)).filter(Number.isFinite).sort((a,b)=>a-b)
@@ -778,21 +816,6 @@ function updateMap(){
   }
   tools();earth.paint()
 }
-function loadRelief(){
-  const p=current,pending=document.createElement('span')
-  pending.className='loading'
-  pending.textContent=reliefTitle
-  stage.replaceChildren(pending)
-  arrival=Promise.all([import('./lib/relief.js'),fetchJSON('./mesh/'+p.id+'.json')]).then(async ([mod,data])=>{
-    const mesh=await mod.unpack(data)
-    if(pending.isConnected)endRelief=mod.relief({stage,p,mesh,go,popup,share})
-  }).catch(err=>{
-    if(!pending.isConnected)return
-    stage.innerHTML=`<div class="stack"><p>${t('Relief indisponible sur cet appareil.','Terrain unavailable on this device.','Relieve no disponible en este dispositivo.')}</p>
-      <button class="cta" data-open="${p.id}">${esc(p.name)}</button></div>`
-    console.warn(err)
-  })
-}
 function about(){
   popup(n.source,`<div class="stack credits">
     <p>${t('Données nationales issues de la Banque mondiale, de l’OCDE et d’Eurostat. Les couches représentent un seul indicateur à période constante. Les traces cartographiques proviennent de Natural Earth et GeoNames.','National data from World Bank, OECD and Eurostat. Layers show one measure for a fixed period. Cartography by Natural Earth and GeoNames.','Datos nacionales del Banco Mundial, la OCDE y Eurostat. Las capas muestran una medida para un periodo fijo. Cartografía de Natural Earth y GeoNames.')}</p>
@@ -813,7 +836,8 @@ function routeAction(action,el){
   if(action==='solar'){earth.time=Date.now();solar=0;updateMap()}
 }
 
-function journal(){
+function journal(){enter(['compare','game'],notebook)}
+function notebook({shortlist},{stamps,passport}){
   const short=shortlist(),won=stamps()
   stage.innerHTML=`<section class="page-heading spread journal-top">
     <div><div class="eyebrow">WiggMap</div><h1>${t('Mon <em>monde.</em>','My <em>world.</em>','Mi <em>mundo.</em>')}</h1>
@@ -829,16 +853,14 @@ function journal(){
       <div class="wrap">${short.map(id=>`<button class="chip" data-open="${id}">${esc(db[id].name)}</button>`).join('')}
       <button id="resume" class="text accent">${n.compare} →</button></div><div class="stack" id="next-steps"></div></div>`:''}
     <div class="spread wrap"><h3>${n.passport} · ${won.length}</h3><button class="pill" data-nav="game">${icon('gamepad-2',17)}${n.day}</button></div>
-    ${routeLink()}
     ${passport()}
     ${won.length?`<div class="wrap">${won.map(id=>`<button class="stamp" data-open="${id}">${icon('plane',27)}${esc(db[id].name)}<small>${parent(db[id]).iso} · ${Math.abs(db[id].lat).toFixed(2)}°</small></button>`).join('')}</div>`:`<div class="empty-note flex">${icon('ticket-check')}${t('Une bonne réponse dans WiggGame te rapporte un tampon.','Earn a stamp with a correct answer in WiggGame.','Gana un sello con una respuesta correcta en WiggGame.')}</div>`}
     <div class="wrap"><button class="text" data-action="about">${icon('info',17)}${n.source}</button>
-    <button class="text" data-nav="stories">${storiesTitle} →</button><button class="text" data-nav="work">${workTitle} →</button>
+    <button class="text" data-nav="stories">${storiesTitle} →</button>
     <a class="text" href="/${lang}/privacy.html">${t('Confidentialité','Privacy','Privacidad')} ↗</a></div>
     </div>`
   projects($('#projects'),go)
   photoJournal($('#photo-book'))
-  if($('#unsave-season'))$('#unsave-season').onclick=()=>{store.write('season',null);journal()}
   checklist(short,go,notify)
   const entry=$('#live-days')
   if(store.read('diary',null)?.length)import('./lib/diary.js').then(({journalDays,restoreDay,forget})=>{

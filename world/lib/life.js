@@ -234,9 +234,8 @@ export function life({stage,current,search,notify,popup,go}){
        <div class="spread wrap"><small>${title} · ${price(r.incomeKnown?r.net:null)}</small><small>${t('Dépenses','Expenses','Gastos')} · ${price(r.empty.length===expenses.length?null:r.total)}</small></div>
        ${[...expenses,...(s.gross?['tax']:[])].map(k=>`<div class="spread wrap"><small>${fields[k]} ${r.ratio[k]?'× '+numeric(r.ratio[k],3):''}</small><b>${r.empty.includes(k)?'—':price(k==='tax'?r.withheld:r.values[k])}</b></div>`).join('')}</details>
        ${r.missing.length?`<small class="negative">${t('Indice absent, base retenue','Missing index, base used','Falta índice, se usa la base')} · ${r.missing.map(k=>fields[k]).join(', ')}</small>`:''}</div>`).join('')}
-       ${rows.filter(r=>r.p.zone).length===2?`<button id="shared-time" class="text accent">${icon('clock-3',16)}${t('Vies parallèles','Parallel lives','Vidas paralelas')} →</button>`:''}`
+       `
     $$('[data-adjust]').forEach(b=>b.onclick=()=>customize(b.dataset.adjust))
-    if($('#shared-time'))$('#shared-time').onclick=()=>{const [a,b]=rows.filter(r=>r.p.zone);go('parallel',a.id,false,{to:b.id})}
     drawRunway(rows,warning,customize)
   }
   function compare(){

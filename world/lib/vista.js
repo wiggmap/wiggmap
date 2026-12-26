@@ -1,12 +1,13 @@
 import {filmLink} from './voyage-status.js'
-import {$,$$,icon,t,esc,button,names as n,photo,mark,parent,lang,dayKey,seed,db,clock} from './catalog.js'
+import {$,$$,icon,t,esc,button,names as n,photo,mark,parent,lang,dayKey,seed,db,clock,cities} from './catalog.js'
 import {sunlight,serial,atDate} from './rhythm.js'
-import {sequence,activeTrip,nextStop,routeNames,reliefTitle,two,finish,scenes,withDay,withScene} from './crossings.js'
+import {sequence,activeTrip,nextStop,two,finish,scenes,withDay} from './crossings.js'
 import {breeze,score} from './wind.js'
 import {reduce} from './planet.js'
 import {coverFor,placeQuestion,scout} from './guide-city.js'
 import {todayLabel,kyotoFit} from './kyoto-thread.js'
 import {intention} from './direction.js'
+import {hasLiving,livingLabel} from './living-cities.js'
 
 const polar='iceland norway sweden finland greenland canada united-kingdom ireland estonia denmark latvia lithuania'.split(' ')
 const jungle='brazil indonesia thailand philippines vietnam colombia cambodia sri-lanka malaysia costa-rica panama jamaica madagascar singapore'.split(' ')
@@ -27,7 +28,8 @@ const stopFX=t('Suspendre les effets','Pause effects','Pausar efectos')
 const sound=t('Paysage sonore composé','Composed soundscape','Paisaje sonoro compuesto')
 const light=t('Durée du jour','Day length','Duración del día')
 const guide=t('Découvrir la ville','Explore the city','Explorar la ciudad')
-const again=t('Autres traversées','More crossings','Más travesías')
+const again=t('Explorer le globe','Explore the globe','Explorar el globo')
+const beside=t('À découvrir aussi','Also worth a look','Descubre también')
 const seasonal=t('Saisons de lumière','Seasons of light','Estaciones de luz')
 const dates=opts=>new Intl.DateTimeFormat(lang,{timeZone:'UTC',...opts})
 const month=dates({month:'short'}),date=dates({day:'numeric',month:'short'})
@@ -87,7 +89,7 @@ function dial(p,info,popup,go,next){
       const diff=set-rise-values[k]
       const delta=(diff>0?'+':diff<0?'−':'')+dur(Math.abs(diff))
       const note=$('#next-view small')
-      note.textContent=withDay().date?delta+' '+t('de jour','daylight','de luz'):nextStop
+      note.textContent=withDay().date?delta+' '+t('de jour','daylight','de luz'):beside
       $('#next-view').title=exact(k)+' · '+light+' · '+db[next].name+' '+dur(set-rise)+' ('+delta+')'
     }
   }
@@ -122,31 +124,28 @@ function seal(p,theme){
   if(theme==='ice')return `<svg class="ice-rose" width="58" height="58" viewBox="-30 -30 60 60" aria-hidden="true">${Array.from({length:12},(_,i)=>`<path d="M0 -3V-${i%3?16:27}" stroke="currentColor" transform="rotate(${i*30})"/>`).join('')}<circle r="20" fill="none" stroke="currentColor" stroke-dasharray="1 3"/></svg>`
   return ''
 }
-function counter(route,idx){
-  if(!route.trip)return ''
-  return `<button class="chapter-name" data-nav="crossings">${icon('route',17)}<span>${routeNames[route.trip]}</span> ${two(idx+1)} / ${two(route.ids.length)}</button>`
-}
 export const defaultCity=p=>p.zone?p:db[({japan:'kyoto',brazil:'rio-de-janeiro',portugal:'lisbon',france:'paris'})[p.id]]||p.children[0]
-const tryHere=t('Une journée d’essai','Try a day here','Un día de prueba')
 export function vista(p,{go,popup,notify}){
   const node=$('#vista')
   const theme=family(p),q=parent(p)
   const route=sequence(p),idx=route.ids.indexOf(p.id),explicit=activeTrip(p)
-  const next=route.ids[idx+1]||(!explicit?route.ids[0]:null)
+  // Without a chosen route, offer a neighbour rather than a random country.
+  const near=q.children.filter(c=>c!==p),others=cities.filter(c=>c!==p&&c.lead)
+  const next=explicit?route.ids[idx+1]||null:(near[seed(p.id)%Math.max(1,near.length)]||others[seed(p.id)%others.length]).id
   const info=graphic(p)
   const child=defaultCity(p)
   const short=Array.from(p.name).length
   const cover=coverFor(p)
   const intent=intention()
   const lead=p.zone?placeQuestion(p,intent,scenes[p.id]):scenes[p.id]
-  const kyoto=p.id==='kyoto'
+  const kyoto=p.id==='kyoto',alive=hasLiving(p.id)
   const fit=kyoto?kyotoFit():''
   const visit=p.zone&&intent==='visit'
   const enter=p.zone?guide:t('Découvrir le pays','Explore the country','Explorar el país')
   const coverImage=cover?`<img alt="" class="view-landscape cover-plate" src="${esc(cover.url)}" fetchpriority="high" decoding="async">`:''
   const art=p.zone?`<canvas class="view-print" aria-hidden="true"></canvas>${coverImage||`<div class="portrait-inset">${photo(p,'',true)}</div>`}`:photo(p,'view-landscape',true)
-  const atlasCTA=`<button id="to-atlas" class="${visit||kyoto?'pill':'cta'}">${enter} ${icon('arrow-down',17)}</button>`
-  const second=p.zone?`<button data-nav="reperage" data-id="${p.id}" class="${visit&&!kyoto?'cta':'pill'}">${scout} ${icon('arrow-right',17)}</button>`:`<button class="pill" data-nav="compare">${n.compare} ${icon('scale',17)}</button>`
+  const atlasCTA=`<button id="to-atlas" class="${visit||kyoto||alive?'pill':'cta'}">${enter} ${icon('arrow-down',17)}</button>`
+  const second=p.zone?`<button data-nav="reperage" data-id="${p.id}" class="${visit&&!kyoto&&!alive?'cta':'pill'}">${scout} ${icon('arrow-right',17)}</button>`:`<button class="pill" data-nav="compare">${n.compare} ${icon('scale',17)}</button>`
   const simulated=t('Illustration','Illustration','Ilustración')
   const painting=t('Voir le dessin','Show drawing','Ver dibujo')
   const cinema=t('Voir la scène','Show scene','Ver escena')
@@ -157,20 +156,20 @@ export function vista(p,{go,popup,notify}){
   node.innerHTML=`<div class="picture">${art}</div><div class="view-shade"></div>
     <canvas id="wind" aria-hidden="true"></canvas>
     <div class="view-tools spread">
-      <div class="flex">${button('exit','arrow-left',n.back)}${counter(route,idx)}${filmLink(p.id,t('Film','Film','Película'))}</div>
+      <div class="flex">${button('exit','arrow-left',n.back)}${filmLink(p.id,t('Film','Film','Película'))}</div>
       <div class="flex">${button('find','search',n.search)}${button('share','share-2',n.link)}${mark(p)}</div>
     </div>
     <div class="view-story">
       <div class="plot-meta">${p.zone?`<button data-open="${q.id}">${esc(q.name)} ${icon('arrow-up-right',14)}</button><button id="sky-hour" hidden aria-haspopup="dialog"></button>`:`<span>${q.iso}</span><span>${coordinates(p.lat,p.lon)}</span>`}</div>
       <div class="view-headline"><h1>${esc(p.name)}</h1>${p.zone?'':seal(p,theme)}</div>
       ${fit||(lead?`<p class="verse">${esc(lead)}</p>`:'')}
-      <div class="view-actions flex">${kyoto?`<button data-today class="cta">${todayLabel()} ${icon('arrow-right',17)}</button>`:''}${visit?second+atlasCTA:atlasCTA+second}</div>
+      <div class="view-actions flex">${kyoto?`<button data-today class="cta">${todayLabel()} ${icon('arrow-right',17)}</button>`:alive?`<button data-nav="living" data-id="${p.id}" class="cta">${livingLabel} ${icon('arrow-right',17)}</button>`:''}${alive?atlasCTA:visit?second+atlasCTA:atlasCTA+second}</div>
     </div>
     <div class="view-tail">
       <div class="view-mods flex">${button('sound','audio-lines',sound)}${button('fx','pause',stopFX)}</div>
       <div class="view-medium">${cover?`<button id="view-lens"></button>`:`<span>${simulated}</span>`}</div>
       <div class="next-view">
-       <button id="next-view"><span><small>${next?nextStop:finish}</small><b>${next?esc(db[next].name):again}</b></span>
+       <button id="next-view"><span><small>${next?explicit?nextStop:beside:finish}</small><b>${next?esc(db[next].name):again}</b></span>
        ${next?photo(db[next]):''}<i>${icon('arrow-right',20)}</i></button>
       </div>
     </div>`
@@ -191,10 +190,7 @@ export function vista(p,{go,popup,notify}){
     }
   }
   $('#sun-slot').innerHTML=info.html
-  $('#next-view').onclick=()=>next?go('place',next,false,withDay(route.params)):go('crossings')
-  const fly=()=>go('relief',p.id,false,withScene(explicit?.params))
-  $('#to-trial').innerHTML=icon('sunrise',17)+tryHere
-  $('#to-trial').onclick=()=>go('place',p.id,false,withDay({scene:'trial'}))
+  $('#next-view').onclick=()=>next?go('place',next,false,explicit?withDay(route.params):{}):go('globe')
   $('#to-atlas').onclick=()=>{
     const target=$('.atlas-spread')
     target.focus({preventScroll:true})
@@ -207,8 +203,7 @@ export function vista(p,{go,popup,notify}){
     <h2>${esc(p.name)}</h2><div class="spread wrap"><span>${coordinates(p.lat,p.lon)}${p.zone?' · <time id="local-time">'+clock(p.zone)+'</time>':''}</span>
     <button class="text" id="return-view">${icon('arrow-up',15)} ${t('Paysage','Landscape','Paisaje')}</button></div>`
   $('#return-view').onclick=()=>{node.focus({preventScroll:true});window.scrollTo({top:0,behavior:node.classList.contains('still')||reduce.matches?'instant':'smooth'})}
-  if(child)$('#atlas-day').innerHTML=`<button class="live-entry" data-live="${child.id}">${icon('sunrise',19)} <span>${t('Vivre une journée à','Spend a day in','Vivir un día en')} <span class="live-city">${esc(child.name)}</span></span> ${icon('arrow-right',16)}</button>`
-  $('#atlas-sculpt').onclick=fly
+  if(child&&!hasLiving(child.id))$('#atlas-day').innerHTML=`<button class="live-entry" data-live="${child.id}">${icon('sunrise',19)} <span>${t('Vivre une journée à','Spend a day in','Vivir un día en')} <span class="live-city">${esc(child.name)}</span></span> ${icon('arrow-right',16)}</button>`
   const cleanup=breeze(node,p,theme,reduce,hourDialog,go)
   const shut=score(node,p,theme,notify)
   const time=$('#local-time',atlas)

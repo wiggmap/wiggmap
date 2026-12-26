@@ -114,7 +114,7 @@ def solve(p,lang,w):
         p.go_back()
         p.wait_for_selector('#case-enter')
     p.click('#case-trial' if city in ('kyoto','rio-de-janeiro') else '#case-enter')
-    p.wait_for_selector('#lived' if city in ('kyoto','bangkok','rio-de-janeiro') else '#trial')
+    p.wait_for_selector('.in-street,.lv,#vista,.habit-year')
     assert parse_qs(urlparse(p.url).query)['id']==[city]
     p.go_back()
     p.click('#case-next')

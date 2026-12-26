@@ -96,7 +96,6 @@ export function thermal(p){
   const month=(m,fmt)=>new Intl.DateTimeFormat(lang,{month:fmt,timeZone:'UTC'}).format(Date.UTC(2020,m,1))
   return `<div class="therm"><div class="spread wrap"><b>${signal.climate}</b><output></output></div>
     <div class="therm-bars" style="--freeze:${-100*lo/range}%">${c.months.map((v,m)=>`<button data-month="${m}" title="${month(m,'long')} · ${numeric(v)} °C" aria-label="${month(m,'long')} · ${numeric(v)} °C"><span class="temperature-plot" aria-hidden="true"><i style="height:${100*Math.abs(v)/range}%;bottom:${100*(Math.min(0,v)-lo)/range}%;background:hsl(${Math.max(28,Math.min(212,192-5*v))} 72% 72%)"></i></span>${month(m,'narrow')}</button>`).join('')}</div>
-    <button class="text accent trace-month" data-season="${p.id}">${icon('sunrise',16)}${t('Suivre cette température pendant un an','Follow this temperature for a year','Seguir esta temperatura todo el año')} ↗</button>
     <details><summary>NOAA · 1991–2020 · ${numeric(c.distance)} km</summary><small>${esc(c.name)} · ${c.station}</small>${citation('climate')}</details></div>`
 }
 export function bindThermal(node,p){

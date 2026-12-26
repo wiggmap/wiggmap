@@ -60,6 +60,7 @@ with sync_playwright() as pw:
             p.add_script_tag(url=base+'axe-test.js')
         check_calculations(p)
         p.click('#to-atlas')
+        p.click('.es-more>summary')
         p.locator('#leave-day').scroll_into_view_if_needed()
         p.wait_for_selector('#leave-value time')
         assert p.get_attribute('#leave-value time','datetime')=='2028-02-29'
@@ -101,6 +102,7 @@ with sync_playwright() as pw:
         p.click('#arrival-reset')
         assert not p.is_visible('#bank')
         p.click('[data-tab=overview]')
+        p.click('.es-more>summary')
         p.locator('#leave-day').scroll_into_view_if_needed()
         p.wait_for_selector('#leave-value time')
         p.select_option('#leave-time','990')
