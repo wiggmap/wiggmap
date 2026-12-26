@@ -194,6 +194,13 @@ export function community({stage,current,search,go,notify}){
   const heading=letterhead(host,p,search,go,notify,prepareDraft)
   const prompt=p.id==='kyoto'&&new URLSearchParams(location.search).get('topic')?.match(/^kyoto-([a-z]+)$/)?.[1]
   const letter=kyotoLetter(p)
+  let fromTrain=p.id==='kyoto'&&new URLSearchParams(location.search).get('via')==='kyoto-arrival'
+  function showTrainDraft(){
+    if(!fromTrain)return
+    fromTrain=false
+    const form=$('[data-act=publish]',host)
+    if(form&&!form.hidden)form.scrollIntoView({block:'center',behavior:'instant'})
+  }
   let pending=letter?null:(prompt&&Object.hasOwn(kyoto,prompt)&&kyoto[prompt].question)||pendingQuestion(p.id)||heading.pending
   host.insertAdjacentHTML('beforeend',`<section class="letters-body">
     <div class="dispatch-main">
@@ -299,6 +306,7 @@ export function community({stage,current,search,go,notify}){
     bindDraft()
     if(pending&&!state.enabled){
       $('#guest-compose textarea',host).value=pending
+      showTrainDraft()
       pending=null
     }
     if(state.enabled){
@@ -461,6 +469,7 @@ export function community({stage,current,search,go,notify}){
         $('[data-act=publish] select',host).value=pending?'ask':kind
         showProposal()
         pending=null
+        showTrainDraft()
         if(authAction)focusOn($('[data-act=publish] textarea',host))
       }
       if(['invite','accept','send'].includes(action))$('#rooms',host).scrollIntoView({block:'nearest'})

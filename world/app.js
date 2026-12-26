@@ -1,3 +1,4 @@
+import {hasArrival} from './lib/arrival-edition.js'
 import {screenings,filmLink,series} from './lib/voyage-status.js'
 import {frames,photoJournal} from './lib/reality-journal.js'
 import {intention} from './lib/direction.js'
@@ -257,7 +258,7 @@ function clusters(model){
   $('#paths').innerHTML=lines.join('')
 }
 function drawLabels(model){
-  if(view==='voyage')return
+  if(view==='voyage'||document.body.classList.contains('arriving'))return
   if(view==='home')return
   if(view==='place'&&pins.length)return clusters(model)
   const seen=[],nodes=$('#pins').children
@@ -366,7 +367,10 @@ function go(mode,id='',replace=false,params={},instant=false){
     }).catch(err=>console.error(err))
   }
   modal.close()
-  if(fromSpace){
+  if(fromSpace&&hasArrival(id)&&!Object.keys(params).length){
+    // Retain the current viewpoint. The arrival moves the atlas exactly once.
+    commit()
+  }else if(fromSpace){
     // Let the globe turn during image loading. No extra interstitial screen.
     const picture=new Image()
     picture.src=db[id].photo
@@ -457,7 +461,10 @@ function render(){
   settle()
   const arriving=new URLSearchParams(location.search)
   let origin
-  if(view==='globe'&&arriving.get('view')==='voyage'&&arriving.get('via')==='globe'&&earth.renderer){
+  const toCity=arriving.get('view')==='place'&&hasArrival(arriving.get('id'))
+  const fromGuide=toCity&&(view==='home'||view==='globe'||view==='place'&&current?.id==='japan')
+  const autoArrival=toCity&&!quiet()&&(!view||fromGuide)&&!document.activeElement?.closest('.ct-budget')
+  if(view==='globe'&&earth.renderer&&(toCity||arriving.get('view')==='voyage'&&arriving.get('via')==='globe')){
     const {x,y,width,height}=earth.host.getBoundingClientRect()
     if(width>0)origin={lat:earth.lat,lon:earth.lon,zoom:earth.zoom,
       x:(x+width/2)/innerWidth,y:(y+height/2)/innerHeight,diameter:width/Math.min(innerWidth,innerHeight)}
@@ -493,6 +500,7 @@ function render(){
   window.scrollTo(0,0)
   stage.focus({preventScroll:true})
   heading()
+  if(toCity){pins=[];$('#pins').replaceChildren()}
   $('#paths').replaceChildren()
   $('#tools').replaceChildren()
   earth.highlight=hovered=0
@@ -565,7 +573,7 @@ function render(){
       })
       endVista=()=>{cleanup?.();document.body.classList.remove('in-street')}
     }else if(simple(url)&&hasLand(active.id))enter(['country'],m=>{endVista=m.country({stage,p:active,go,notify})})
-    else if(simple(url))enter(['city'],m=>{endVista=m.city({stage,p:active,go,notify,popup})})
+    else if(simple(url))enter(['city'],m=>{endVista=m.city({stage,p:active,go,notify,popup,autoArrival,origin,earth})})
     else enter(['dossier'],m=>{endVista=m.dossier({stage,current:active,go,popup,notify})})
   }
   if(view==='compare'){const chosen=current;enter(['compare'],m=>m.life({stage,current:chosen,search,notify,go,popup}))}

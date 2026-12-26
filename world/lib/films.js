@@ -1,3 +1,4 @@
+import {hasArrival} from './arrival-edition.js'
 // Films that may be shown in public. Each source has a licence that allows it,
 // checked in project-brain/documents-visuels.md. The montage of a CC BY-SA
 // source is shared under the same licence.
@@ -19,13 +20,19 @@ export const films={
 }
 export const filmOf=id=>Object.hasOwn(films,id)?films[id]:null
 const tall=()=>innerHeight>innerWidth
-export const still=id=>`./media/films/${id}-${tall()?'tall':'wide'}.webp`
+export const still=id=>`./media/films/${id}-${hasArrival(id)?'arrival-':''}${tall()?'tall':'wide'}.webp`
 export const source=(id,shape=tall()?'tall':'wide')=>`./media/films/${id}-${shape}.mp4`
 export const credits=id=>`<p>${t('Trois plans filmés et trois photos mises en mouvement, tous pris à Kyoto. Les plans ont été recadrés, stabilisés et harmonisés par WiggMap. Le montage est partagé sous licence CC BY-SA 4.0.','Three filmed shots and three photographs set in motion, all taken in Kyoto. WiggMap cropped, stabilised and graded them. The montage is shared under CC BY-SA 4.0.','Tres planos filmados y tres fotografías puestas en movimiento, todos tomados en Kioto. WiggMap los recortó, estabilizó y armonizó. El montaje se comparte con licencia CC BY-SA 4.0.')}</p>
   <ul class="film-credits">${films[id].shots.map(([,place,kind,author,date,[name,url],file])=>`<li><b>${esc(place)}</b> ${kind==='film'?t('filmé par','filmed by','vídeo de'):t('photographié par','photographed by','foto de')} ${esc(author)}, ${date}. <a href="${esc(commons+encodeURI(file))}" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a>, <a href="${url}" target="_blank" rel="noopener noreferrer">${name}</a></li>`).join('')}</ul>`
 // Plays muted as soon as it can, in place of the still. Returns null when the
 // visitor asked for less motion or less data: the still stays.
 export function play(host,id,shape){
+  // The card is a still from the walk. The descent is reserved for entry.
+  if(hasArrival(id)){
+    const img=host.querySelector('img')
+    if(img)img.src=still(id)
+    return null
+  }
   const v=document.createElement('video')
   Object.assign(v,{muted:true,loop:true,playsInline:true,autoplay:true,preload:'auto',disablePictureInPicture:true})
   v.className='film';v.setAttribute('aria-hidden','true');v.tabIndex=-1

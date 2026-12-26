@@ -1,3 +1,5 @@
+import {hasArrival} from './arrival-edition.js'
+import {showArrival} from './kyoto-arrival.js'
 // A city, told simply: the picture you just saw, the scene, a few figures, what
 // is hard, and the chapters to open if you want more. Then the next city.
 import {$,$$,t,lang,icon,esc,parent,mark,clock,fetchJSON} from './catalog.js'
@@ -35,7 +37,8 @@ const first=node=>{
   const text=clean(p?.textContent||''),end=text.search(/[.!?…](?=\s+[^a-z])/)
   return end>30?text.slice(0,end+1):text
 }
-export function city({stage,p,go,notify,popup}){
+export function city({stage,p,go,notify,popup,autoArrival,origin,earth}){
+  const immersive=hasArrival(p.id)
   const film=filmOf(p.id),near=parent(p).children.filter(k=>k!==p&&hasScene(k.id))
   const next=after(p.id),land=parent(p)
   leftAt(p.id)
@@ -69,8 +72,10 @@ export function city({stage,p,go,notify,popup}){
 
   const lite=reduce.matches||navigator.connection?.saveData||new URLSearchParams(location.search).has('lite')
   const camera=lite||film?null:drift(),host=$('.cy-picture',stage),top=$('.cy-top',stage)
-  let endWatch,video=film&&!lite?play(host,p.id):null
-  if(film){
+  let endWatch,video=film&&!lite&&!immersive?play(host,p.id):null
+  if(immersive){
+    endWatch=showArrival({top,host,popup,go,p,earth,origin,auto:autoArrival&&!lite})
+  }else if(film){
     const shot=$('.cy-shot',stage)
     const name=()=>{const now=film.shots.findLast(s=>s[0]<=video.currentTime+.05);if(shot.textContent!==now[1])shot.textContent=now[1]}
     const keys=e=>{if(e.key==='Escape'){e.stopPropagation();quit()}}

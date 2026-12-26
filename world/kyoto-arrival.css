@@ -1,0 +1,87 @@
+/* Kyoto, private edit. The guide and screening share the same header. */
+.ky-film{--padX:clamp(20px,4.6vw,88px);--padY:clamp(14px,3.8vh,60px);--sea:#96f3d9}
+.city:has(.ky-film) .cy-mine{scroll-margin-top:82px}
+.ky-film :is(.ka-ui,.ka-end,.ka-sky){display:none}
+.ky-film .cy-play small{font-size:.77em;font-weight:450;opacity:.72}
+.ky-film .cy-picture .film{transition:opacity .25s}
+.ky-film .film:not(.on){visibility:hidden}
+.ky-film .cy-name p button{color:white;text-decoration-color:#fffa}
+.ky-film .ka-error{position:absolute;inset:auto var(--padX) 2px;color:#fff;background:#081822de;padding:8px 10px;font-size:14px;max-width:23em;z-index:4}
+.ky-film:has(.ka-error:not([hidden])) [data-credits]{bottom:auto;top:88px}
+.ky-film:has(.ka-error:not([hidden])) .cy-name{bottom:76px}
+.ka-original{margin-top:24px}
+.ka-original video{display:block;width:100%;max-height:54svh;background:#06111a}
+body.arriving{overscroll-behavior:none}
+body.arriving .ky-film.watch{background:#07121c;isolation:isolate;position:fixed;inset:0;width:100%;height:100dvh;max-height:none;z-index:201}
+.ky-film.watch .cy-picture img{visibility:hidden}
+.ky-film.watch .cy-picture .film{background:#050e16;transition:none;object-fit:cover}
+.ky-film.watch .cy-picture .film:first-of-type{z-index:0}
+.ky-film.watch .ka-sky:not([hidden]){display:block;position:absolute;inset:0;pointer-events:none;background:#050e16 url(media/sky.webp) center/cover;overflow:hidden}
+.ka-sky>canvas{position:absolute;inset:0;z-index:2}
+.ky-film .ka-sky #planet{position:absolute;left:0;top:0;--d:min(98vw,98dvh);transform-origin:center;pointer-events:none;transition:none}
+.ka-sky #pins,.ka-sky #paths{display:none}
+.ky-film.watch:after{background:linear-gradient(180deg,#06132180,transparent 23%,transparent 55%,#0511192e 63%,#031119aa 88%,#04121dd9)}
+.ky-film.watch .ka-ui{display:block;position:absolute;inset:0;pointer-events:none;color:white;text-shadow:0 2px 12px #020f1b66}
+.ky-film.watch .ka-ui button,.ky-film.watch .cy-close,.ky-film.watch .ka-end button{color:white;pointer-events:auto;font:500 15px DM,system-ui,sans-serif;cursor:pointer;min-height:44px;display:inline-flex;align-items:center;justify-content:center;transition:background .22s}
+.ky-film.watch button:focus-visible{outline:2px solid var(--sea);outline-offset:3px}
+.ky-film.watch :is(.cy-close,.ka-tools,.ka-brand){position:absolute;top:max(env(safe-area-inset-top),var(--padY));display:flex;align-items:center}
+.ky-film.watch .cy-close{z-index:3;gap:7px;right:var(--padX);padding:0 16px;min-width:102px;height:44px;border-radius:44px;background:#08182587;backdrop-filter:blur(16px);border:1px solid #ffffff36}
+.ka-brand{gap:9px;left:var(--padX);letter-spacing:-.05em;height:44px;font:700 23px DM,sans-serif;letter-spacing:-.045em}
+.ka-brand img{width:34px}
+.ka-tools{gap:5px;right:calc(var(--padX) + 110px)}
+.ka-tools button,.ka-controls button[data-k=toggle]{min-width:44px;border-radius:50%;background:#08182570;border:1px solid #ffffff26;backdrop-filter:blur(12px)}
+.ka-deck{position:absolute;inset:auto var(--padX) max(env(safe-area-inset-bottom),var(--padY));display:grid;gap:clamp(14px,3vh,42px)}
+.ky-film.watch .ka-caption small,.ky-film .ka-end p{color:#f5fcfa;display:flex;align-items:center;gap:13px;font:600 clamp(11px,1vw,15px)/1.4 DM,sans-serif;letter-spacing:.135em;text-transform:uppercase;margin:0 0 12px}
+.ky-film.watch .ka-caption small:before,.ky-film .ka-end p:before{content:"";width:32px;height:2px;background:var(--sea)}
+.ky-film.watch .ka-caption .cy-shot,.ky-film .ka-end h2{position:static;color:white;margin:0 0 0 -.03em;font:italic 400 clamp(44px,6.6vw,118px)/1.04 Instrument,Georgia,serif;letter-spacing:-.022em;max-width:100%;text-wrap:balance}
+.ka-controls,.ka-route{display:flex;gap:18px;align-items:center}
+.ka-route{gap:5px;flex:1}
+.ka-route button[data-k-cue]{flex:1;height:44px;position:relative;padding:0;min-width:0}
+.ka-route button:before,.ka-route button i{content:"";width:100%;height:3px;position:absolute;background:#fff7;border-radius:1px}
+.ka-route button i{background:var(--sea);transform-origin:left}
+.ka-route button[aria-current] i{transform:scaleX(var(--played,0))}
+.ka-route button[aria-current]~button i{opacity:0}
+.ka-time{font-size:14px;font-variant-numeric:tabular-nums;letter-spacing:.045em;font-weight:550}
+.ka-paused{display:none}
+.ka-still:not(.ka-load) .ka-paused{display:block}
+.ky-film.watch .ka-paused p{color:white;max-width:31em;font:500 clamp(16px,1.42vw,24px)/1.35 DM,system-ui,sans-serif;text-wrap:pretty;margin:0 0 16px}
+.ky-film.watch.ka-still:after{background:linear-gradient(180deg,#06132180,transparent 23%,#05111980 55%,#031119d9 88%,#04121de6)}
+@media(max-height:500px){.ky-film.watch .ka-paused p{display:none}}
+@media(max-height:620px) and (max-width:500px){.ka-deck{gap:10px}.ky-film.watch .ka-paused p{margin-bottom:10px;font-size:15px}}
+.ka-paused button{background:#08182580;border:1px solid #fff4;padding-inline:17px;border-radius:30px;gap:12px;backdrop-filter:blur(14px)}
+.ky-film.ka-load .ka-controls:before{content:"";height:17px;width:17px;border:2px solid #fff4;border-top-color:var(--sea);border-radius:50%;animation:ka-orbit .75s linear infinite}
+@keyframes ka-orbit{to{transform:rotate(1turn)}}
+.ky-film.watch.ka-done .ka-end{display:block;position:absolute;left:var(--padX);right:var(--padX);bottom:calc(88px + max(env(safe-area-inset-bottom),var(--padY)));text-shadow:0 2px 16px #020f1b80}
+.ky-film.watch.ka-done .ka-caption,.ky-film.watch.ka-done .ka-paused{display:none}
+.ky-film .ka-end>div{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}
+.ky-film.watch .ka-end button{padding:0 23px;min-height:51px;gap:13px;font-weight:600;border-radius:42px;border:1px solid #fff8;background:#10262577;backdrop-filter:blur(20px)}
+.ky-film.watch .ka-end [data-k=guide]{background:white;color:#0b2832}
+@media(hover:hover){
+  .ka-route button:hover:before{height:5px;background:white}
+  .ky-film.watch :is(.ka-tools,.ka-paused,.ka-end) button:hover,.ky-film.watch .cy-close:hover,.ka-controls button[data-k=toggle]:hover{background:#125951}
+  .ky-film.watch .ka-end [data-k=guide]:hover{background:var(--sea)}
+}
+@media(max-width:600px){
+  .ky-film{--padY:21px}
+  .ka-brand{font-size:19px;gap:5px}
+  .ka-brand img{width:27px}
+  .ky-film.watch .cy-close{padding:0 11px;min-width:88px;font-size:14px}
+  .ka-tools{right:calc(var(--padX) + 94px)}
+  .ka-controls{gap:11px}
+  .ka-route{gap:4px}
+  .ky-film.watch .ka-caption .cy-shot{font-size:min(10.4vw,48px)}
+  .ky-film.watch .ka-end h2{font-size:min(14vw,68px)}
+  .ky-film.watch .ka-end button{font-size:14px;min-height:46px;padding:0 16px}
+  .ky-film.watch .ka-end>div{flex-direction:column;align-items:flex-start}
+  .ky-film.watch .ka-caption small{margin-bottom:7px}
+}
+@media(max-width:360px){.ka-brand{font-size:0}.ka-brand img{width:32px}}
+@media(max-height:500px){
+  .ky-film{--padY:10px}
+  .ka-deck{gap:4px}
+  .ky-film.watch .ka-caption .cy-shot,.ky-film .ka-end h2{font-size:min(10vh,45px)}
+  .ky-film.watch .ka-caption small,.ky-film .ka-end p{margin-bottom:4px}
+  .ky-film .ka-end>div{margin-top:10px}
+  .ky-film.watch.ka-done .ka-end{bottom:70px}
+}
+@media(prefers-reduced-motion:reduce){.ky-film *{animation:none!important;transition:none!important}}

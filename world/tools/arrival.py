@@ -14,10 +14,10 @@ base='http://127.0.0.1:'+os.getenv('WIGG_PORT','3000')+'/world/'
 def timing(city):
     return (25,30) if city=='bangkok' else (30,18)
 
-def render(out,cities):
+def render(out,cities,portrait=False):
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path=shutil.which('chromium'),args=['--enable-unsafe-swiftshader'])
-        page=browser.new_page(viewport=dict(width=1280,height=720))
+        page=browser.new_page(viewport=dict(width=608,height=1080) if portrait else dict(width=1280,height=720))
         page.on('pageerror',lambda e: print(e,flush=True))
         page.route(base+'render.html',lambda r:r.fulfill(content_type='text/html',body="""
           <link rel=stylesheet href="orbit.css"><link rel=stylesheet href="voyage.css">
@@ -49,7 +49,7 @@ def render(out,cities):
             fps,_=timing(city)
             span=page.evaluate('id=>prepare(id)',city)
             assert span==4
-            output=out/(city+'-orbit.mp4')
+            output=out/(city+('-orbit-tall.mp4' if portrait else '-orbit.mp4'))
             print('render',output,flush=True)
             cmd=['ffmpeg','-v','error','-n','-f','image2pipe','-framerate',str(fps),'-i','pipe:0',
                  '-pix_fmt','yuv420p','-c:v','libx264','-preset','veryfast','-crf','14','-threads','2',str(output)]
@@ -156,6 +156,7 @@ def cut(out,city,edit,score,assemble=False):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('out',type=Path)
+    parser.add_argument('--portrait',action='store_true',help='Render a 608 x 1080 flight with --orbit')
     selection=parser.add_mutually_exclusive_group(required=True)
     selection.add_argument('--orbit',nargs='+')
     selection.add_argument('--cut',nargs=3,metavar=('CITY','EDIT','SCORE'))
@@ -163,6 +164,6 @@ if __name__=='__main__':
     a=parser.parse_args()
     if any(not re.fullmatch('[a-z0-9-]+',s) for s in (a.orbit or (a.cut or a.assemble)[:1])):parser.error('Invalid city id')
     a.out.mkdir(parents=True,exist_ok=True)
-    if a.orbit:render(a.out,a.orbit)
+    if a.orbit:render(a.out,a.orbit,a.portrait)
     elif a.assemble:cut(a.out,*a.assemble,assemble=True)
     else:cut(a.out,*a.cut)
