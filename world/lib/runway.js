@@ -5,7 +5,7 @@ import {interruption,offerFloor,delayGrid,rentSwitch} from './decision.js'
 
 const months=t('mois','months','meses')
 const price=x=>money(x,plan.currency,2)
-const colors=['#80efc9','#fac67a','#7fcbff','#ff9b9b']
+const colors=['#0b6750','#c26a0a','#3a78bd','#b8325f']
 const labels={
   missing:t('Calcul partiel, hors','Partial result excluding','Cálculo parcial sin'),
   extra:t('À ajouter au départ pour éviter le découvert','Extra savings to avoid overdraft','Ahorro adicional para evitar descubiertos'),
@@ -137,12 +137,12 @@ export function drawRunway(rows,warning,customize){
     <div class="spread"><h3>${t('Réserve au fil des mois','Savings by month','Reserva mes a mes')}</h3><b id="read-month"></b></div>
     <div class="savings-plot" title="${annotation}">
       <svg viewBox="0 0 420 156" preserveAspectRatio="none" aria-hidden="true">
-        ${lo<0?`<rect y="${y(0)}" width="420" height="${156-y(0)}" fill="#ff85661a"/>`:''}
-        ${d?`<rect x="6" y="0" width="${x(d)-6}" height="156" fill="#eab77917"/><path d="M${x(d)} 0V156" stroke="#fac67a" stroke-dasharray="3 4"/>`:''}
-        <path d="M0 ${y(0)}H420" stroke="#849bb3" stroke-dasharray="4 5"/>
+        ${lo<0?`<rect y="${y(0)}" width="420" height="${156-y(0)}" fill="#a5362018"/>`:''}
+        ${d?`<rect x="6" y="0" width="${x(d)-6}" height="156" fill="#ffc53a30"/><path d="M${x(d)} 0V156" stroke="#a35c00" stroke-dasharray="3 4"/>`:''}
+        <path d="M0 ${y(0)}H420" stroke="#8b7f92" stroke-dasharray="4 5"/>
         ${flights.map(({sim},i)=>`<polyline points="${sim.path.map((v,j)=>x(j)+','+y(v)).join(' ')}" fill="none" stroke="${colors[i]}" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`).join('')}
-        <path d="M0 0V156" id="read-line" stroke="#e9f4ffc0"/>
-        ${flights.map((_,i)=>`<circle class="read-dot" r="4" fill="${colors[i]}" stroke="#08121b"/>`).join('')}
+        <path d="M0 0V156" id="read-line" stroke="#2a1b30c0"/>
+        ${flights.map((_,i)=>`<circle class="read-dot" r="4" fill="${colors[i]}" stroke="#fff"/>`).join('')}
       </svg>
       <input type="range" step="1" min="0" max="${n}" id="read-time" value="${n}" aria-label="${t('Lire le solde du mois','Show monthly balance','Mostrar saldo mensual')}">
     </div>

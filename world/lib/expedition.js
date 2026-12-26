@@ -41,8 +41,8 @@ function chart(root,a,b,offset,month,change){
   const x=i=>8+i*26,y=v=>64-54*(v-low)/span
   root.innerHTML=`<div class="xp-graph"><svg viewBox="0 0 302 74" preserveAspectRatio="none" aria-hidden="true">
     ${data[0].map((_,i)=>`<path d="M${x(i)} 3V70" stroke="#fff2"/>`).join('')}
-    ${data.map((d,i)=>`<polyline points="${d.map((v,j)=>x(j)+','+y(v)).join(' ')}" fill="none" stroke="${i?'#86ffda':'#ffc38d'}" stroke-width="2.3" stroke-linejoin="round" ${i?'':'stroke-dasharray="4 3"'}/>`).join('')}
-    <path d="M0 0V74" stroke="#fffa"/><circle r="4" fill="#ffc38d"/><circle r="4" fill="#86ffda"/></svg>
+    ${data.map((d,i)=>`<polyline points="${d.map((v,j)=>x(j)+','+y(v)).join(' ')}" fill="none" stroke="${i?'#0b6750':'#c26a0a'}" stroke-width="2.3" stroke-linejoin="round" ${i?'':'stroke-dasharray="4 3"'}/>`).join('')}
+    <path d="M0 0V74" stroke="#2a1b30aa"/><circle r="4" fill="#c26a0a"/><circle r="4" fill="#0b6750"/></svg>
     <input type="range" min="0" max="11" value="${month}" aria-label="${method}"></div><div class="xp-readout"></div>`
   const slider=$('input',root)
   const show=()=>{

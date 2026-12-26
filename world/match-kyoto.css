@@ -1,51 +1,51 @@
 /* One decision on the same horizon as the map. */
 #match-focus{min-width:0}
-#panel-switch{color:var(--mint);font-size:14px;min-height:44px}
+#panel-switch{color:var(--leaf-ink);font-size:14px;min-height:44px}
 .match-scene{
   position:relative;display:grid;align-content:center;isolation:isolate;
   min-height:clamp(326px,42vh,430px);overflow:hidden;
-  border-radius:19px;color:#fff;background:#13202c;scroll-margin-top:12px
+  border-radius:19px;color:var(--txt);background:var(--sheet);scroll-margin-top:12px
 }
 .match-scene:before,.match-scene:after{content:"";position:absolute;inset:0;z-index:-1}
 .match-scene:before{background:center 53% / cover url(./media/cinema/kyoto-lane.webp)}
 .match-scene:after{background:linear-gradient(90deg,rgba(5,14,23,.94) 0%,rgba(5,14,23,.8) 44%,rgba(5,14,23,.2) 100%)}
 .match-scene>div{padding:clamp(22px,2.7vw,42px);max-width:89%}
-.match-scene small{font-size:14px;color:#fcd5af}
+.match-scene small{font-size:14px;color:var(--ochre)}
 .match-scene h2{font-weight:500;line-height:1.04;letter-spacing:-.05em;font-size:clamp(35px,3.8vw,60px);margin:7px 0 15px}
-.match-scene h2 em{font-family:Instrument,serif;font-weight:400;display:block;color:#ffdfbd}
-.match-lead .match-scene p{font-size:15px;line-height:1.47;color:white;margin:0 0 20px}
-.match-scene>span{position:absolute;bottom:9px;right:13px;font-size:12px;padding:2px 6px;background:#04101fbb;border-radius:4px}
-#try-kyoto{min-height:48px;color:var(--ink);background:var(--mint);font-size:15px;font-weight:650;border-radius:32px;padding:10px 22px}
-#try-kyoto:hover{background:#bcffe3}
+.match-scene h2 em{font-family:Instrument,serif;font-weight:400;display:block;color:var(--rose)}
+.match-lead .match-scene p{font-size:15px;line-height:1.47;color:var(--txt);margin:0 0 20px}
+.match-scene>span{position:absolute;bottom:9px;right:13px;font-size:12px;padding:2px 6px;background:color-mix(in srgb,var(--veil) 62%,transparent);border-radius:4px}
+#try-kyoto{min-height:48px;color:var(--ink);background:var(--sun);font-size:15px;font-weight:650;border-radius:32px;padding:10px 22px}
+#try-kyoto:hover{background:var(--sun)}
 #try-kyoto svg{flex:none}
 #try-kyoto:focus-visible{outline-offset:3px}
 #life-receipt .match-clarify{display:grid;justify-items:start;gap:12px;padding:12px 0}
-#life-receipt .match-clarify p{color:var(--silver);max-width:62ch;line-height:1.52;margin:0}
+#life-receipt .match-clarify p{color:var(--soft);max-width:62ch;line-height:1.52;margin:0}
 #life-receipt .match-clarify h2{font-size:clamp(24px,2vw,34px);line-height:1.1;margin:0}
-#life-receipt .match-clarify small{color:#ffd4ab}
+#life-receipt .match-clarify small{color:var(--ochre)}
 #life-receipt .match-clarify .wrap{gap:8px}
 #life-receipt .match-clarify button{min-height:44px}
-#life-receipt .match-clarify .chip{font-size:15px;color:#f0fff9;border-color:#96ddb98f}
+#life-receipt .match-clarify .chip{font-size:15px;color:var(--txt);border-color:color-mix(in srgb,var(--leaf-ink) 59%,transparent)}
 @media(min-width:801px){
   .match-wait .match-lead{grid-template-columns: minmax(0,720px);padding-top:8px}
 }
 @media(max-width:800px){
   #match-focus{width:100%;margin-inline:auto}
   .match-scene>div{padding:20px 19px 36px;max-width:96%}
-  .match-scene::after{background:linear-gradient(90deg,#061522e8 0%,#061522b5 63%,#06152258)}
+  .match-scene::after{background:linear-gradient(90deg,color-mix(in srgb,var(--veil) 77%,transparent) 0%,color-mix(in srgb,var(--veil) 60%,transparent) 63%,color-mix(in srgb,var(--veil) 29%,transparent))}
   .match-scene{min-height:300px;max-width:525px;margin-inline:auto;border-radius:12px}
   .match-scene h2{font-size:39px}
   #life-receipt .match-clarify{gap:9px;padding-top:0}
 }
 .match-scene[tabindex='-1']:focus,#life-receipt[tabindex='-1']:focus{outline:none}
-#clarify-cost{max-width:100%;display:grid;gap:8px;padding-bottom:16px;border-bottom:1px solid var(--hair)}
-#clarify-cost label{font-size:16px;line-height:1.4;color:white}
+#clarify-cost{max-width:100%;display:grid;gap:8px;padding-bottom:16px;border-bottom:1px solid var(--rule)}
+#clarify-cost label{font-size:16px;line-height:1.4;color:var(--txt)}
 #clarify-cost>div{display:flex;align-items:center;gap:12px}
-#clarify-cost input{min-width:0;width:150px;padding:8px 12px;border:1px solid var(--silver);border-radius:8px;background:#112132;min-height:44px}
-#life-receipt #clarify-cost .chip{flex:none;color:var(--ink);background:var(--mint)}
-#life-receipt #clarify-cost small{color:var(--silver)}
+#clarify-cost input{min-width:0;width:150px;padding:8px 12px;border:1px solid var(--faint);border-radius:8px;background:var(--sheet);min-height:44px}
+#life-receipt #clarify-cost .chip{flex:none;color:var(--ink);background:var(--sun)}
+#life-receipt #clarify-cost small{color:var(--soft)}
 
 /* Follow-up wishes and the collapsed method under a search. */
 .life-more .chip{min-height:44px}
-.life-notes summary{min-height:44px;display:flex;align-items:center;color:var(--silver);font-size:14px;cursor:pointer}
+.life-notes summary{min-height:44px;display:flex;align-items:center;color:var(--soft);font-size:14px;cursor:pointer}
 .life-notes small{display:block;max-width:75ch;margin-bottom:8px;line-height:1.5}

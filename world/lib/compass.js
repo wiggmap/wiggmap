@@ -267,9 +267,9 @@ export async function compass({stage,search,go,popup,notify,phrase=''}){
     const description=values.map((v,i)=>monthName(i)+' '+numeric(v)+' °C').join(', ')
     return `<section class="temp-year"><div class="spread"><small>${average} · °C</small><b>${values.filter(inRange).length}/12 · ${s.cold}–${s.hot} °C</b></div>
       <svg viewBox="0 0 290 76" role="img" aria-label="${esc(description)}">
-        <rect y="${y(s.hot)}" width="290" height="${y(s.cold)-y(s.hot)}" fill="#80efc918"/>
+        <rect y="${y(s.hot)}" width="290" height="${y(s.cold)-y(s.hot)}" fill="#ffc53a38"/>
         <polyline stroke="currentColor" stroke-width="1.5" points="${values.map((v,i)=>x(i)+','+y(v)).join(' ')}" fill="none"/>
-        ${values.map((v,i)=>`<g><title>${monthName(i)} · ${numeric(v)} °C</title><circle cx="${x(i)}" cy="${y(v)}" r="3" fill="${inRange(v)?'#80efc9':'#ffc17d'}"/><text x="${x(i)}" y="71" text-anchor="middle" fill="#c8d7e4" font-size="9">${monthName(i).slice(0,4)}</text></g>`).join('')}
+        ${values.map((v,i)=>`<g><title>${monthName(i)} · ${numeric(v)} °C</title><circle cx="${x(i)}" cy="${y(v)}" r="3" fill="${inRange(v)?'#0b6750':'#c26a0a'}"/><text x="${x(i)}" y="71" text-anchor="middle" fill="#c8d7e4" font-size="9">${monthName(i).slice(0,4)}</text></g>`).join('')}
       </svg><small>NOAA · 1991–2020 · ${numeric(station.distance)} km</small></section>`
   }
   const batch=matchMedia('(max-width:760px)').matches?3:8

@@ -25,3 +25,9 @@ Branche `wiggmap-next`. `main` n'a pas bougé, rien n'est publié.
 - Loyers et salaires vérifiés ville par ville (Bangkok seul est fait).
 - Trajets, courses et rencontres du mardi sont des hypothèses : à faire relire par quelqu'un qui vit à Bangkok.
 - Tests à réécrire car ils passaient par les vues retirées : `test_street`, `test_doors`, `test_engines`, `test_projection`, `test_pivot`, `test_walking`.
+
+## Thème « lumière du lieu » (branche `theme-lumiere`)
+- Le fond suit le soleil à l'endroit affiché : aube, jour, soir, nuit. Calcul dans `world/lib/light.js`, couleurs dans `world/theme.css`.
+- L'encre ne change jamais (`--txt`). Une zone posée sur une photo redéfinit les mêmes variables et garde un texte clair.
+- Encre #2a1b30, soleil #ffc53a (agir), bougainvillier #a81f5b (accent), feuille #0b6750 (marque, liens, données).
+- Ancien thème bleu nuit : branche `sauvegarde-bleu-nuit`, identique à `wiggmap-next`.

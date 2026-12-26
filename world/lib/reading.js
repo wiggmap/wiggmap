@@ -445,7 +445,7 @@ function stayPlanner(popup,title,sources){
     const value=offending?showDate(result.over):result.peak+' / 90'
     const track=offending?91:result.peak
     output.innerHTML=`<small>${headline}</small><b>${value}</b>
-      <span class="stay-meter" aria-hidden="true"><i style="width:${Math.min(track,90)*100/90}%;background:${offending?'#ffba80':'var(--mint)'}"></i></span>
+      <span class="stay-meter" aria-hidden="true"><i style="width:${Math.min(track,90)*100/90}%;background:${offending?'#c26a0a':'var(--leaf-ink)'}"></i></span>
       <small>${offending?'':last+' · '}${showDate(result.first)} – ${showDate(offending?result.over:result.last)} · ${result.count} / 90</small>`
   }
   function add(focus=false){

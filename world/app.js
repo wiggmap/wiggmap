@@ -10,6 +10,7 @@ import {realCities,tracks,realityURL} from './lib/reality-cities.js'
 import {souvenir} from './lib/kyoto-names.js'
 import {sets,walkable,hasStreet} from './lib/street-places.js'
 import {withDay} from './lib/crossings.js'
+import {dress} from './lib/light.js'
 import {quiet} from './lib/wind.js'
 import {dossier} from './lib/dossier.js'
 import {hasLiving} from './lib/living-cities.js'
@@ -480,6 +481,7 @@ function render(){
   $('#planet').ariaLabel=n.globe+' · '+t('Flèches pour tourner, entrée pour sélectionner','Arrows to rotate, enter to select','Flechas para girar, intro para elegir')
   if(view==='place'&&!current||view==='reperage'&&!current?.parent)view='home'
   document.body.dataset.view=view
+  dress(current)
   document.title=({reperage:t('Mon repérage','My scouting trip','Mi visita')+' · '+current?.name,community:'Connect',match:'WiggMatch',stories:storiesTitle,place:current?.name}[view]||n[view]||n.home)+' · WiggMap'
   modal.close();hint.hidden=true
   onPick=null
@@ -760,6 +762,7 @@ function globe(){
   let previousSet
   const repin=(list,focus)=>{
     current=focus
+    dress(focus)
     const box=$('#pins'),key=list.map(p=>p.id).sort().join(',')
     if(key===previousSet){
       box.querySelector('.selected')?.classList.remove('selected')

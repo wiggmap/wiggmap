@@ -11,7 +11,7 @@
   #head #journal{padding:10px}
   #head nav button{padding-inline:8px;font-size:13px}
 }
-body[data-view=home] #head{color:white;text-shadow:0 1px 5px #07111b66}
+body[data-view=home] #head{color:var(--txt);text-shadow:0 1px 5px color-mix(in srgb,var(--shade) 14%,transparent)}
 body[data-view=home] #journal{font-size:14px}
 .welcome.departure{--inset:clamp(38px,7vw,240px);--tone:#ffd5ae}
 .welcome[data-edition=rio],.welcome[data-scale=orbit]{--tone:var(--mint)}
@@ -209,7 +209,7 @@ html:lang(en) .departure.welcome.hero .opening h1 em{font-size:1.08em}
  .welcome .caption{gap:9px}
 }
 /* A comparison of personal observations kept apart from published data. */
-#projects{border-block:1px solid var(--hair);padding:clamp(18px,2.4vw,36px) 0}
+#projects{border-block:1px solid var(--rule);padding:clamp(18px,2.4vw,36px) 0}
 #projects h2{font-weight:490;letter-spacing:-.036em}
 #projects .text{min-height:44px}
 #projects details{overflow-wrap:anywhere}
@@ -221,15 +221,15 @@ html:lang(en) .departure.welcome.hero .opening h1 em{font-size:1.08em}
 .trip-pair{width:100%;border-collapse:collapse;table-layout:fixed;text-align:left}
 .trip-pair th,.trip-pair td{padding:14px 8px 14px 0;overflow-wrap:anywhere}
 .trip-pair thead th{vertical-align:bottom;font-size:clamp(16px,2vw,29px)}
-.trip-pair th:first-child{width:24%;font-size:clamp(14px,1.3vw,18px);font-weight:520;color:#c5d6e0}
-.trip-pair select{max-width:100%;background:#10222e}
-.trip-pair small{display:block;color:#cad8e0;font-size:13px;font-weight:450;margin-top:6px}
-.trip-pair tr{border-bottom:1px solid var(--hair)}
+.trip-pair th:first-child{width:24%;font-size:clamp(14px,1.3vw,18px);font-weight:520;color:var(--soft)}
+.trip-pair select{max-width:100%;background:var(--sheet)}
+.trip-pair small{display:block;color:var(--soft);font-size:13px;font-weight:450;margin-top:6px}
+.trip-pair tr{border-bottom:1px solid var(--rule)}
 .trip-pair [data-state]{display:inline-flex;align-items:center;gap:7px}
-.trip-pair [data-state=yes]{color:var(--mint)}
-.trip-pair [data-state=no]{color:#ffb798}
-.trip-pair [data-state=unknown]{color:#ffe7ab}
-.trip-pair [data-state=pending]{color:var(--silver)}
+.trip-pair [data-state=yes]{color:var(--leaf-ink)}
+.trip-pair [data-state=no]{color:var(--brick)}
+.trip-pair [data-state=unknown]{color:var(--ochre)}
+.trip-pair [data-state=pending]{color:var(--soft)}
 @media(max-width:740px){
  .blank-trip{display:grid;gap:18px}
  .blank-trip .wrap{justify-content:start}
@@ -255,16 +255,16 @@ html:lang(en) .departure.welcome.hero .opening h1 em{font-size:1.08em}
 @media(max-height:520px) and (orientation:landscape) and (max-width:980px){
  .welcome.departure[data-scale=street] #planet{bottom:calc(36px - var(--d))}
 }
-body[data-view=saved]{background:#07141e}
+body[data-view=saved]{background:var(--sheet)}
 body[data-view=saved] #sky{display:none}
-body[data-view=saved] #head{background:#07141e}
-body[data-view=saved] #head #journal{border-color:var(--mint);color:var(--mint)}
-.journal-top{background:linear-gradient(90deg,#061721ef,transparent 95%),linear-gradient(0deg,#07141e,transparent 64%),url('./media/scene-rio.webp') center 62%/cover;
+body[data-view=saved] #head{background:var(--sheet)}
+body[data-view=saved] #head #journal{border-color:var(--leaf-ink);color:var(--leaf-ink)}
+.journal-top{background:linear-gradient(90deg,var(--sheet),transparent 95%),linear-gradient(0deg,var(--sheet),transparent 64%),url('./media/scene-rio.webp') center 62%/cover;
   margin:0 calc(-1 * var(--gap));padding:clamp(32px,5vw,120px) var(--gap) clamp(36px,6vw,148px);gap:22px;flex-wrap:wrap}
 .journal-top h1{font-size:clamp(47px,6vw,124px);letter-spacing:-.043em;font-weight:450;margin-top:8px}
-.journal-top h1 em{color:var(--mint);letter-spacing:-.021em}
-.journal-top p{display:flex;align-items:center;color:#e3edf3;font-size:14px;gap:8px;margin-top:12px}
-.journal-top .pill{background:#061721b8;color:white}
+.journal-top h1 em{color:var(--rose);letter-spacing:-.021em}
+.journal-top p{display:flex;align-items:center;color:var(--txt);font-size:14px;gap:8px;margin-top:12px}
+.journal-top .pill{background:color-mix(in srgb,var(--veil) 61%,transparent);color:var(--txt)}
 .saved-streets:empty{display:none}
 @media(max-width:740px){
  .journal-top{background-position:66% 56%}
@@ -272,7 +272,7 @@ body[data-view=saved] #head #journal{border-color:var(--mint);color:var(--mint)}
  .journal-top p svg{margin-top:3px}
  .journal-top .wrap{gap:7px}
 }
-.trip-question{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:8px 0 8px 20px;border-left:2px solid #ffd6aa}
-.trip-question b{color:#ffdcbb;font-size:15px;letter-spacing:0}
-.trip-question p{margin-top:7px;max-width:60ch;color:#f8f6ee}
-.trip-question button{color:var(--mint);text-align:left}
+.trip-question{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:8px 0 8px 20px;border-left:2px solid var(--ochre)}
+.trip-question b{color:var(--ochre);font-size:15px;letter-spacing:0}
+.trip-question p{margin-top:7px;max-width:60ch;color:var(--txt)}
+.trip-question button{color:var(--leaf-ink);text-align:left}

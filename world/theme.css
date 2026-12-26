@@ -1,0 +1,95 @@
+/* Local light. The page takes the colour of the sky over the place on screen:
+   dawn, day, dusk or night there, never the visitor's own clock.
+   Ink stays the same so text is always readable. `lib/light.js` sets data-sky.
+   Scenes (words over a picture) redefine the same names and keep their mood. */
+:root{
+  --ground:#eef3f4;--glow:#fff3c9;--far:#dfeaf0;
+  --txt:#2a1b30;--soft:#574a5e;--faint:#6d6074;--rule:#2a1b3026;--shade:#3d2446;
+  --sheet:#fffefe;--veil:#fff;
+  --sun:#ffc53a;--rose:#a81f5b;--leaf-ink:#0b6750;--ochre:#7f4a00;--brick:#a53620;--sea:#28578f;
+  --apricot:#f3a63b;--coral:#e8765a;--azure:#6f9fd8;--petal:#d65a8e;
+  color-scheme:light;scrollbar-color:#a797ae transparent
+}
+:root[data-sky=dawn]{--ground:#f7ebf0;--glow:#ffd9c4;--far:#e6e1f3}
+:root[data-sky=dusk]{--ground:#fbeadb;--glow:#ffcf9a;--far:#f3dbe4}
+:root[data-sky=night]{--ground:#e9e6f3;--glow:#f6eed2;--far:#d6d4ec}
+body{color:var(--txt);background:var(--ground);transition:background-color .8s}
+body:before{background:radial-gradient(90vw 70vh at 88% -12%,var(--glow),transparent 70%),linear-gradient(200deg,transparent 40%,var(--far))}
+#sky{display:none}
+::selection{background:var(--sun);color:#2a1b30}
+:focus-visible{outline-color:var(--txt)}
+
+/* Words over a picture. */
+.vista,.departure,.feature,.portrait-lede,.local-cover,.day-print,.rp-cover,.journal-top,.tile,.bench-city,.lv,#street,#voyage,#matches .match .portrait{
+  --txt:#fff;--soft:#ece6ee;--faint:#d6ccd9;--rule:#ffffff40;--sheet:#241a2a;--veil:#1b1220;--shade:#000;
+  --leaf-ink:#ffd674;--rose:#ffd674;--ochre:#ffd08a;--brick:#ffb09a;--sea:#b8d6ff;color:var(--txt)
+}
+.shelf button:first-child,body:is([data-view=home]:not(.below-hero),[data-view=place]) #head{
+  --txt:#fff;--soft:#ece6ee;--faint:#d6ccd9;--rule:#ffffff40;--sheet:#241a2a;--veil:#1b1220;--shade:#000;
+  --leaf-ink:#ffd674;--rose:#ffd674;color:var(--txt)
+}
+/* Printed matter lying on a picture: paper, whatever the scene. */
+.air-letter,.mail-preview,.walk-sheet,.lv-note{
+  --txt:#2a1b30;--soft:#574a5e;--faint:#6d6074;--rule:#2a1b3026;--sheet:#fffefe;--veil:#fff;--leaf-ink:#0b6750;--rose:#a81f5b;color:var(--txt)
+}
+.brand img{filter:brightness(.42) saturate(1.7)}
+:is(body[data-view=home]:not(.below-hero),body[data-view=place]) .brand img{filter:none}
+.cta,.es-next .cta{background:var(--sun);color:#2a1b30}
+.cta:hover:not(:disabled){background:#ffd566;color:#2a1b30}
+em{color:var(--rose)}
+#head nav .active{color:var(--rose)}
+.vista .view-actions .cta,.place-field button,.feature-text b,.welcome .place-field button{background:var(--sun);color:#2a1b30}
+.vista .view-actions .cta:hover,.place-field button:hover{background:#ffd566;color:#2a1b30}
+.bench-city:nth-child(1){--bar:#0b6750}.bench-city:nth-child(2){--bar:#c26a0a}.bench-city:nth-child(3){--bar:#3a78bd}.bench-city:nth-child(4){--bar:#b8325f}
+/* The picture carries words, the column under it does not. */
+.bench-city{--txt:#2a1b30;--soft:#574a5e;--faint:#6d6074;--rule:#2a1b3026;--sheet:#fffefe;--veil:#fff;--leaf-ink:#0b6750;--rose:#a81f5b}
+#connect-area .mirror-grid>.surface{background:color-mix(in srgb,var(--veil) 70%,transparent);border-color:var(--rule)}
+body[data-view=reperage] #stage,body[data-view=reperage] #head,body[data-view=saved] #head{background:transparent}
+.rp-modes button[aria-pressed=true]{background:var(--sun)!important;color:#2a1b30!important}
+body[data-view=day] .ordinary{display:block;min-height:0;background:none}
+#dossier .atlas-spread{background:transparent}
+.today-in,.crossroad{background:transparent;color:var(--txt)}
+.today-in h2,.today-in header button,.door-row button,.door-row b,.ask-line p{color:var(--txt)}
+.today-in h2 em{color:var(--rose)}
+.door-row span{color:var(--soft)}
+.ask-line .pill{background:#2a1b30;border-color:#2a1b30;color:#fff}
+.ask-line{border-color:var(--rule)}
+#dossier .atlas-spread,#dossier [data-atlas]{--leaf:var(--leaf-ink)}
+.correspondence #story-door .walk-jump{color:var(--txt);border-color:var(--rule);text-shadow:none}
+.correspondence #story-door .walk-jump small{color:var(--soft)}.walk-jump svg{color:var(--leaf-ink)}
+
+/* The local map, printed in daylight. */
+.landing.landed{background:#cfe3ea;box-shadow:0 14px 44px #3d24461f}
+.geo-scene:after{background:linear-gradient(180deg,#ffffff8c,transparent 18%,transparent 80%,#ffffffb8);box-shadow:inset 0 0 0 1px #2a1b301f}
+.geo-vector .ocean{fill:#bcdbe6}.v-lake{fill:#bcdbe6}
+.v-country{fill:#eae7e6;stroke:#a79baa}
+.v-land{fill:#fbf6e6;stroke:#a81f5b;stroke-width:1.5}
+.v-state{stroke:#b9adbb}.v-river{stroke:#7fb4cb}.v-road{stroke:#e3a13c}
+.geo-vector image{mix-blend-mode:multiply;opacity:.3;filter:grayscale(1) brightness(1.75)}
+.gazette>*{color:#2a1b30;text-shadow:0 0 3px #fff,0 0 5px #fff,0 0 7px #fff}
+.gazette .local-port{color:#7f4a00}
+.gazette .local-guide{color:#2a1b30;background:#fff;border-color:#2a1b3038;box-shadow:0 2px 10px #3d244633;text-shadow:none}
+.gazette .local-guide:before{background:var(--rose)}
+.gazette .local-target{background:#2a1b30;color:#fff;border-color:#2a1b30}
+.map-top button,.map-base button{background:#fffffff0;color:#2a1b30;border-color:#2a1b3026}
+.map-top button:hover:not(:disabled),.map-base button:hover:not(:disabled){background:#fff;color:var(--rose)}
+.map-base strong{color:#2a1b30}.map-base small{color:#574a5e}
+.ruler{color:#2a1b30;border-color:#2a1b30;text-shadow:0 0 4px #fff}
+/* The globe floats in the same sky. */
+.xp-backdrop{opacity:.5}
+.map-base small a{color:var(--rose);text-decoration:underline;text-underline-offset:2px}
+.correspondence{background:transparent}
+.dot-0{background:#8d8293}.dot-1{background:var(--leaf-ink)}.dot-2{background:var(--apricot)}.dot-3{background:var(--rose)}.dot-4{background:#2a1b3021}
+.h-sleep{background:#8f86b8}
+body:not([data-view=home],[data-view=game]) #pins button{background:#fffffff0;color:#2a1b30;border-color:#2a1b3029;box-shadow:0 3px 14px #1a0f2440}
+body:not([data-view=home],[data-view=game]) #pins button:is(:hover,.selected){background:var(--sun);color:#2a1b30}
+#pins button:before{background:var(--sun);box-shadow:0 0 0 5px #ffc53a45,0 0 16px 3px #ffc53a6e}
+.xp-heading{text-shadow:none}
+.vista .cta{background:var(--sun)!important;color:#2a1b30!important}
+:is(.xp-actions,.xp-heading,.reading-head) .mark{background:color-mix(in srgb,var(--veil) 78%,transparent);color:var(--txt);border-color:var(--rule)}
+:is(.xp-actions,.xp-heading,.reading-head) .mark[aria-pressed=true]{background:var(--sun);color:#2a1b30}
+/* On a phone the bar at the bottom stays in daylight on every page. */
+@media(max-width:900px){
+  body #head nav{--txt:#2a1b30;--soft:#574a5e;--faint:#6d6074;--rule:#2a1b3026;--sheet:#fffefe;--veil:#fff;--rose:#a81f5b;--leaf-ink:#0b6750;background:#fffefef5!important;color:#574a5e;border-color:var(--rule);text-shadow:none}
+  body #head nav button{color:#574a5e}body #head nav .active{color:var(--rose)}
+}

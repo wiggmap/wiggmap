@@ -118,11 +118,11 @@ export function moveIn(node,p,go){
     const line=days.map((d,i)=>'L'+x(i)+' '+y(d.beforePay)+' V'+y(d.balance)).join('')
     const path='M0 '+y(values.cash)+line
     const trace=$('.bank-chart svg')
-    trace.innerHTML=`<path d="${path}L600 156H0Z" fill="#80efc917"/>
+    trace.innerHTML=`<path d="${path}L600 156H0Z" fill="#ffc53a38"/>
       <path d="M0 ${y(0)}H600" stroke="#fff9" stroke-dasharray="4 6"/>
       <path d="${path}" fill="none" stroke="currentColor" stroke-width="2.2" vector-effect="non-scaling-stroke"/>
-      <path d="M${x((lowDay||1)-1)} ${y(minimum)}h.01" stroke="${minimum<0?'#ff9b88':'#fff'}" stroke-linecap="round" stroke-width="8" vector-effect="non-scaling-stroke"/>
-      <path id="payline" stroke="#ffe0a6" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`
+      <path d="M${x((lowDay||1)-1)} ${y(minimum)}h.01" stroke="${minimum<0?'#a53620':'#2a1b30'}" stroke-linecap="round" stroke-width="8" vector-effect="non-scaling-stroke"/>
+      <path id="payline" stroke="#a35c00" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`
     const focus=()=>{
       const i=+probe.value-1
       const d=days[i]
