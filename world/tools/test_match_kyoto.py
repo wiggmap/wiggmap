@@ -49,7 +49,9 @@ with sync_playwright() as pw:
                 if fields.get('excludeKyoto'):
                     assert not state['invite'] and not state['destinations'],(phrase,state)
                 else:
-                    assert state['invite'] and state['destinations'],(phrase,state)
+                    # Kyoto is offered when named or when nothing speaks against it.
+                    assert state['destinations'],(phrase,state)
+                    if fields.get('kyoto'):assert state['invite'],(phrase,state)
             if index in (4,5):check()
         hit=page.tap if w<=390 else page.click
         hit('[data-clarify=sea]')

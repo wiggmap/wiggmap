@@ -76,7 +76,7 @@ const relativeOptions={
   same:t('Prix ≤ pays de départ','Prices ≤ home country','Precios ≤ país de origen'),
   less:t('Prix < pays de départ','Prices < home country','Precios < país de origen')
 }
-const settings={relative:'',goal:'explore',langs:[lang],job:'',budget:'',max:'',cold:5,hot:30,call:18,scope:'all',allow:[],required:false,allCalls:false,light:8,weight:{}}
+const settings={relative:'',goal:'explore',partial:false,income:null,langs:[lang],job:'',budget:'',max:'',cold:5,hot:30,call:18,scope:'all',allow:[],required:false,allCalls:false,light:8,weight:{}}
 export function clearMatchBudget(){settings.budget='';settings.max='';forgetMatchAmounts()}
 const option=(values,sel)=>Object.entries(values).map(([v,text])=>`<option value="${v}" ${v===sel?'selected':''}>${text}</option>`).join('')
 const tiers=[t('Ignorer','Ignore','Omitir'),t('Bonus','Bonus','Extra'),t('Souhait','Preference','Preferencia'),t('Important','Important','Importante'),t('Prioritaire','Top priority','Prioritario')]
@@ -240,6 +240,8 @@ export async function compass({stage,search,go,popup,notify,phrase=''}){
     if(requested('sea'))item(t('Distance à la mer','Coast distance','Distancia al mar'),coast==null?'—':coast>50?'> 50 km':'≈ '+numeric(coast)+' km','Natural Earth')
     if(requested('climate'))item(average,temp?numeric(Math.min(...temp))+' – '+numeric(Math.max(...temp))+' °C':'—','NOAA · 1991–2020')
     item(t('Prix nationaux','National prices','Precios nacionales')+' vs '+esc(parent(base).name),priceIndex(ratio),'WDI · 2024')
+    if(s.income&&ratio)item(t('Ton revenu, si tu le gardes','Your income, if you keep it','Tus ingresos, si los conservas'),
+      '≈ '+money(s.income.value/ratio,s.income.currency)+' '+t('de pouvoir d’achat','in buying power','de poder adquisitivo'),t('Prix nationaux','National prices','Precios nacionales')+' · WDI 2024')
     if(s.goal==='work'||s.job){
       const unemployed=latest(p,'jobless')
       item(t('Chômage national','National unemployment','Desempleo nacional'),label('jobless',unemployed),t('OIT','ILO','OIT')+' · WDI 2024')
@@ -387,7 +389,10 @@ export async function compass({stage,search,go,popup,notify,phrase=''}){
       currency:plan.currency,max:+s.max||null,budget:+s.budget||null,dayYen:s.dayYen||null,
       blocked:!candidate,criteria:(candidate?.lines||[]).map(evidence)
     }
-    panel.innerHTML=s.searching?kyotoInvitation(snapshot,s.selectedKyoto):''
+    // Offer the Kyoto trial only when asked for, or when nothing requested
+    // speaks against it. Someone looking for the sea should not see it first.
+    const suits=candidate?.lines.length&&candidate.lines.every(l=>l.ok!==false)
+    panel.innerHTML=s.searching&&(s.selectedKyoto||suits)?kyotoInvitation(snapshot,s.selectedKyoto):''
     if($('#try-kyoto'))$('#try-kyoto').onclick=()=>{
       if(!recordKyotoMatch(snapshot))notify(t('Profil conservé dans cet onglet seulement.','Profile kept only in this tab.','Perfil guardado solo en esta pestaña.'))
       go('place','kyoto')
@@ -400,6 +405,7 @@ export async function compass({stage,search,go,popup,notify,phrase=''}){
     const perfect=all.filter(row=>row.lines.length&&row.lines.every(x=>x.ok===true))
     const conclusion=$('#life-conclusion')
     if(conclusion)conclusion.textContent=all[0]?.lines.length?
+      s.partial?t(`Sur ce que j’ai compris · ${perfect.length} villes sur ${all.length}`,`From what I understood · ${perfect.length} of ${all.length} cities`,`Con lo que entendí · ${perfect.length} de ${all.length} ciudades`):
       t(`Villes qui passent tous les filtres · ${perfect.length} sur ${all.length}`,`Cities meeting all filters · ${perfect.length} of ${all.length}`,`Ciudades que cumplen todos los filtros · ${perfect.length} de ${all.length}`):
       t('Aucune comparaison possible avec ces critères','No comparison available for these criteria','No hay comparación posible con estos criterios')
     const groups=alternatives(all)
