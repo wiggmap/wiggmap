@@ -48,3 +48,34 @@ body[data-view=globe] #pins button:is(:hover,.selected){background:#2a1b30;color
 body[data-view=globe] #pins button:before{background:#fff;box-shadow:0 0 0 5px #ffffff3d}
 body[data-view=globe] .xp-heading :is(h1,button,p){text-shadow:none}
 body[data-view=globe] #head nav .active{color:#2a1b30}
+
+/* A sharp picture of the place, from the edge of the window to the planet. */
+.atlas-photo{position:relative;display:block;flex:1 1 200px;min-height:0;max-height:400px;margin-left:calc(-1 * var(--xp-left));width:calc(100% + var(--xp-left));padding:0;overflow:hidden;border-radius:0 26px 26px 0;background:#2a1b3014}
+.atlas-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 40%;transition:transform .9s cubic-bezier(.2,.7,.2,1)}
+.atlas-photo:hover img{transform:scale(1.03)}
+.atlas-photo small{position:absolute;right:14px;bottom:10px;padding:3px 9px;border-radius:20px;background:#1a0f20b8;color:#fff;font-size:12px}
+.atlas-photo:focus-visible{outline-offset:-5px;outline-color:#fff!important}
+.atlas-kicker,.atlas-kicker button{letter-spacing:0;text-transform:none;font-size:16px;font-weight:500;color:#2a1b30}
+.atlas-kicker button:before{display:none}
+.atlas-cta :is(.cta,.pill){white-space:nowrap}
+.atlas-browse a.text{display:flex;align-items:center;gap:6px}
+body[data-view=globe] .atlas-copy,body[data-view=globe] .atlas-copy *{text-shadow:none}
+body[data-view=globe] .atlas-copy h1 svg{color:#2a1b30}
+[data-view=globe] .mapbar .street-entry,[data-view=globe] .mapbar .street-entry:hover:not(:disabled),[data-view=globe] .mapbar .ground-link{background:color-mix(in srgb,var(--veil) 50%,transparent);color:#2a1b30;border-color:#2a1b3026}
+@media(min-width:901px){
+  #expedition.atlas:not(.atlas-data){top:92px;bottom:104px;justify-content:flex-end;gap:clamp(12px,2.2dvh,24px)}
+  .atlas:not(.atlas-data) .atlas-copy{gap:6px}
+  .atlas:not(.atlas-data) .atlas-copy h1 button{font-size:min(calc(165cqw / var(--letters)),12dvh,112px)}
+}
+@media(max-width:900px){
+  .atlas-photo{position:absolute;right:0;top:0;width:min(37%,190px);height:104px;margin:0;border-radius:16px}
+  .atlas-photo small{right:7px;bottom:6px;font-size:11px;padding:2px 7px}
+  .atlas:not(.atlas-data) .atlas-copy{min-height:104px;align-content:center;padding-right:min(40%,204px)}
+  .atlas:not(.atlas-data) .atlas-copy h1 button{font-size:min(calc(92cqw / var(--letters)),7dvh,60px)}
+  .atlas-kicker,.atlas-kicker button{font-size:14px}
+}
+.atlas-copy h1 button{display:inline}
+.atlas-copy h1 button svg{display:inline-block;vertical-align:top;margin-left:.16em}
+@media(min-width:901px){.atlas:not(.atlas-data) .atlas-copy{gap:9px}}
+@media(min-width:901px) and (max-width:1180px){.atlas-photo{width:calc(100% + var(--xp-left) - 44px)}}
+.atlas-cta a.cta{display:flex;align-items:center;justify-content:center}

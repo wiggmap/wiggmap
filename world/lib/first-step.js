@@ -19,7 +19,7 @@ export function startHere(){
   </div>
   <div class="doors">
     <button data-nav="match">${icon('sparkles',21)}<span>${t('Trouver ma ville','Find my city','Encontrar mi ciudad')}</span></button>
-    <button data-nav="living">${icon('sunrise',21)}<span>${t('Vivre un mardi à Bangkok','Live a Tuesday in Bangkok','Vivir un martes en Bangkok')}</span></button>
+    <span id="doorway"></span>
     <button data-action="expand">${icon('earth',21)}<span>${t('Explorer le globe','Explore the globe','Explorar el globo')}</span></button>
   </div><div id="start-links"></div>`
 }

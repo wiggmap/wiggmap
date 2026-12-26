@@ -13,43 +13,15 @@ def photos(p):
     return sorted(cities)
 
 
-def front_door(browser):
-    for w,h,lang in [(1366,768,'fr'),(390,844,'es'),(667,375,'en')]:
-        p=page(browser,w,h)
-        p.set_default_timeout(39000)
-        p.goto(base+'?lang='+lang)
-        link=p.locator('.street-actions #open-reality')
-        link.wait_for()
-        assert link.get_attribute('href')=='./reality.html?city='+first+'&lang='+lang
-        # Photography is a secondary entry after the personal city search.
-        assert p.locator('#gateway').is_visible()
-        link.evaluate('el=>el.scrollIntoView({block:"center",behavior:"instant"})')
-        p.wait_for_selector("body.below-hero")
-        assert link.evaluate("""e=>{
-          const {x,y,width,height}=e.getBoundingClientRect()
-          return y>0 && y+height<=innerHeight && e.contains(document.elementFromPoint(x+width/2,y+height/2))
-        }""")
-        assert not p.evaluate("performance.getEntriesByType('resource').some(r=>r.name.includes('media/reality/'))")
-        check(p,'home-reality-'+lang)
-        if w<800:link.tap()
-        else:link.press('Enter')
-        p.wait_for_selector('#view[data-index]')
-        assert 'city='+first in p.url and p.locator('html').get_attribute('lang')==lang
-        assert p.locator('h1').inner_text() in (['Paris','París'] if first=='paris' else ['Kyoto','Kioto'])
-        check(p,'direct-'+first+'-'+lang)
-        p.close()
-
-
 def test_entry():
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path=which('chromium'),args=['--enable-unsafe-swiftshader'])
-        front_door(browser)
         for city,w,h,lang in [('kyoto',1190,720,'fr'),('lisbon',390,844,'es'),('bangkok',360,690,'en'),('new-york',1024,680,'fr')]:
             auto=city=='kyoto'
             p=page(browser,w,h,'no-preference' if auto else 'reduce')
             p.set_default_timeout(39000)
             p.goto(base+'?view=globe&id='+city+'&lang='+lang+('&pose=photos' if city=='bangkok' else ''))
-            cta=p.locator('.atlas-cta [data-reality="'+city+'"]')
+            cta=p.locator('#expedition [data-reality="'+city+'"]')
             cta.wait_for()
             if city=='lisbon':
                 p.locator('.mapbar [data-action=layers]').click()

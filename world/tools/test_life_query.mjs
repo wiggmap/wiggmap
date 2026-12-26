@@ -21,7 +21,7 @@ for(const sentence of [
   const r=readLife(sentence)
   assert.deepEqual(r.edits,{budget:2000,max:1800})
 }
-for(const sentence of ['Je ne veux pas la mer','Without mountains','No quiero playa','I am Japanese','Je gagne 3 000 €','Budget -2000 €','Budget 15 000 € par an','Budget €30000 per year','Budget €3,000','Avec 1500 € de loyer']){
+for(const sentence of ['Je ne veux pas la mer','Without mountains','No quiero playa','I am Japanese','Je gagne 3 000 €','Budget -2000 €','Budget €3,000','Avec 1500 € de loyer']){
   assert.equal(readLife(sentence).found.length,0,sentence)
 }
 assert.deepEqual(readLife('Budget 1600 USD').skipped,['currency'])

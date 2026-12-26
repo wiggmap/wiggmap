@@ -10,6 +10,9 @@ export const latest=(p,k)=>{
   const src=release.sources[k]
   return src?series(p,k)[src.period.indexOf(src.basis)]??null:null
 }
+// Published reference rate, used only to show an old dollar figure in euros.
+export const dollar={rate:1.0695,href:'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml',when:'2026-12-24'}
+export const inEuros=usd=>money(Math.round(usd/dollar.rate/10)*10,'EUR')
 export const money=(x,unit='USD',digits=0)=>x==null?'—':new Intl.NumberFormat(lang,{style:'currency',currency:unit,minimumFractionDigits:0,maximumFractionDigits:digits}).format(x)
 export const numeric=(x,d=1)=>x==null?'—':x.toLocaleString(lang,{maximumFractionDigits:d})
 export const language=code=>new Intl.DisplayNames(lang,{type:'language'}).of(code)

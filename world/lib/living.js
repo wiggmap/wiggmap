@@ -9,6 +9,7 @@ import {quiet} from './wind.js'
 import {climate,numeric} from './facts.js'
 import {plan} from './plan.js'
 import {scripts} from './living-cities.js'
+import {ending} from './living-end.js'
 import {ambience} from './living-sound.js'
 
 
@@ -104,7 +105,7 @@ export function stageView(host,{still}){
     if(dead)return
     raf=requestAnimationFrame(draw)
     const dt=Math.min(60,now-then||16);then=now
-    if(document.hidden||!scene)return
+    if(document.hidden||!scene||paused&&!move)return
     // Drop resolution before dropping frames on a modest device.
     if(gl&&dt>30&&!move){if(++slow>40&&scale>.6){scale*=.8;slow=0;layout()}}else slow=Math.max(0,slow-1)
     const k=1-Math.exp(-dt/150)
@@ -151,7 +152,7 @@ export function stageView(host,{still}){
     aim={x:next.look??.5,y:.5};pan={...aim};lean={x:0,y:0};tilt={x:0,y:0}
     layout()
   }
-  let ready
+  let ready,paused=false
   const observer=new ResizeObserver(layout);observer.observe(host)
   let grip
   const down=e=>{if(e.target.closest('button,a,input,.lv-card,.lv-note'))return;grip={x:e.clientX,y:e.clientY,px:aim.x,py:aim.y};host.setPointerCapture?.(e.pointerId);host.classList.add('held')}
@@ -173,31 +174,35 @@ export function stageView(host,{still}){
     preload(next){ready={id:next.id,job:load(next).catch(()=>null)}},
     async show(next,first=false){
       const job=ready?.id===next.id?ready.job:load(next)
-      if(!first)await animate(780,x=>{zoom=.62*x*x*x;light=clamp((x-.55)/.45,0,1)*.96})
+      if(!first)await animate(460,x=>{zoom=.62*x*x*x;light=clamp((x-.55)/.45,0,1)*.96})
       const data=await job||await load(next)
       if(dead)return
       install(data)
-      await animate(first?1500:1250,x=>{const y=ease(x);zoom=-.1*(1-y);light=(1-y)*(first?.7:.96)})
+      await animate(first?1200:720,x=>{const y=ease(x);zoom=-.1*(1-y);light=(1-y)*(first?.7:.96)})
       zoom=0;light=0
     },
-    look(x){aim.x=clamp(x,0,1)},
+    pause(on){paused=on},
     nudge(x,y){aim.x=clamp(aim.x+x,0,1);aim.y=clamp(aim.y+y,0,1);lean={x:clamp(x*12,-1,1),y:clamp(y*6,-1,1)};setTimeout(()=>{lean={x:0,y:0}},380)},
     close(){dead=true;cancelAnimationFrame(raf);observer.disconnect();clip?.pause();gl?.getExtension('WEBGL_lose_context')?.loseContext()}
   }
 }
 
+// Where this tab left each city, so that Back returns to the same moment.
+const here={}
 export async function living({mount,p,go,notify,share}){
   const {script}=await scripts[p.id]()
   if(!mount.isConnected)return
   const still=reduce.matches||quiet()||new URL(location.href).searchParams.has('lite')
-  const key='living-'+p.id
+  const key='living-'+p.id,last=script.scenes.length
   const known=store.read(key,null)
   const picks={}
   for(const s of script.scenes)if(s.options?.some(o=>o.id===known?.[s.id]))picks[s.id]=known[s.id]
+  // The furthest moment with every earlier decision made. Older notes had none.
+  const made=script.scenes.findIndex(s=>!picks[s.id]),limit=made<0?last:made
+  const at=Number.isInteger(known?.step)?Math.min(known.step,limit):limit
   const home=db[plan.origin]?.zone?db[plan.origin]:db.paris
   const cash=n=>Math.round(n).toLocaleString(lang)+' '+script.sign
   const euro=n=>(n/script.rate).toLocaleString(lang,{style:'currency',currency:'EUR',maximumFractionDigits:n/script.rate<10?2:0})
-  const remember=()=>store.write(key,picks)
   mount.innerHTML=`<div class="lv" tabindex="-1">
     <div class="lv-view" aria-hidden="true"></div><div class="lv-shade"></div>
     <div class="lv-spots"></div>
@@ -205,14 +210,18 @@ export async function living({mount,p,go,notify,share}){
       <ol class="lv-steps">${script.scenes.map(s=>`<li data-step="${s.id}"><span>${s.hour}</span></li>`).join('')}</ol>
       <div class="lv-side"><output class="lv-wallet"></output><button class="lv-sound" aria-pressed="false" aria-label="${t('Ambiance sonore','Ambient sound','Sonido ambiente')}">${icon('audio-lines',19)}</button></div></header>
     <aside class="lv-note" hidden></aside>
+    <p class="lv-said" aria-hidden="true"></p>
     <section class="lv-card" aria-live="polite"></section>
     <small class="lv-legal">${t('Décor IA · Scénario fictif','AI scenery · Fictional story','Decorado IA · Historia ficticia')}</small>
   </div>`
-  const root=$('.lv',mount),card=$('.lv-card',root),note=$('.lv-note',root),spots=$('.lv-spots',root)
+  const root=$('.lv',mount),card=$('.lv-card',root),note=$('.lv-note',root),spots=$('.lv-spots',root),said=$('.lv-said',root)
   const view=stageView($('.lv-view',root),{still}),sound=ambience()
   root.classList.toggle('flat',view.flat)
-  let index=0,busy=false,closed=false,hint
-  const total=()=>script.sums(picks)
+  let index=0,busy=false,closed=false,hint,echo=''
+  const remember=()=>store.write(key,{...picks,step:index})
+  const keep=()=>{here[p.id]=index;remember()}
+  // Only what has already happened counts: waking up has cost nothing yet.
+  const total=()=>script.sums(Object.fromEntries(script.scenes.slice(0,index).filter(s=>picks[s.id]).map(s=>[s.id,picks[s.id]]).concat(index&&picks.home?[['home',picks.home]]:[])))
   function wallet(){
     const s=total()
     $('.lv-wallet',root).innerHTML=`<small>${t('Aujourd’hui','Today','Hoy')}</small><b>${cash(s.spent)}</b><small>${euro(s.spent)}</small>`
@@ -231,17 +240,18 @@ export async function living({mount,p,go,notify,share}){
   const context={p,home,cash,euro,climate:climate(p),numeric,picks,sums:total}
   const read=x=>typeof x==='function'?x(context):x
   function place(project){
-    const w=stageBox.clientWidth,h=stageBox.clientHeight,cover=card.offsetTop
+    const w=stageBox.clientWidth,h=stageBox.clientHeight,cover=card.offsetTop,barBase=bar.offsetHeight+30
     for(const b of spots.children){
       const [x,y]=project(+b.dataset.x,+b.dataset.y,+b.dataset.d)
-      const off=x<.03||x>.97||y<.09||y>.93||(w<761&&y*h>cover-20)
+      const off=x<.03||x>.97||y<.02||y>.93||(w<761&&y*h>cover-20)
       b.classList.toggle('off',off)
       b.classList.toggle('flip',x*w+b.offsetWidth>w)
-      b.style.transform=`translate(${x*w}px,${y*h}px)`
+      // Keep the target clear of the hours at the top.
+      b.style.transform=`translate(${x*w}px,${Math.max(y*h,barBase)}px)`
     }
   }
   view.frame(place)
-  const stageBox=$('.lv-view',root)
+  const stageBox=$('.lv-view',root),bar=$('.lv-bar',root)
   function paint(){
     const s=script.scenes[index]
     root.dataset.scene=s.id
@@ -249,18 +259,18 @@ export async function living({mount,p,go,notify,share}){
     const facts=s.facts.map(f=>({...f,label:read(f.label),big:read(f.big),text:read(f.text)}))
     spots.innerHTML=facts.map((f,i)=>`<button data-fact="${i}" data-x="${f.at[0]}" data-y="${f.at[1]}" data-d="${f.at[2]}" aria-expanded="false" class="off"><i></i><span>${esc(f.label)}</span></button>`).join('')
     card.className='lv-card'
-    card.innerHTML=`<small class="lv-hour">${s.hour} · ${esc(read(s.place))}</small><h1 tabindex="-1">${esc(read(s.title))}</h1><p>${esc(read(s.text))}</p>
+    card.innerHTML=`<small class="lv-hour">${s.hour} · ${esc(read(s.place))}</small>${echo?`<p class="lv-echo">${esc(echo)}</p>`:''}<h1 tabindex="-1">${esc(read(s.title))}</h1><p>${esc(read(s.text))}</p>
       <div class="lv-facts">${facts.map((f,i)=>`<button data-fact="${i}" aria-expanded="false">${icon('info',15)}${esc(f.label)}</button>`).join('')}</div>
       <div class="lv-options">${s.options.map(o=>`<button data-pick="${o.id}" aria-pressed="${picks[s.id]===o.id}"><span><b>${esc(read(o.label))}</b><small>${esc(read(o.cost))}</small></span>${icon('arrow-right',19)}</button>`).join('')}</div>
       ${index?`<button class="lv-undo">${icon('arrow-left',15)}${t('Étape précédente','Previous step','Paso anterior')}</button>`:''}`
     $$('[data-fact]',root).forEach(b=>b.onclick=()=>tell(facts[+b.dataset.fact],b))
     $$('[data-pick]',card).forEach(b=>b.onclick=()=>choose(s,b.dataset.pick))
-    if(index)$('.lv-undo',card).onclick=()=>travel(index-1)
+    if(index)$('.lv-undo',card).onclick=()=>{echo='';travel(index-1)}
     sound.play(s.sound)
     const next=script.scenes[index+1]
     if(next)view.preload(next)
     clearTimeout(hint)
-    if(!index&&!known)hint=setTimeout(()=>root.classList.add('hint'),1900)
+    if(!index&&!at)hint=setTimeout(()=>root.classList.add('hint'),1900)
   }
   async function travel(to,first=false){
     if(busy)return
@@ -268,69 +278,38 @@ export async function living({mount,p,go,notify,share}){
     index=to
     await view.show(script.scenes[to],first)
     if(closed)return
-    paint();root.classList.remove('moving');busy=false
+    view.pause(false);keep();paint();root.classList.remove('moving');busy=false
     if(!first)$('h1',card).focus({preventScroll:true})
   }
+  // The reply accompanies the move to the next moment, then stays on its card.
   async function choose(s,id){
     if(busy)return
-    picks[s.id]=id;remember();wallet()
-    const reply=read(s.options.find(o=>o.id===id).after)
-    if(reply&&!still){
-      busy=true;card.classList.add('lv-choosing')
-      $$('[data-pick]',card).forEach(b=>{b.disabled=true;b.ariaPressed=String(b.dataset.pick===id)})
-      card.insertAdjacentHTML('beforeend',`<p class="lv-after">${esc(reply)}</p>`)
-      await new Promise(r=>setTimeout(r,1500));busy=false
-      if(closed)return
-    }
-    if(index<script.scenes.length-1)travel(index+1)
-    else finish()
+    picks[s.id]=id
+    echo=read(s.options.find(o=>o.id===id).after)||''
+    if(index===last-1){index=last;finish();return}
+    said.textContent=echo
+    index++;wallet();index--
+    travel(index+1)
+  }
+  function resume(){
+    const done=at===last,hour=script.scenes[Math.min(at,last-1)].hour
+    root.dataset.scene='resume'
+    card.className='lv-card'
+    card.innerHTML=`<h1 tabindex="-1">${done?t('Ton mardi est déjà passé.','Your Tuesday is already over.','Tu martes ya pasó.'):t('Ta journée t’attend.','Your day is waiting.','Tu día te espera.')}</h1>
+      <p>${done?t('Tu peux relire ton bilan ou tout recommencer.','You can go back to your summary or start again.','Puedes volver a tu balance o empezar de nuevo.'):t(`Tu en étais à ${hour}.`,`You had reached ${hour}.`,`Ibas por las ${hour}.`)}</p>
+      <div class="lv-options"><button data-resume><span><b>${done?t('Voir mon bilan','See my summary','Ver mi balance'):t('Reprendre','Carry on','Continuar')}</b></span>${icon('arrow-right',19)}</button>
+      <button data-restart><span><b>${t('Recommencer','Start again','Empezar de nuevo')}</b></span>${icon('rotate-ccw',18)}</button></div>`
+    $('[data-resume]',card).onclick=()=>done?finish():travel(at)
+    $('[data-restart]',card).onclick=()=>{for(const k of Object.keys(picks))delete picks[k];travel(0)}
   }
   function finish(){
-    shut();spots.replaceChildren();root.classList.add('closing');root.dataset.scene='end'
-    index=script.scenes.length;wallet()
-    let income=''
-    const draw=()=>{
-      const s=total(),wage=script.wage.value,share=s.month/wage,pay=+income*script.rate
-      const left=pay?pay-s.month:null
-      const mood=script.verdict(s,context)
-      $('.lv-sums',card).innerHTML=`<div><small>${t('Dépensé aujourd’hui','Spent today','Gastado hoy')}</small><b>${cash(s.spent)}</b><small>${euro(s.spent)}</small></div>
-        <div><small>${t('Dans les transports','Spent travelling','En transporte')}</small><b>${s.minutes} min</b><small>${t('aller-retour simulé','simulated return trip','ida y vuelta simulada')}</small></div>
-        <div><small>${t('Moments partagés','Shared moments','Momentos compartidos')}</small><b>${s.ties} / ${s.maxTies}</b><small>${esc(mood)}</small></div>`
-      const w=x=>clamp(x/Math.max(s.month,wage,pay||0)*100,2,100)
-      $('.lv-month',card).innerHTML=`<div class="lv-line"><span>${t('Ce mode de vie, par mois','This lifestyle, per month','Este estilo de vida, al mes')}</span><b>≈ ${cash(s.month)} · ${euro(s.month)}</b><i style="width:${w(s.month)}%"></i></div>
-        <div class="lv-line local"><span>${esc(script.wage.label)}</span><b>${cash(wage)} · ${euro(wage)}</b><i style="width:${w(wage)}%"></i></div>
-        ${pay?`<div class="lv-line mine"><span>${t('Ton revenu','Your income','Tus ingresos')}</span><b>${cash(pay)} · ${euro(pay)}</b><i style="width:${w(pay)}%"></i></div>`:''}
-        <p>${left==null?share>1?esc(script.wage.over(numeric(share,1))):esc(script.wage.under(numeric(share*100,0))):
-          left>=0?t(`Il te resterait environ ${euro(left)} pour le reste : santé, loisirs, électricité, visa, voyages pour rentrer voir les tiens.`,`You would have about ${euro(left)} left for health, leisure, electricity, visa and trips home.`,`Te quedarían unos ${euro(left)} para salud, ocio, electricidad, visado y viajes a casa.`):
-          t(`Il te manquerait environ ${euro(-left)} par mois pour cette version de ta vie.`,`You would be about ${euro(-left)} a month short for this version of your life.`,`Te faltarían unos ${euro(-left)} al mes para esta versión de tu vida.`)}</p>`
-    }
-    card.className='lv-card lv-end'
-    card.innerHTML=`<small class="lv-hour">${t('Fin de ta journée','End of your day','Fin de tu día')}</small><h1 tabindex="-1">${esc(script.closing)}</h1>
-      <div class="lv-sums"></div>
-      <div class="lv-month"></div>
-      <label class="lv-income">${t('Et avec ton revenu mensuel ?','What about your monthly income?','¿Y con tus ingresos mensuales?')}<span><input type="number" inputmode="numeric" min="0" max="99999" step="50" placeholder="1800"> €</span></label>
-      <h2>${t('Et si tu changeais une décision ?','What if you changed one decision?','¿Y si cambiaras una decisión?')}</h2>
-      <div class="lv-rewind">${script.scenes.map(s=>`<div role="group" aria-label="${esc(read(s.title))}"><small>${s.hour}</small>${s.options.map(o=>`<button data-swap="${s.id}" data-to="${o.id}" aria-pressed="${picks[s.id]===o.id}">${esc(read(o.short))}</button>`).join('')}</div>`).join('')}</div>
-      <h2>${t('Ce qui peut coincer','What could get in the way','Lo que puede complicarlo')}</h2>
-      <ul class="lv-hard">${script.hard.map(f=>`<li><b>${esc(read(f.label))}</b><p>${esc(read(f.text))}</p>${cite(f)}</li>`).join('')}</ul>
-      <h2>${t('Alors, tu te vois ici ?','So, can you see yourself here?','Entonces, ¿te ves aquí?')}</h2>
-      <div class="lv-answers"><button data-answer="yes">${t('Oui, je creuse','Yes, let’s dig deeper','Sí, quiero saber más')}</button><button data-answer="ask">${t('J’ai une question','I have a question','Tengo una pregunta')}</button><button data-answer="no">${t('Non, une autre ville','No, another city','No, otra ciudad')}</button></div>
-      <div class="lv-foot"><button data-again>${icon('rotate-ccw',15)}${t('Revivre la journée','Live it again','Revivir el día')}</button><details><summary>${t('Comment je calcule','How this works','Cómo lo calculo')}</summary><p>${esc(script.method(context))}</p></details></div>`
-    draw()
-    card.scrollTop=0;$('h1',card).focus({preventScroll:true})
-    $('input',card).oninput=e=>{income=e.target.validity.valid?e.target.value:'';draw()}
-    $$('[data-swap]',card).forEach(b=>b.onclick=()=>{
-      picks[b.dataset.swap]=b.dataset.to;remember()
-      $$(`[data-swap="${b.dataset.swap}"]`,card).forEach(x=>x.ariaPressed=String(x===b))
-      draw();wallet()
-    })
-    $$('[data-answer]',card).forEach(b=>b.onclick=()=>{
-      const a=b.dataset.answer
-      if(a==='yes'){saved.add(p.id);store.write('saved',[...saved]);notify(t('Ajoutée à Mon monde','Added to My world','Añadida a Mi mundo'));go('reperage',p.id,false,{mode:'move'})}
-      if(a==='ask')go('community',p.id,false,{topic:picks.home==='far'?'transport':'housing'})
-      if(a==='no')go('match')
-    })
-    $('[data-again]',card).onclick=()=>travel(0)
+    shut();spots.replaceChildren();root.classList.remove('moving','hint');root.classList.add('closing');root.dataset.scene='end'
+    index=script.scenes.length;keep();wallet()
+    view.pause(true)
+    ending({card,p,script,picks,context,read,cite,remember,wallet,go,notify,share,again(){
+      for(const k of Object.keys(picks))delete picks[k]
+      remember();view.pause(false);travel(0)
+    }})
   }
   $('.lv-sound',root).onclick=e=>{const on=sound.toggle();e.currentTarget.ariaPressed=String(on);if(on&&script.scenes[index])sound.play(script.scenes[index].sound)}
   const keys=e=>{
@@ -341,6 +320,16 @@ export async function living({mount,p,go,notify,share}){
   }
   root.addEventListener('keydown',keys)
   root.addEventListener('pointerdown',()=>root.classList.remove('hint'))
-  travel(0,true)
+  const back=here[p.id]
+  if(back!=null&&back<=limit){
+    index=back
+    if(back===last){await view.show(script.scenes[last-1],true);if(!closed)finish()}
+    else travel(back,true)
+  }else if(at>0){
+    index=at
+    root.classList.add('moving')
+    await view.show(script.scenes[Math.min(at,last-1)],true)
+    if(!closed){root.classList.remove('moving');wallet();resume()}
+  }else travel(0,true)
   return ()=>{closed=true;clearTimeout(hint);view.close();sound.close()}
 }

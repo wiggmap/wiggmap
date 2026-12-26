@@ -1,3 +1,4 @@
+import {pendingQuestion} from './my-life.js'
 import {$,$$,t,lang,esc,icon,parent,db,names as n,fetchJSON,saved,kind} from './catalog.js'
 import {prepareMirror,privateOrigins} from './connect.js'
 import {intention} from './direction.js'
@@ -193,7 +194,7 @@ export function community({stage,current,search,go,notify}){
   const heading=letterhead(host,p,search,go,notify,prepareDraft)
   const prompt=p.id==='kyoto'&&new URLSearchParams(location.search).get('topic')?.match(/^kyoto-([a-z]+)$/)?.[1]
   const letter=kyotoLetter(p)
-  let pending=letter?null:(prompt&&Object.hasOwn(kyoto,prompt)&&kyoto[prompt].question)||heading.pending
+  let pending=letter?null:(prompt&&Object.hasOwn(kyoto,prompt)&&kyoto[prompt].question)||pendingQuestion(p.id)||heading.pending
   host.insertAdjacentHTML('beforeend',`<section class="letters-body">
     <div class="dispatch-main">
       <section id="town-hall" tabindex="-1">

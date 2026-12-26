@@ -436,7 +436,7 @@ function settle(){
     history.replaceState(history.state,'',url)
   }
   if(view==='relief')move(p?'place':'globe',['pose','trip','scene'])
-  else if(view==='seasons')move(p?'place':'match',['temp','m','band','start','limit','month'])
+  else if(view==='seasons')move(p?'place':'match',['m','band','start','limit','month',...(p?['temp']:[])])
   else if(view==='crossings')move('globe',['trip','edition','id'])
   else if(view==='parallel')move('compare')
   else if(view==='work')move(p?'place':'match')
@@ -509,7 +509,11 @@ function render(){
   if(view==='home')home()
   if(view==='reperage')endVista=reperage({stage,p:current,go,notify,search})
   if(view==='reader'||view==='stories'){const list=view==='stories';enter(['reader'],m=>m.readView({stage,go,popup,notify},list))}
-  if(view==='match'){const phrase=matchText;enter(['match'],m=>m.compass({stage,search,go,popup,notify,phrase}))}
+  if(view==='match'){
+    // An old shared link may ask for a temperature: keep that wish.
+    const wanted=url.searchParams.get('temp'),near=/^-?\d{1,2}$/.test(wanted||'')?+wanted:null
+    const phrase=matchText||(near!=null&&near>=0&&near<=32?t(`hiver ${near-6} °C, été ${near+6} °C`,`winter ${near-6} °C, summer ${near+6} °C`,`invierno ${near-6} °C, verano ${near+6} °C`):'')
+    enter(['match'],m=>m.compass({stage,search,go,popup,notify,phrase}))}
   matchText=''
   if(Object.hasOwn(additional,view))openAdditional(view)
   if(view==='globe')globe()
@@ -535,7 +539,7 @@ function render(){
       stage.replaceChildren(mount)
       document.body.classList.add('in-living')
       let cleanup
-      arrival=import('./lib/living.js').then(({living})=>living({mount,p:active,go,notify})).then(end=>{if(mount.isConnected)cleanup=end;else end?.()}).catch(e=>{
+      arrival=import('./lib/living.js').then(({living})=>living({mount,p:active,go,notify,share})).then(end=>{if(mount.isConnected)cleanup=end;else end?.()}).catch(e=>{
         console.error(e)
         if(mount.isConnected)mount.innerHTML=`<button data-open="${active.id}" class="pill st-loading">← ${esc(active.name)}</button>`
       })

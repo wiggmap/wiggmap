@@ -2,6 +2,8 @@ import {$,$$,t,icon,esc,cities,db} from './catalog.js'
 import {profiles,plan} from './plan.js'
 import {money,language,signal} from './facts.js'
 import {readLife,queryIssue} from './life-query.js'
+import {tellIncome} from './my-life.js'
+import {hasLiving} from './living-cities.js'
 
 const samples=[
   [t('Mer et télétravail','Coastal remote work','Teletrabajo y mar'),t('Je télétravaille au bord de la mer, je parle espagnol.','Remote work near the sea, I speak Spanish.','Teletrabajo cerca del mar, hablo español.')],
@@ -34,6 +36,16 @@ const sunNote=t('Soleil · je m’appuie sur des hivers doux (≥ 10 °C) et des
 const rentNote=t('Loyer · je compare le niveau de prix des pays. Le loyer de chaque ville reste à vérifier.','Rent · I compare national price levels. Check rent for each city.','Alquiler · comparo los precios de cada país. Falta comprobar el alquiler de cada ciudad.')
 const tradeNote=t('Ton métier · je regarde si le secteur est cité dans le guide du pays. Ça ne garantit pas une embauche.','Your job · I check whether the country guide mentions the industry. That does not guarantee work.','Tu oficio · miro si la guía del país menciona el sector. No garantiza un empleo.')
 const ventureNote=t('Ouvrir une activité · statut, licence et visa changent selon le pays. À vérifier avant de choisir.','Starting a business · legal status, licences and visas vary by country. Check before choosing.','Abrir un negocio · el estatus, la licencia y el visado cambian según el país. Compruébalo antes de elegir.')
+// Say the amount back exactly as it was given, then what it means per month.
+const every={year:t('par an','a year','al año'),week:t('par semaine','a week','a la semana'),month:t('par mois','a month','al mes')}
+const incomeLabel=r=>{
+  const kind=r.gross===true?' '+t('brut','gross','bruto'):r.gross===false?' '+t('net','net','neto'):''
+  const monthly=money(r.value,r.currency)+kind+' '+every.month
+  return t('Revenu','Income','Ingresos')+' · '+(r.stated?money(r.stated,r.currency)+kind+' '+every[r.period]+' ≈ '+monthly:monthly)
+}
+const guessNote=t('Revenu · je l’ai lu comme un montant annuel. Écris « par mois » si c’est l’inverse.','Income · I read this as a yearly amount. Add “a month” if it is monthly.','Ingresos · lo he leído como un importe anual. Escribe «al mes» si es mensual.')
+const grossNote=t('Revenu brut · les prélèvements changent selon le pays et ton statut. Compare plutôt un net.','Gross income · deductions depend on the country and your status. A net figure compares better.','Ingresos brutos · las retenciones cambian según el país y tu situación. Es mejor comparar un neto.')
+const tripNote=t('Vacances · ce budget reste à part. WiggMap compare des prix de vie courante, pas des vols ni des hôtels.','Holiday · this budget stays separate. WiggMap compares everyday prices, not flights or hotels.','Vacaciones · este presupuesto queda aparte. WiggMap compara precios cotidianos, no vuelos ni hoteles.')
 const reset=t('Annuler cette recherche','Undo this search','Deshacer esta búsqueda')
 const detail={
   sea:'≤ 25 km',relief:'≥ 500 m / 80 km',air:'PM₂.₅ ≤ 10 µg/m³',
@@ -74,7 +86,7 @@ export function attachSearch({s,criterion,labels,purposes,sync,adjust,relativeOp
     })
   }
   function resetSearch(){
-    revert();extras=[]
+    revert();extras=[];dropped=new Set();tellIncome(null)
     input.value='';input.style.height=''
     report.replaceChildren()
     sync()
@@ -115,19 +127,49 @@ export function attachSearch({s,criterion,labels,purposes,sync,adjust,relativeOp
     $$('[data-clarify]',report).forEach(b=>b.onclick=()=>apply(b.dataset.clarify))
     present(report)
   }
+  // The visitor already named a place. Take them there, with what they told us.
+  function arrive(result){
+    pause()
+    const p=db[result.destination],who=esc(p.name)
+    report.innerHTML=`<section class="match-clarify match-arrive"><h2>${t(`Tu sais déjà où : ${who}.`,`You already know where: ${who}.`,`Ya sabes dónde: ${who}.`)}</h2>
+      <p>${result.income?esc(incomeLabel(result.income))+'. ':result.edits.max?t('Budget','Budget','Presupuesto')+' · '+money(result.edits.max,plan.currency)+' '+every.month+'. ':''}${t('Regarde ce que ta vie y donnerait, ou compare avec des villes proches de tes envies.','See what your life there would look like, or compare it with other cities.','Mira cómo sería tu vida allí o compárala con otras ciudades.')}</p>
+      <div class="wrap">${hasLiving(p.id)?`<button class="cta" data-nav="living" data-id="${p.id}">${t('Vivre un mardi à','Live a Tuesday in','Vivir un martes en')} ${who} ${icon('arrow-right',17)}</button>`:''}
+        <button class="${hasLiving(p.id)?'pill':'cta'}" data-open="${p.id}">${t('Voir ce que ça coûte','See what it costs','Ver cuánto cuesta')}</button>
+        <button class="pill" data-nav="compare" data-id="${p.id}">${t('Comparer','Compare','Comparar')}</button></div>
+      <div class="wrap"><small>${t('Ou cherche une ville qui a…','Or look for a city with…','O busca una ciudad con…')}</small>${Object.entries(wishes).map(([k,name])=>`<button class="chip" data-clarify="${k}">${name}</button>`).join('')}</div>
+      <button id="undo-query" class="text">${reset}</button></section>`
+    $('#undo-query').onclick=resetSearch
+    $$('[data-clarify]',report).forEach(b=>b.onclick=()=>apply(b.dataset.clarify))
+    present(report)
+  }
   // Wishes added from the buttons after the sentence. A new sentence clears them.
-  let extras=[]
+  let extras=[],dropped=new Set()
   function apply(reply='',additional={}){
     if(reply&&!extras.includes(reply))extras.push(reply)
     revert()
     const result=readLife(input.value,plan.currency,cities)
+    // A crossed-out item is ignored, whatever the sentence says.
+    for(const k of dropped){
+      delete result.edits[k]
+      if(result.weights.includes(k))result.weights.splice(result.weights.indexOf(k),1)
+      if(k==='languages')result.languages.length=0
+      if(k==='climate'){delete result.edits.cold;delete result.edits.hot}
+      if(['income','trade','holiday','origin'].includes(k))result[k]=null
+      if(k==='relative')result.rent=false
+    }
+    // On the way to a chosen city, a monthly budget is the money at hand.
+    const purse=result.income||(result.destination&&result.edits.max?{value:result.edits.max,currency:plan.currency}:null)
+    tellIncome(purse)
     const {edits,skipped,weights,languages,leftovers,clarify}=result
     Object.assign(edits,additional)
     if(extras.includes('sun'))edits.sun=true
     if(extras.includes('cheap'))edits.relative='less'
     const issue=queryIssue(result)
+    if(issue==='destination'&&!extras.length){arrive(result);return}
     if(issue&&!extras.length){clarifyFirst(result,issue);return}
-    const summary=[],notes=[]
+    const parts=[],notes=[]
+    // Each understood item can be removed with one tap.
+    const summary={push:(label,key)=>parts.push([label,key]),get length(){return parts.length}}
     if(extras.length){
       for(const field of ['goal','style'])if(skipped.includes(field))delete edits[field]
       if(skipped.includes('temperature')){delete edits.cold;delete edits.hot}
@@ -141,7 +183,7 @@ export function attachSearch({s,criterion,labels,purposes,sync,adjust,relativeOp
     if(result.origin){
       assign(plan,'origin',result.origin)
       assign(s,'userOrigin',true)
-      summary.push(labels.base+' · '+db[result.origin].name)
+      summary.push(labels.base+' · '+db[result.origin].name,'origin')
     }
     if(!result.origin&&!s.userOrigin&&plan.origin==='paris')notes.push(t('Départ proposé · Paris. Modifie-le dans ton profil.','Suggested origin · Paris. Change it in your profile.','Origen sugerido · París. Cámbialo en tu perfil.'))
     if(result.dayYen)summary.push(money(result.dayYen,'JPY')+' · '+t('par jour','per day','al día'))
@@ -158,15 +200,30 @@ export function attachSearch({s,criterion,labels,purposes,sync,adjust,relativeOp
       edits.cold=Math.max(edits.cold??10,10)
       edits.hot??=33
       assign(s,'light',9);assign(s.weight,'light',2)
-      summary.push(wishes.sun);notes.push(sunNote)
-    }else if(edits.cold>=14)edits.hot??=33
+      summary.push(wishes.sun,'sun');notes.push(sunNote)
+    }else{
+      if(edits.hot!=null&&edits.hot<=26)summary.push(t('Sans grosse chaleur','No strong heat','Sin mucho calor')+' · ≤ '+edits.hot+' °C','climate')
+      else if(edits.cold>=10)summary.push((edits.cold>=14?t('De la chaleur','Warmth','Calor'):t('Hivers doux','Mild winters','Inviernos suaves'))+' · ≥ '+edits.cold+' °C','climate')
+      if(edits.cold>=14)edits.hot??=33
+      // Fleeing the heat should not also shut out places with a real winter.
+      if(edits.hot<=22&&edits.cold==null)edits.cold=-20
+    }
     if(result.trade){
       if(!edits.job){assign(s,'job',sectors[result.trade.key]);assign(s.weight,'job',2)}
-      summary.push(result.trade.phrase+' → '+sectors[result.trade.key]);notes.push(tradeNote)
+      summary.push(result.trade.phrase+' → '+sectors[result.trade.key],'trade');notes.push(tradeNote)
     }
     if(result.venture)notes.push(ventureNote)
     if(result.rent)notes.push(rentNote)
-    if(result.income)summary.push(t('Revenu','Income','Ingresos')+' · '+money(result.income.value,result.income.currency))
+    if(result.income){
+      summary.push(incomeLabel(result.income),'income')
+      if(result.income.guessed)notes.push(guessNote)
+      if(result.income.gross)notes.push(grossNote)
+    }
+    if(result.holiday){
+      const h=result.holiday
+      summary.push(t('Vacances','Holiday','Vacaciones')+' · '+money(h.value,h.currency)+(h.period?' '+every[h.period]:''),'holiday')
+    }
+    if(result.away)notes.push(tripNote)
     if(edits.comfort){
       delete edits.comfort
       edits.cold??=s.cold
@@ -182,14 +239,14 @@ export function attachSearch({s,criterion,labels,purposes,sync,adjust,relativeOp
     for(const [key,value] of Object.entries(edits)){
       assign(key==='style'?plan:s,key,value)
       switch(key){
-        case 'style':summary.push(profiles[value]);break
-        case 'goal':summary.push(purposes[value]);break
+        case 'style':summary.push(profiles[value],key);break
+        case 'goal':summary.push(purposes[value],key);break
         case 'cold':case 'hot':addWeight('climate');break
-        case 'relative':summary.push(value==='less'?wishes.cheap:relativeOptions[value]);addWeight('cost');break
-        case 'job':summary.push(criterion.job+' · '+value);addWeight('job');break
-        case 'abroad':summary.push(t('Autre pays','Abroad','Otro país'));break
+        case 'relative':summary.push(value==='less'?wishes.cheap:relativeOptions[value],key);addWeight('cost');break
+        case 'job':summary.push(criterion.job+' · '+value,key);addWeight('job');break
+        case 'abroad':summary.push(t('Autre pays','Abroad','Otro país'),key);break
         case 'max':case 'budget':
-          summary.push((key==='max'?labels.limit:labels.goods)+' · '+money(value,plan.currency,2))
+          summary.push((key==='max'?labels.limit:labels.goods)+' · '+money(value,plan.currency,2)+' '+every.month,key)
           if(s.weight.cost===0)assign(s.weight,'cost',4)
           break
       }
@@ -201,23 +258,23 @@ export function attachSearch({s,criterion,labels,purposes,sync,adjust,relativeOp
     if(skipped.includes('currency'))notes.push('WiggLife · '+plan.currency)
     for(const key of weights){
       addWeight(key)
-      summary.push(criterion[key]+' · '+detail[key])
+      summary.push(criterion[key]+' · '+detail[key],key)
     }
-    if(languages.length){assign(s,'langs',languages);addWeight('language');summary.push(signal.languages+' · '+languages.map(language).join(', '))}
+    if(languages.length){assign(s,'langs',languages);addWeight('language');summary.push(signal.languages+' · '+languages.map(language).join(', '),'languages')}
     if(clarify.includes('nationality')||clarify.includes('age'))notes.push(t('WiggMap ne déduit ni tes langues, ni ton lieu de départ, ni tes droits de ton âge ou de ta nationalité.','WiggMap does not infer languages, origin or residency rights from age or nationality.','WiggMap no deduce idiomas, origen ni permisos a partir de tu edad o nacionalidad.'))
     const change=(id,label)=>`<button class="text" data-adjust="${id}">${esc(label)} ${icon('arrow-up-right',14)}</button>`
     const refine=[]
-    if(edits.cold!=null||edits.hot!=null)refine.push(change('cold',t('Moyennes mensuelles','Monthly averages','Medias mensuales')+' · '+s.cold+'–'+s.hot+' °C'))
+    if(edits.cold!=null||edits.hot!=null)refine.push(change('cold',t('Moyennes mensuelles','Monthly averages','Medias mensuales')+' · '+(s.cold<=-20?'≤ '+s.hot:s.cold+'–'+s.hot)+' °C'))
     if(edits.relative)refine.push(change('relative',+s.budget&&+s.max?labels.limit:relativeOptions[edits.relative]))
     if((edits.budget||edits.max)&&!(+s.budget&&+s.max))refine.push(change(+s.budget?'max':'budget',criterion.cost))
     if(edits.goal==='work'&&!s.job)refine.push(change('profession',t('Préciser le secteur','Specify industry','Indicar sector')))
     if(clarify.includes('nationality'))refine.push(change('scope',labels.entry))
     const quality=clarify.includes('quality')?`<div class="wrap quality"><small>${t('Pour toi, la qualité de vie, c’est…','What matters for your quality of life?','¿Qué es para ti la calidad de vida?')}</small>
       ${['air','school','health','homicide'].map(k=>`<button class="chip" data-quality="${k}">${criterion[k]}</button>`).join('')}</div>`:''
-    const more=Object.entries(wishes).filter(([k])=>k==='cheap'?!edits.relative:k==='sun'?!summary.includes(wishes.sun):!weights.includes(k))
+    const more=Object.entries(wishes).filter(([k])=>k==='cheap'?!edits.relative:k==='sun'?!parts.some(([,key])=>key==='sun'):!weights.includes(k))
     const title=summary.length||refine.length?t('Préférences appliquées','Preferences applied','Preferencias aplicadas'):t('Aucun critère reconnu','No criteria recognized','No se reconoció ningún criterio')
     report.innerHTML=`<div class="spread wrap"><b id="life-conclusion">${title}</b><button class="text" id="undo-query">${icon('rotate-ccw',14)}${reset}</button></div>
-      ${summary.length?`<small class="accent">${esc(summary.join('  ·  '))}</small>`:''}
+      ${parts.length?`<div class="wrap life-read"><small>${t('J’ai compris','I understood','He entendido')}</small>${parts.map(([label,key])=>key?`<button class="chip" data-drop="${key}" aria-label="${esc(t('Retirer','Remove','Quitar')+' : '+label)}">${esc(label)} ${icon('x',14)}</button>`:`<span class="chip">${esc(label)}</span>`).join('')}</div>`:''}
       ${refine.length?`<div class="wrap"><small>${t('À préciser','Fine-tune','Por precisar')}</small>${refine.join('')}</div>`:''}
       ${quality}
       <div class="wrap life-more"><small>${t('Ajouter une envie','Add a wish','Añadir un deseo')}</small>${more.map(([k,name])=>`<button class="chip" data-add="${k}">+ ${name}</button>`).join('')}</div>
@@ -225,7 +282,11 @@ export function attachSearch({s,criterion,labels,purposes,sync,adjust,relativeOp
       ${notes.length?`<details class="life-notes"><summary>${t('Comment je calcule','How this works','Cómo lo calculo')}</summary>${notes.map(note=>`<small>${esc(note)}</small>`).join('')}</details>`:''}`
     $('#undo-query').onclick=resetSearch
     $$('[data-adjust]',report).forEach(b=>b.onclick=()=>adjust(b.dataset.adjust))
-    $$('[data-add]',report).forEach(b=>b.onclick=()=>apply(b.dataset.add))
+    $$('[data-add]',report).forEach(b=>b.onclick=()=>{dropped.delete(b.dataset.add==='cheap'?'relative':b.dataset.add);apply(b.dataset.add)})
+    $$('[data-drop]',report).forEach(b=>b.onclick=()=>{
+      const k=b.dataset.drop
+      dropped.add(k);extras=extras.filter(x=>x!==(k==='relative'?'cheap':k));apply()
+    })
     $$('[data-quality]',report).forEach(b=>b.onclick=()=>{
       const k=b.dataset.quality
       assign(s.weight,k,b.ariaPressed==='true'?0:3)
@@ -250,9 +311,9 @@ export function attachSearch({s,criterion,labels,purposes,sync,adjust,relativeOp
     input.style.height='auto'
     input.style.height=Math.min(170,input.scrollHeight+3)+'px'
   }
-  form.onsubmit=e=>{e.preventDefault();extras=[];apply()}
+  form.onsubmit=e=>{e.preventDefault();extras=[];dropped=new Set();apply()}
   input.onkeydown=e=>{
-    if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();extras=[];apply()}
+    if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();extras=[];dropped=new Set();apply()}
   }
-  $$('[data-phrase]',form).forEach(btn=>btn.onclick=()=>{input.value=samples[+btn.dataset.phrase][1];input.oninput();extras=[];apply()})
+  $$('[data-phrase]',form).forEach(btn=>btn.onclick=()=>{input.value=samples[+btn.dataset.phrase][1];input.oninput();extras=[];dropped=new Set();apply()})
 }

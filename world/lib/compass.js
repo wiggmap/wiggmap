@@ -125,7 +125,12 @@ export function evaluate(p,dates,home){
     add('cost',ratio==null?null:same?ratio<=1:ratio<1,priceIndex(ratio)+' · '+relativeOptions[s.relative],labels.basket)
   }
   const temp=climate(p)?.months
-  add('climate',temp?Math.min(...temp)>=s.cold&&Math.max(...temp)<=s.hot:null,
+  // No station here: a measured city close by can rule the place out when it
+  // misses by a wide margin. It can never confirm it.
+  const beside=temp?null:cities.filter(c=>c!==p&&climate(c)).map(c=>({c,km:distance(p,c)})).sort((a,b)=>a.km-b.km)[0]
+  const there=beside?.km<=250?climate(beside.c).months:null
+  if(there&&(Math.max(...there)>s.hot+4||Math.min(...there)<s.cold-4))add('climate',false,numeric(Math.min(...there))+' – '+numeric(Math.max(...there))+' °C · '+t('d’après','based on','según')+' '+beside.c.name+', '+numeric(beside.km,0)+' km','NOAA · 1991–2020')
+  else add('climate',temp?Math.min(...temp)>=s.cold&&Math.max(...temp)<=s.hot:null,
     temp?numeric(Math.min(...temp))+' – '+numeric(Math.max(...temp))+' °C':missing,'NOAA · 1991–2020'+(temp?' · '+climate(p).station+' · '+numeric(climate(p).distance)+' km':''))
   const ls=context(p).languages
   if(s.langs.length)add('language',ls.length?ls.some(l=>s.langs.includes(l)):null,ls.map(language).join(', ')||missing,'CLDR 49')
@@ -403,10 +408,12 @@ export async function compass({stage,search,go,popup,notify,phrase=''}){
     if(!active)decisive=''
     const all=active?.order||baseline
     const perfect=all.filter(row=>row.lines.length&&row.lines.every(x=>x.ok===true))
+    const clean=all.filter(row=>row.lines.length&&row.lines.every(x=>x.ok!==false)).length
     const conclusion=$('#life-conclusion')
     if(conclusion)conclusion.textContent=all[0]?.lines.length?
-      s.partial?t(`Sur ce que j’ai compris · ${perfect.length} villes sur ${all.length}`,`From what I understood · ${perfect.length} of ${all.length} cities`,`Con lo que entendí · ${perfect.length} de ${all.length} ciudades`):
-      t(`Villes qui passent tous les filtres · ${perfect.length} sur ${all.length}`,`Cities meeting all filters · ${perfect.length} of ${all.length}`,`Ciudades que cumplen todos los filtros · ${perfect.length} de ${all.length}`):
+      perfect.length?t(`${perfect.length} villes sur ${all.length} répondent à tout ce que j’ai pu vérifier`,`${perfect.length} of ${all.length} cities meet everything I could check`,`${perfect.length} de ${all.length} ciudades cumplen todo lo que he podido comprobar`):
+      clean?t(`${clean} villes sur ${all.length} sans point contraire. Il reste des choses à vérifier sur place.`,`${clean} of ${all.length} cities with nothing against them. Some points still need checking on the spot.`,`${clean} de ${all.length} ciudades sin nada en contra. Quedan cosas por comprobar allí.`):
+      t('Aucune ville ne répond à tout. Voici les plus proches.','No city meets everything. These come closest.','Ninguna ciudad lo cumple todo. Estas son las más cercanas.'):
       t('Aucune comparaison possible avec ces critères','No comparison available for these criteria','No hay comparación posible con estos criterios')
     const groups=alternatives(all)
     const options=new Map([['',all],['ok',perfect],...groups])

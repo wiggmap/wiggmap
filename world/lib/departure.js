@@ -3,6 +3,7 @@ import {startHere,discover,invite} from './first-step.js'
 import {reduce} from './planet.js'
 import {family} from './vista.js'
 import {score} from './wind.js'
+import {palettes} from './palettes.js'
 
 const scenes=[
   ['kyoto','kyoto',20,113,'Asia/Tokyo'],
@@ -11,8 +12,14 @@ const scenes=[
 ]
 const pause=t('Couper le son','Mute','Silenciar')
 const other=t('Autre paysage','Change scene','Otro paisaje')
-const heading=t('Où serais-tu','Where would you','¿Dónde estarías')
-const second=t('bien ?','feel at home?','bien?')
+const heading=t('Une planète.<br>Mille vies.','One planet.<br>A thousand lives.','Un planeta.<br>Mil vidas.')
+const second=t('Laquelle est la tienne ?','Which one is yours?','¿Cuál es la tuya?')
+// The second door leads into the city shown behind it.
+const doorway={
+  kyoto:['data-today',t('Vivre un matin à Kyoto','Live a morning in Kyoto','Vivir una mañana en Kioto')],
+  rio:['data-street="rio-de-janeiro"',t('Marcher dans Rio','Walk through Rio','Pasear por Río')],
+  fjord:['data-open="norway"',t('Découvrir la Norvège','Discover Norway','Descubrir Noruega')]
+}
 const local=t('heure locale','local time','hora local')
 const cover=t('Illustration générée par IA, inspirée de','AI-generated illustration inspired by','Ilustración generada por IA inspirada en')
 const info=t('Dans les coulisses','Behind the scene','Entre bastidores')
@@ -189,6 +196,10 @@ export function departure({stage,earth,go,notify,popup,search,share,match}){
     clearTimeout(timer)
     const [,id,,,zone]=scenes[active],p=db[id]
     effects()
+    const own=palettes[id]
+    if(own)here.style.setProperty('--h',own[0])
+    const [route,label]=doorway[scenes[active][0]]
+    $('#doorway').innerHTML=`<button ${route}>${icon('sunrise',21)}<span>${label}</span></button>`
     const entry=$('#entry-local')
     entry.innerHTML=`<i aria-hidden="true"></i>${esc(placeName(p))}<span>, ${esc(parent(p).name)}</span> ${icon('arrow-up-right',18)}`
     entry.onclick=()=>go('place',id)

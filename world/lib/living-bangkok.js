@@ -3,7 +3,7 @@
 import {t,lang} from './catalog.js'
 import {src,rate,wage} from './bangkok-facts.js'
 
-const MEAL=65,BOAT=18,BTS_CORE=47,BTS_FAR=65,NEAR=26000,FAR=14000,GROCERIES=120
+const HOME_BREAKFAST=40,WORKDAYS=22,MEAL=65,BOAT=18,BTS_CORE=47,BTS_FAR=65,NEAR=26000,FAR=14000,GROCERIES=120
 const scene=id=>({image:`./media/cinema/bangkok-${id}.webp`,depth:`./media/living/bangkok-${id}-depth.webp`})
 const hourAt=(zone,utc)=>new Intl.DateTimeFormat(lang,{timeZone:zone,hour:'2-digit',minute:'2-digit'}).format(utc)
 // 20:00 in Bangkok today, expressed in the visitor's home city.
@@ -19,19 +19,30 @@ export const script={
   },
   sums(p){
     const ride=p.river==='boat'?BOAT:p.home==='far'?BTS_FAR:BTS_CORE
-    const breakfast=p.street==='stall'?MEAL:0
+    const breakfast=p.street==='stall'?MEAL:HOME_BREAKFAST
     const evening=p.market==='cook'?GROCERIES:MEAL
     const at=(k,x)=>p[k]?x:0
     const spent=at('street',breakfast)+at('river',ride*2+MEAL)+at('market',evening)
     const minutes=!p.river?0:2*({near:{boat:35,train:15},far:{boat:65,train:50}}[p.home||'near'][p.river])
-    const ties=(p.street==='stall')+(p.market==='cook')+(p.night==='table')+(p.night==='call'?1:0)
-    const month=(p.home==='far'?FAR:NEAR)+30*(breakfast+MEAL+evening)+22*2*ride
-    return {spent,minutes,ties,maxTies:3,month}
+    const rent=p.home==='far'?FAR:NEAR,food=30*(breakfast+MEAL+evening),travel=WORKDAYS*2*ride
+    return {spent,minutes,rent,food,travel,month:rent+food+travel,hours:WORKDAYS*minutes/60}
   },
-  verdict:s=>s.ties>=3?t('Une journée pleine de monde','A day full of people','Un día lleno de gente'):s.ties===2?t('Un bon équilibre','A good balance','Un buen equilibrio'):s.ties?t('Une journée plutôt calme','A rather quiet day','Un día más bien tranquilo'):t('Une journée très solitaire','A very solitary day','Un día muy solitario'),
-  method:({home})=>t(`Loyer choisi + 30 jours de repas (petit-déjeuner, déjeuner à 65 ฿, dîner) + 22 allers-retours. Le BTS est compté à son tarif maximal. Les temps de trajet, les courses à 120 ฿ et les rencontres sont imaginés. Change : 1 € = 36,267 ฿ (BCE, 24 déc. 2026). Ton revenu n’est ni envoyé ni enregistré. Heure de départ : ${home.name}.`,
-    `Chosen rent + 30 days of meals (breakfast, a ฿65 lunch, dinner) + 22 return trips. The BTS is counted at its highest fare. Travel times, ฿120 groceries and encounters are fictional. Rate: €1 = ฿36.267 (ECB, 24 Dec 2026). Your income is neither sent nor saved. Home time: ${home.name}.`,
-    `Alquiler elegido + 30 días de comidas (desayuno, almuerzo de 65 ฿, cena) + 22 viajes de ida y vuelta. El BTS se cuenta a su tarifa máxima. Los tiempos de viaje, la compra de 120 ฿ y los encuentros son ficticios. Cambio: 1 € = 36,267 ฿ (BCE, 24 dic 2026). Tus ingresos no se envían ni se guardan. Hora de origen: ${home.name}.`),
+  // The day told back, in the visitor's own decisions. No score.
+  story:({picks:p,home})=>[
+    p.street==='stall'?t('La cuisinière du coin retiendra ta commande.','The cook on the corner will remember your order.','La cocinera de la esquina recordará lo que pides.'):t('Tu as pris ton petit-déjeuner seul, à la fenêtre.','You had breakfast alone, by the window.','Desayunaste a solas, junto a la ventana.'),
+    p.market==='cook'?(p.night==='table'?t('Ta voisine a goûté ta cuisine, puis t’a présenté à sa table.','Your neighbour tried your cooking, then introduced you to her table.','Tu vecina probó tu cocina y luego te presentó a su mesa.'):t('Ta voisine a goûté ta cuisine.','Your neighbour tried your cooking.','Tu vecina probó tu cocina.')):(p.night==='table'?t('Des inconnus t’ont fait une place.','Strangers made room for you.','Unos desconocidos te hicieron sitio.'):t('Ce soir, tu n’as parlé à personne du quartier.','Tonight you spoke to no one in the neighbourhood.','Esta noche no hablaste con nadie del barrio.')),
+    p.night==='call'?t(`À ${home.name}, quelqu’un sait comment s’est passée ta journée.`,`In ${home.name}, someone knows how your day went.`,`En ${home.name}, alguien sabe cómo fue tu día.`):t(`Ton téléphone affiche un appel manqué de ${home.name}.`,`Your phone shows a missed call from ${home.name}.`,`Tu teléfono muestra una llamada perdida de ${home.name}.`)
+  ].join(' '),
+  // What the other address would change, everything else being equal.
+  trade(p){
+    const near=this.sums({...p,home:'near'}),far=this.sums({...p,home:'far'})
+    return {money:near.month-far.month,hours:far.hours-near.hours}
+  },
+  question:p=>p.home==='far'?t('J’hésite entre habiter loin du centre pour payer moins, et me rapprocher du métro. Tu ferais ce trajet chaque matin, toi ? Quel quartier choisirais-tu ?','I am torn between living far out to pay less and moving closer to the Skytrain. Would you do that commute every morning? Which area would you pick?','Dudo entre vivir lejos del centro para pagar menos y acercarme al metro. ¿Harías ese trayecto cada mañana? ¿Qué barrio elegirías?'):
+    t('Je pense payer plus cher pour habiter près du métro. Est-ce que ça vaut le coup à Bangkok, ou est-ce qu’un quartier plus loin se vit bien au quotidien ?','I am thinking of paying more to live near the Skytrain. Is it worth it in Bangkok, or is a quieter area further out just as good day to day?','Pienso pagar más por vivir cerca del metro. ¿Merece la pena en Bangkok o se vive bien en un barrio más alejado?'),
+  method:({home})=>t(`Loyer choisi + 30 jours de repas (petit-déjeuner, déjeuner à 65 ฿, dîner) + 22 allers-retours. Le BTS est compté à son tarif maximal. Le petit-déjeuner maison à 40 ฿, les courses à 120 ฿, les temps de trajet et les rencontres sont imaginés. Une heure de travail est comptée sur 35 h par semaine. Change : 1 € = 36,267 ฿ (BCE, 24 déc. 2026). Ton revenu n’est ni envoyé ni enregistré. Heure de départ : ${home.name}.`,
+    `Chosen rent + 30 days of meals (breakfast, a ฿65 lunch, dinner) + 22 return trips. The BTS is counted at its highest fare. The ฿40 breakfast at home, ฿120 groceries, travel times and encounters are fictional. An hour of work assumes a 35-hour week. Rate: €1 = ฿36.267 (ECB, 24 Dec 2026). Your income is neither sent nor saved. Home time: ${home.name}.`,
+    `Alquiler elegido + 30 días de comidas (desayuno, almuerzo de 65 ฿, cena) + 22 viajes de ida y vuelta. El BTS se cuenta a su tarifa máxima. El desayuno en casa de 40 ฿, la compra de 120 ฿, los tiempos de viaje y los encuentros son ficticios. Una hora de trabajo supone 35 h semanales. Cambio: 1 € = 36,267 ฿ (BCE, 24 dic 2026). Tus ingresos no se envían ni se guardan. Hora de origen: ${home.name}.`),
   scenes:[
     {id:'home',hour:'06:40',...scene('home'),look:.5,sound:['room','birds','street'],
       place:t('Chez toi','Your place','Tu casa'),
@@ -52,7 +63,7 @@ export const script={
       options:[
         {id:'stall',label:t('M’asseoir au stand','Sit at the stall','Sentarme en el puesto'),short:t('Manger au stand','Eat at the stall','Comer en el puesto'),cost:t('65 ฿ · un visage de plus que tu connais','฿65 · one more face you know','65 ฿ · una cara más que conoces'),
           after:t('Demain, elle se souviendra de ta commande.','Tomorrow she will remember your order.','Mañana recordará lo que pediste.')},
-        {id:'skip',label:t('Manger chez moi avant de partir','Eat at home before leaving','Comer en casa antes de salir'),short:t('Manger chez moi','Eat at home','Comer en casa'),cost:t('0 ฿ de plus · déjà dans tes courses','No extra cost · already in your groceries','Sin coste extra · ya está en tu compra'),
+        {id:'skip',label:t('Manger chez moi avant de partir','Eat at home before leaving','Comer en casa antes de salir'),short:t('Manger chez moi','Eat at home','Comer en casa'),cost:t('Environ 40 ฿ de courses · seul, au calme','About ฿40 of groceries · alone, in peace','Unos 40 ฿ de compra · a solas, con calma'),
           after:t('Tu passes devant le stand. L’odeur de gingembre te suit un moment.','You walk past. The smell of ginger follows you for a while.','Pasas de largo. El olor a jengibre te acompaña un rato.')}],
       facts:[
         {at:[.7,.86,.95],label:t('Le prix du bol','What the bowl costs','Lo que cuesta el cuenco'),big:'65,3 ฿',text:t('Prix moyen d’un plat simple autour de Silom en 2026. Il était de 31 ฿ en 2012 : manger dehors reste abordable, mais a doublé.','Average price of a simple dish around Silom in 2026. It was ฿31 in 2012: eating out is still affordable, but it has doubled.','Precio medio de un plato sencillo cerca de Silom en 2026. En 2012 costaba 31 ฿: sigue siendo asequible, pero se ha duplicado.'),source:src.meal},
@@ -83,12 +94,12 @@ export const script={
         {at:[.9,.36,.1],label:t('Ta place ici','Your place here','Tu lugar aquí'),big:'500 000 ฿',text:t('Pour le visa DTV des télétravailleurs, un consulat demande au moins cette somme sur le compte, relevés de trois mois à l’appui. Travailler pour une entreprise thaïe relève d’autres règles.','For the DTV remote-work visa, one consulate asks for at least this balance, backed by three months of statements. Working for a Thai company follows other rules.','Para el visado DTV de teletrabajo, un consulado pide al menos este saldo con extractos de tres meses. Trabajar para una empresa tailandesa sigue otras reglas.'),source:src.visa}]},
     {id:'night',hour:'20:00',...scene('night'),look:.56,steam:[.558,.585,.34,.6],sound:['wok','crowd','night'],
       place:t('Au coin de ta rue','On your corner','En la esquina de tu calle'),
-      title:t('Deux tabourets sont libres.','Two stools are free.','Hay dos taburetes libres.'),
-      text:({home})=>t(`On te fait signe de venir. Ton téléphone vibre aussi : il est ${call(home)} à ${home.name}, quelqu’un pense à toi.`,`Someone waves you over. Your phone buzzes too: it is ${call(home)} in ${home.name}, and someone is thinking of you.`,`Te hacen señas para que vengas. También vibra tu teléfono: son las ${call(home)} en ${home.name} y alguien piensa en ti.`),
+      title:({picks:p})=>p.market==='cook'?t('Elle t’entraîne dehors.','She takes you outside.','Ella te lleva fuera.'):t('Deux tabourets sont libres.','Two stools are free.','Hay dos taburetes libres.'),
+      text:({home,picks:p})=>p.market==='cook'?t(`Le dîner est fini. Ta voisine connaît la table du coin, deux tabourets sont libres. Ton téléphone vibre : il est ${call(home)} à ${home.name}.`,`Dinner is over. Your neighbour knows the table on the corner, and two stools are free. Your phone buzzes: it is ${call(home)} in ${home.name}.`,`La cena ha terminado. Tu vecina conoce la mesa de la esquina y hay dos taburetes libres. Vibra tu teléfono: son las ${call(home)} en ${home.name}.`):t(`On te fait signe de venir. Ton téléphone vibre aussi : il est ${call(home)} à ${home.name}, quelqu’un pense à toi.`,`Someone waves you over. Your phone buzzes too: it is ${call(home)} in ${home.name}, and someone is thinking of you.`,`Te hacen señas para que vengas. También vibra tu teléfono: son las ${call(home)} en ${home.name} y alguien piensa en ti.`),
       options:[
-        {id:'table',label:t('M’asseoir avec eux','Sit with them','Sentarme con ellos'),short:t('La table','The table','La mesa'),cost:t('Une heure · et peut-être des amis','An hour · and maybe friends','Una hora · y quizá amigos'),
+        {id:'table',label:({picks:p})=>p.market==='cook'?t('La suivre','Go with her','Ir con ella'):t('M’asseoir avec eux','Sit with them','Sentarme con ellos'),short:t('La table','The table','La mesa'),cost:t('Une heure · et peut-être des amis','An hour · and maybe friends','Una hora · y quizá amigos'),
           after:t('Tu comprends un mot sur cinq. Tu ris quand même.','You understand one word in five. You laugh anyway.','Entiendes una palabra de cada cinco. Te ríes igual.')},
-        {id:'call',label:t('Appeler la maison','Call home','Llamar a casa'),short:t('Appeler la maison','Call home','Llamar a casa'),cost:({home})=>t(`Il est ${call(home)} là-bas`,`It is ${call(home)} there`,`Allí son las ${call(home)}`),
+        {id:'call',label:({picks:p})=>p.market==='cook'?t('La remercier et appeler la maison','Thank her and call home','Darle las gracias y llamar a casa'):t('Appeler la maison','Call home','Llamar a casa'),short:t('Appeler la maison','Call home','Llamar a casa'),cost:({home})=>t(`Il est ${call(home)} là-bas`,`It is ${call(home)} there`,`Allí son las ${call(home)}`),
           after:t('Au bout du fil, on te demande si tu es bien, ici.','On the line, they ask if you are happy here.','Al otro lado te preguntan si estás bien aquí.')}],
       facts:[
         {at:[.53,.45,.4],label:t('Yaowarat, le soir','Yaowarat after dark','Yaowarat por la noche'),big:'',text:t('Quand les commerces ferment, les stands s’installent. L’office du tourisme recommande d’y manger le soir : c’est le quartier chinois.','When the shops close, the food stalls set up. The tourism authority recommends Chinatown for dinner.','Cuando cierran las tiendas, llegan los puestos. La oficina de turismo recomienda cenar en el barrio chino.'),source:src.food}]}

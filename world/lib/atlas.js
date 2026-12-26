@@ -7,6 +7,7 @@ import {isReal,realityFlight,realCities} from './reality-cities.js'
 
 import {screenings,watch,library} from './voyage-status.js'
 import {quiet} from './wind.js'
+import {coverFor} from './guide-city.js'
 import {reduce} from './planet.js'
 
 const previous=t('Lieu précédent','Previous place','Lugar anterior')
@@ -24,7 +25,14 @@ const tips={
 }
 const marker=(key,symbol,title)=>`<button class="round" data-atlas="${key}" title="${title}" aria-label="${title}">${icon(symbol,18)}</button>`
 const frames={...Object.fromEntries(walkable.map(id=>[id,sets[id].cover])),bangkok:'bangkok-street'}
-const collage=p=>frames[p.id]?`<img alt="" class="xp-backdrop" src="media/cinema/${frames[p.id]}.webp">`:''
+const discoverPlace=t('Découvrir','Discover','Descubrir')
+// A sharp picture of the place beside the planet. It opens the place.
+function postcard(p){
+  const cover=coverFor(p),drawn=!!frames[p.id]||cover?.generated
+  const url=frames[p.id]?`media/cinema/${frames[p.id]}.webp`:cover?.url||p.photo
+  return `<button class="atlas-photo" data-open="${p.id}" aria-label="${discoverPlace} · ${esc(p.name)}"><img alt="" src="${esc(url)}" decoding="async">
+    <small>${drawn?t('Illustration IA','AI illustration','Ilustración IA'):t('Visuel d’archive','Archive image','Imagen de archivo')}</small></button>`
+}
 const nameSize=p=>Math.max(6, ...p.name.split(/[\s-]/).map(s=>s.length))
 const priceKey=['food','travel','fun','prices']
 const note=k=>priceKey.includes(k)?t('UE = 100','EU = 100','UE = 100'):k==='wage'?t('Base 2025','2025 base','Base 2025'):t('Pays','Country','País')
@@ -102,20 +110,20 @@ export function atlas({stage,earth,current,go,search,popup,repin,setLayer,metric
     const detail=p.parent?`<button data-atlas="country">${esc(home.name)} ${icon('chevron-up',14)}</button>`:''
     const reality=mode==='photos'&&isReal(p.id)
     return `<div class="atlas-copy" aria-live="polite">
-      <div class="atlas-kicker">${caption}${detail}</div>
+      <div class="atlas-kicker">${detail||`<span>${caption}</span>`}</div>
       <h1><button data-open="${p.id}" style="--letters:${nameSize(p)}">${esc(p.name)}${icon('arrow-up-right',25)}</button></h1>
       ${reality?`<p>${esc(realCities[p.id].area)} · ${realCities[p.id].count} ${t('vues','views','vistas')}</p>`:tips[p.id]?`<p>${tips[p.id]}</p>`:''}
       </div>
       <div class="atlas-cta">
-        ${isReal(p.id)?`<a class="${reality?'cta':'pill'}" data-reality="${p.id}" href="${esc(realityFlight(p.id,lang))}">Reality 360°</a>`:''}
+        ${reality?`<a class="cta" data-reality="${p.id}" href="${esc(realityFlight(p.id,lang))}">Reality 360°</a>`:''}
         <button class="${reality?'pill':'cta'}" data-atlas="${primary[0]}" data-dest="${primary[3].id}">${icon(primary[2],17)}${primary[1]}</button>
-        <button class="pill" data-atlas="${secondary[0]}">${icon(secondary[2],17)}${secondary[1]}</button>
+        ${reality?'':`<button class="pill" data-atlas="${secondary[0]}">${icon(secondary[2],17)}${secondary[1]}</button>`}
       </div>
       <div class="atlas-browse">
         ${marker('prev','chevron-left',previous)}
         ${marker('next','chevron-right',next)}
         ${mark(p)}
-        ${p.children.length&&local?`<button data-atlas="cities" class="text">${allCities} · ${p.children.length}</button>`:`<button data-atlas="people" class="text">${icon('users-round',16)} Connect</button>`}
+        ${isReal(p.id)&&!reality?`<a class="text" data-reality="${p.id}" href="${esc(realityFlight(p.id,lang))}">${icon('eye',16)} ${t('Rues à 360°','360° streets','Calles en 360°')}</a>`:p.children.length&&local?`<button data-atlas="cities" class="text">${allCities} · ${p.children.length}</button>`:`<button data-atlas="people" class="text">${icon('users-round',16)} Connect</button>`}
       </div>`
   }
   function discover(){
@@ -169,7 +177,7 @@ export function atlas({stage,earth,current,go,search,popup,repin,setLayer,metric
   function render(focus){
     $('.mapbar [data-action=layers]',stage).classList.toggle('on',!!k||mode!=='natural'||earth.time!==null)
     root.classList.toggle('atlas-data',!!k)
-    root.innerHTML=k?discover():collage(place)+visit()
+    root.innerHTML=k?discover():postcard(place)+visit()
     if(k){
       read()
       const range=$('.spectrum',root)

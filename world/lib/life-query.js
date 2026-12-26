@@ -1,6 +1,12 @@
 // Deliberately finite local vocabulary. Return the original unrecognized
 // fragments to the author; never send a sentence or infer legal status.
+// A refusal is a wish too. "I hate the heat" must cool the search, not warm it.
+const refuse='(?:(?:ne |n )?(?:aime|supporte|supportons|aimons|tolere) (?:pas|plus)(?: du tout)?|(?:ai |j ai )?horreur (?:de|du)|deteste|detestons|hais|crains|fuis|fuir|evite|eviter|marre (?:de|du)|(?:do not|don t|can t|cannot|can not) (?:like|stand|bear|take|handle)|hate|dislike|avoid|escape|odio|odiamos|detesto|evitar|huir (?:de|del)|no (?:me gusta|soporto|aguanto|quiero)|sans|sin|without|pas de|no)'
+const some='(?:de |d )?(?:la |l |le |les |the |el |grosses? |fortes? |extreme )*'
 const patterns=[
+  ['hot',22,new RegExp('\\b'+refuse+' '+some+'(?:chaleurs?|canicules?|chaud|fortes chaleurs|heat ?waves?|heat|hot (?:weather|summers?|places)|calor(?:es)?|olas de calor)\\b','g')],
+  ['cold',10,new RegExp('\\b'+refuse+' '+some+'(?:froid|hivers? (?:froids?|rudes?|longs?)|hiver|cold(?: (?:winters?|weather))?|winters?|frio|inviernos?(?: frios?)?)\\b','g')],
+  ['sun',true,new RegExp('\\b'+refuse+' '+some+'(?:gris|grisaille|pluie|ciel gris|rain|grey (?:skies|weather)|gray (?:skies|weather)|lluvia|cielo gris)\\b','g')],
   ['style','family',/\b(?:nous avons (?:deux |trois |\d )?enfants|avec (?:ma fille|mon fils|mes ados|(?:mes |nos )?(?:deux|trois|\d) enfants)|with (?:(?:our|my) )?(?:(?:two|three|\d) )?(?:kids|children|daughter|son)|con (?:(?:mis|nuestros?) )?(?:(?:dos|tres|\d) )?(?:hij[oa]s?|ninos?)|en famille|famille|pour (?:mes|nos) enfants?|for (?:my|our) (?:kids|children)|para (?:mis|nuestros) hijos|avec (?:mes |des |nos |deux |un |\d )?enfants?|with (?:my |our |two |a )?(?:kids|children|child)|family|en familia|familia|con (?:mis |dos |un )?hij[oa]s?)\b/g],
   ['style','pair',/\b(?:en couple|a deux|couple|avec (?:ma|mon) (?:copain|copine|mari|femme|conjoint[e]?|partenaire)|with my (?:wife|husband|boyfriend|girlfriend)|con mi (?:novi[oa]|marido|espos[oa])|with my partner|en pareja|con mi pareja)\b/g],
   ['style','single',/\b(?:solo|seul[e]?|alone|sola)\b/g],
@@ -18,7 +24,7 @@ const patterns=[
   ['weight','health',/\b(?:sante|assurance maladie|healthcare|health care|salud|sanidad)\b/g],
   ['weight','school',/\b(?:ecoles?|education|school(?:s)?|colegio(?:s)?|educacion|escuela(?:s)?)\b/g],
   ['sun',true,/\b(?:(?:du |le |au |plein de |beaucoup de |en plein )?soleil|ensoleille[e]?s?|sunny|sunshine|(?:in the |the |some |more )?sun|(?:al |el |del |mucho )?sol|solead[oa]s?|(?:marre|fuir|quitter|loin) (?:de |du )?(?:la |le )?(?:gris|grisaille))\b/g],
-  ['relative','less',/\b(?:(?:un |des )?loyers? (?:est |sont |tres |assez |plus )*(?:pas (?:trop |tres )?chers?|bas|faibles?|abordables?|raisonnables?|moderes?|accessibles?)|(?:un )?petits? (?:loyers?|budget)|(?:pas|peu) (?:trop |tres )?cher(?:e|s|es)?|(?:cout de la )?vie (?:est )?(?:peu elevee?|basse|faible)|cout de la vie (?:est )?(?:bas|faible|peu eleve)|(?:low|cheap|affordable|reasonable) rents?|rent (?:is |that is |that s )?(?:low|cheap|affordable)|not (?:too |so |very )?expensive|inexpensive|cheap|low cost(?: of living)?|(?:un )?alquiler(?:es)? (?:sea |es |muy )*(?:bajos?|baratos?|asequibles?|economicos?)|no (?:muy |tan |demasiado )?car[oa]s?|barat[oa]s?|(?:coste|costo) de (?:la )?vida bajo)\b/g],
+  ['relative','less',/\b(?:(?:un |des )?loyers? (?:est |sont |tres |assez |plus )*(?:pas (?:trop |tres )?chers?|bas|doux|legers?|corrects?|faibles?|abordables?|raisonnables?|moderes?|accessibles?)|(?:un )?petits? (?:loyers?|budget)|(?:pas|peu) (?:trop |tres )?cher(?:e|s|es)?|(?:cout de la )?vie (?:est )?(?:peu elevee?|basse|faible)|cout de la vie (?:est )?(?:bas|faible|peu eleve)|(?:low|cheap|affordable|reasonable|gentle|modest) rents?|rent (?:is |that is |that s )?(?:low|cheap|affordable)|not (?:too |so |very )?expensive|inexpensive|cheap|low cost(?: of living)?|(?:un )?alquiler(?:es)? (?:sea |es |muy )*(?:bajos?|suaves?|modicos?|baratos?|asequibles?|economicos?)|no (?:muy |tan |demasiado )?car[oa]s?|barat[oa]s?|(?:coste|costo) de (?:la )?vida bajo)\b/g],
   ['relative','same',/\b(?:(?:un )?(?:cout de (?:la )?vie|budget|vie) (?:raisonnable|abordable|modere)|(?:reasonable|affordable|moderate) (?:cost of living|prices)|affordable (?:city|living)|(?:costo|coste) de (?:la )?vida (?:razonable|asequible|moderado)|vida (?:asequible|economica))\b/g],
   ['relative','less',/\b(?:moins (?:cher|chere|couteu[xs]e?)|bon marche|cheaper|less expensive|lower cost of living|mas barat[oa]|mas economic[oa]|menor cost[oe] de vida)\b/g],
   ['comfort',true,/\b(?:climat (?:agreable|tempere)|(?:pleasant|nice|temperate|comfortable) (?:weather|climate)|clima (?:agradable|templado))\b/g],
@@ -56,17 +62,26 @@ const trades=[
 ]
 const venture=/\b(?:(?:ouvrir|monter|lancer|creer|reprendre|open|start|launch|run|abrir|montar|crear|lanzar) (?:mon |ma |un |une |my |a |an |mi |una )?(?:own |propre |petit |petite |small |propio |propia |pequeno |pequena )?(?:entreprise|business|boite|activite|commerce|boutique|restaurant|resto|cafe|bar|hotel|auberge|gite|salon|societe|company|shop|store|hostel|guest ?house|negocio|empresa|tienda|restaurante|cafeteria)|me mettre a mon compte|devenir entrepreneu(?:r|se)|become self employed|hacerme autonom[oa])\b/g
 const venueWords=/\b(?:restaurante?|resto|cafe|cafeteria|bar|hotel|auberge|gite|hostel|guest ?house)\b/
-const earns=/\b(?:je gagne|je touche|mon salaire (?:est |net )*(?:de )?|(?:un |mon )?(?:salaire|revenu)s?(?: mensuel| net)*(?: est)? de|i earn|i make|my (?:salary|income) is|(?:a |an )?(?:salary|income) of|gano|cobro|mi (?:sueldo|salario) es de|(?:un )?(?:sueldo|salario) de)\s*(?:environ |about |around |unos )?([€£]?)\s*(\d{1,3}(?:[ \u00a0\u202f,]\d{3})+|\d{3,6})\s*(€|£|euros?\b|eur\b|usd\b|gbp\b|chf\b|cad\b)?(?:\s*(?:nets?|net))?(?:\s*(?:par mois|a month|per month|monthly|al mes|por mes|mensuels?|\/\s*(?:mois|mo|mes)))?/g
+const earns=/\b(?:je gagne|je touche|on gagne|nous gagnons|mon salaire (?:annuel |mensuel )?(?:est |net |brut )*(?:de )?|(?:un |mon )?(?:salaire|revenu)s?(?: mensuel| annuel| net| brut)*(?: est)? de|i earn|i make|we earn|my (?:annual |monthly |yearly )?(?:salary|income) is|(?:a |an )?(?:salary|income) of|gano|cobro|ganamos|mi (?:sueldo|salario) (?:anual |mensual |neto |bruto )*es de|(?:un )?(?:sueldo|salario) de)\s*(?:environ |about |around |unos )?([€£]?)\s*(\d{1,3}(?:[ \u00a0\u202f,.]\d{3})+(?!\d)|\d{3,6})\s*(€|£|euros?\b|eur\b|usd\b|gbp\b|chf\b|cad\b)?/g
+// Words that may follow an amount: gross or net, and the period it covers.
+const nature='(?:(nets?|netos?|after tax|apres impots?|despues de impuestos)|(bruts?|brutos?|gross|before tax|avant impots?|antes de impuestos))'
+const tail=new RegExp('^(?:\\s*(?:de |of )?(?:salaire |salary |sueldo )?'+nature+'(?![a-z]))?(?:\\s*(?:(par an(?:nee)?|annuels?|a l annee|per year|a year|yearly|annually|per annum|al ano|por ano|anual(?:es)?|\\/\\s*(?:an|year|yr|ano))|(par semaine|la semaine|hebdo(?:madaires?)?|per week|a week|weekly|(?:a la|por) semana|semanal(?:es)?|\\/\\s*(?:semaine|sem|week|wk|semana))|(par mois|a month|per month|monthly|al mes|por mes|mensuel(?:le)?s?|mensual(?:es)?|\\/\\s*(?:mois|mo|month|mes)))(?![a-z]))?(?:\\s*'+nature+'(?![a-z]))?')
+function readTail(text){
+  const m=tail.exec(text)
+  return {length:m[0].length,period:m[3]?'year':m[4]?'week':m[5]?'month':null,gross:m[2]||m[7]?true:m[1]||m[6]?false:null}
+}
+const perMonth={year:1/12,week:52/12,month:1}
+const trip=/\b(?:vacances|week ?ends?|sejour|escapade|voyage|holidays?|vacation|trip|getaway|vacaciones|viaje|escapada|fin de semana)\b/
 const rentWord=/\b(?:loyers?|rents?|alquiler(?:es)?)\b/
 const denominations={'€':'EUR',eur:'EUR',euro:'EUR',euros:'EUR',usd:'USD','£':'GBP',gbp:'GBP',chf:'CHF',jpy:'JPY',cad:'CAD'}
-const money=/\b(depenses? actuelles?|je depense|i spend|current spending|gasto actual|gasto|mes depenses sont de|j ai un budget de|mon budget(?: mensuel)?(?: est de)?|budget(?: de| of| is| mensual| mensuel)?|plafond(?: de)?|maximum(?: de)?|max(?: de)?|up to|hasta|presupuesto(?: mensual)?(?: es de| de)?|avec|with|con)\s*(?:de\s+)?([€£]?)\s*(\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d{1,8})(?:[,.](\d{1,2}))?\s*(€|£|euros?\b|eur\b|usd\b|gbp\b|chf\b|cad\b|jpy\b)?(?:\s*(?:par mois|a month|per month|monthly|al mes|por mes|\/\s*(?:mois|mo|mes)))?/g
+const money=/\b(depenses? actuelles?|je depense|i spend|current spending|gasto actual|gasto|mes depenses sont de|j ai un budget de|mon budget(?: mensuel)?(?: est de)?|budget(?: de| of| is| mensual| mensuel)?|plafond(?: de)?|maximum(?: de)?|max(?: de)?|up to|hasta|presupuesto(?: mensual)?(?: es de| de)?|avec|with|con)\s*(?:de\s+)?([€£]?)\s*(\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d{1,8})(?:[,.](\d{1,2}))?\s*(€|£|euros?\b|eur\b|usd\b|gbp\b|chf\b|cad\b|jpy\b)?/g
 const isCurrent=/^(?:depenses? actuelles?|je depense|mes depenses sont de|i spend|current spending|gasto actual|gasto)$/
-const filler=/\b(?:suis|toute|l annee|annee|veut|vie|all year|year round|todo el ano|ano|cherche|cherchons|cherchant|partir|m installer|installer|s installer|demenager|changer de vie|recommencer|ou|on|nous|mois|par|gagne|endroit|pays|quelque part|ailleurs|plutot|surtout|vraiment|tres|bien|aussi|d|l|m|s|au|en|ce|que|qui|soit|serait|est|il|fait|fasse|n|ne|pas|aime|j aime|am|m|looking|find|move|somewhere|place|country|where|is|it|my|me|of|really|month|per|some|busco|buscamos|mudarme|lugar|sitio|pais|donde|que|sea|sin|muy|mi|al|mes|gano|soy|me|gusta|se|habla|je|j|veux|voudrais|souhaite|aimerais|vivre|essayer|tester|passer|visiter|decouvrir|explorer|tenter|journee|une journee|jai|ai|besoin|budget|mon budget|pour|dans|un|une|la|le|les|du|a|et|avec|de|parle|des|ville|i|want|would|like|d like|to|live|have|try|visit|discover|spend a day|need|reliable|in|an|the|and|with|speak|city|quiero|vivir|probar|tengo|visitar|descubrir|pasar un dia|en|el|y|con|hablo|una|ciudad|me gustaria)\b/g
+const filler=/\b(?:suis|reve|revons|reves|dream|sueno|semaine|week|semana|mes|nos|toute|l annee|annee|veut|vie|all year|year round|todo el ano|ano|cherche|cherchons|cherchant|partir|m installer|installer|s installer|demenager|changer de vie|recommencer|ou|on|nous|mois|par|gagne|endroit|pays|quelque part|ailleurs|plutot|surtout|vraiment|tres|bien|aussi|d|l|m|s|au|en|ce|que|qui|soit|serait|est|il|fait|fasse|n|ne|pas|aime|j aime|am|m|looking|find|move|somewhere|place|country|where|is|it|my|me|of|really|month|per|some|busco|buscamos|mudarme|lugar|sitio|pais|donde|que|sea|sin|muy|mi|al|mes|gano|soy|me|gusta|se|habla|je|j|veux|voudrais|souhaite|aimerais|vivre|essayer|tester|passer|visiter|decouvrir|explorer|tenter|journee|une journee|jai|ai|besoin|budget|mon budget|pour|dans|un|une|la|le|les|du|a|et|avec|de|parle|des|ville|i|want|would|like|d like|to|live|have|try|visit|discover|spend a day|need|reliable|in|an|the|and|with|speak|city|quiero|vivir|probar|tengo|visitar|descubrir|pasar un dia|en|el|y|con|hablo|una|ciudad|me gustaria)\b/g
 function negative(text,i){
   // "Pas cher" or "je ne suis pas bien ici" does not refuse what follows.
   const plain=text.slice(0,i).replace(/\b(?:(?:ne|n) (?:suis|est|sommes|me sens|sens) )?(?:pas|not|no) (?:trop |tres |too |so |very |muy |tan )?(?:cher(?:e|s|es)?|loin|bien|heureu(?:x|se)|chaud|expensive|far|happy|well|hot|car[oa]s?|lejos|feliz|bien)\b/g,m=>' '.repeat(m.length))
-  const prefix=plain.split(/[,.;!?]|(?:\b(?:mais|but|pero|et je|et nous|and i|and we|y quiero|y busco)\b)/).pop()
-  return /\b(?:pas|sans|ne|ni|n|aucun|aucune|eviter|sauf|not|never|avoid|except|don t|without|no|sin|evitar)\b/.test(prefix)
+  const prefix=plain.split(/[,.;!?]|(?:\b(?:mais|but|pero|et je|et j|et nous|et on|and i|and we|and love|and want|and like|y quiero|y busco|y me gusta|y sueno|y amo)\b)/).pop()
+  return /\b(?:pas|sans|ne|ni|n|aucun|aucune|eviter|sauf|not|never|avoid|except|don t|without|no|sin|evitar|deteste|detestons|hais|horreur|hate|dislike|odio|detesto)\b/.test(prefix)
 }
 
 // A daily amount needs a stated unit and interval. A national monthly
@@ -97,7 +112,7 @@ export function readLife(raw,currency='EUR',places=[]){
   const text=fold(source)
   if(asksForFacts(text))return {
     edits:{},weights:[],languages:[],found:[],leftovers:[],skipped:['question'],
-    clarify:[],origin:null,income:null,trade:null,venture:false,rent:false,dayYen:null,kyoto:/\b(?:kyoto|kioto)\b/.test(text),excludeKyoto:false
+    clarify:[],origin:null,income:null,holiday:null,away:false,destination:null,trade:null,venture:false,rent:false,dayYen:null,kyoto:/\b(?:kyoto|kioto)\b/.test(text),excludeKyoto:false
   }
   // These fragments invite clarification, never a filter. In particular keep
   // nationality separate from languages spoken, origin and legal rights.
@@ -125,7 +140,8 @@ export function readLife(raw,currency='EUR',places=[]){
       clarify.add(kind)
     }
   }
-  let earned=null,trade=null,ventures=false
+  let earned=null,trade=null,ventures=false,holiday=null,destination=null
+  const away=trip.test(text)
   let origin=null,kyoto=false,dayYen=null,excludeKyoto=false
   for(const m of text.matchAll(sourceTag)){
     if(negative(text,m.index))continue
@@ -142,6 +158,19 @@ export function readLife(raw,currency='EUR',places=[]){
     kyoto=true
     mask.fill(true,m.index,m.index+m[0].length)
   }
+  // "I'd like to live in Bangkok" already answers where. The place must follow
+  // a word of movement, so that "a nice city" never becomes Nice.
+  for(const p of places){
+    if(p.id==='kyoto'||p.id===origin||destination)continue
+    for(const name of new Set([p.name,p.id.replace(/-/g,' '),...p.aliases||[]].map(fold))){
+      if(name.length<4)continue
+      const at=text.search(new RegExp('\\b(?:a|au|aux|en|in|to|vers|vivre|habiter|visiter|decouvrir|visit|discover|explore|visitar|descubrir|conocer) '+name.replace(/[^a-z0-9 ]/g,'.')+'\\b'))
+      if(at<0||negative(text,at))continue
+      const start=text.indexOf(name,at)
+      if(covered(start,name.length)||source[start]===source[start]?.toLowerCase()&&/^(?:nice|mali|chad|tours|cork|bath)$/.test(name))continue
+      destination=p.id;mask.fill(true,start,start+name.length);break
+    }
+  }
   for(const m of [...text.matchAll(daily),...text.matchAll(dailyLead)]){
     if(covered(m.index,m[0].length))continue
     const before=text.slice(0,m.index),clause=before.split(/[,;.!?]/).pop()
@@ -157,11 +186,19 @@ export function readLife(raw,currency='EUR',places=[]){
   // spending, a rent or a budget limit.
   for(const m of text.matchAll(earns)){
     const [whole,before,integer,after]=m,unit=denominations[before||after],next=text.slice(m.index+whole.length)
-    if(!unit||before&&after||negative(text,m.index)||covered(m.index,whole.length)||foreignPeriod.test(next)||/^\s*(?:\d|[.,]\d|par an|annuel|per year|a year|annual|al ano|anual|par jour|per day|\/)/.test(next))continue
-    const value=Number(integer.replace(/[\s,]/g,''))
+    const info=readTail(next),rest=next.slice(info.length)
+    if(!unit||before&&after||negative(text,m.index)||covered(m.index,whole.length)||foreignPeriod.test(next)&&info.period!=='week'||/^\s*(?:\d|[.,]\d|\/)/.test(rest))continue
+    const value=Number(integer.replace(/[\s,.]/g,''))
     if(value<100||earned)continue
-    earned={value,currency:unit}
-    mask.fill(true,m.index,m.index+whole.length)
+    // "36 000 €" with no period is a yearly figure in everyday speech.
+    const said=/annuel|annual|yearly|anual/.test(whole)?'year':info.period
+    const period=said||(value>=12000?'year':'month')
+    earned={value:Math.round(value*perMonth[period]),currency:unit}
+    if(period!=='month')Object.assign(earned,{stated:value,period})
+    if(!said&&period==='year')earned.guessed=true
+    const gross=/\bbrut|\bbruto|gross/.test(whole)?true:info.gross
+    if(gross!=null)earned.gross=gross
+    mask.fill(true,m.index,m.index+whole.length+info.length)
   }
   for(const m of text.matchAll(venture)){
     if(negative(text,m.index)||covered(m.index,m[0].length))continue
@@ -177,24 +214,30 @@ export function readLife(raw,currency='EUR',places=[]){
     }
   }
   // "1 500 € de budget" states the same limit as "budget de 1 500 €".
-  for(const m of text.matchAll(/([€£]?)\s*\b(\d{1,3}(?:[ \u00a0\u202f,]\d{3})+|\d{3,6})\s*(€|£|euros?\b|eur\b|usd\b|gbp\b|chf\b|cad\b)?\s*(?:de budget|de presupuesto|budget)\b(?!\s*(?:de|of|is|par an|annuel|per year|\d))/g)){
+  for(const m of text.matchAll(/([€£]?)\s*\b(\d{1,3}(?:[ \u00a0\u202f,]\d{3})+|\d{3,6})\s*(€|£|euros?\b|eur\b|usd\b|gbp\b|chf\b|cad\b)?\s*(?:(?:de budget|de presupuesto|budget)\b(?!\s*(?:de|of|is|\d))|(?=(?:par|a|per|al)\s+(?:mois|month|mes)\b|\/\s*(?:mois|month|mes|mo)\b))/g)){
+    // "3 000 € par mois" alone is a budget. A rent or a price is not.
+    if(!/udget|presupuesto/.test(m[0])&&(/\b(?:loyers?|rent|alquiler|salaires?|salary|sueldo|depenses? actuelles?|je depense|i spend|gasto(?: actual)?|economise|save|ahorro)\s*(?:de |of |a |max |actuelles? )*$/.test(text.slice(0,m.index)+' ')||/^\s*(?:\S+\s+){2}(?:de loyer|rent|de alquiler|de salaire|de sueldo|salary)\b/.test(text.slice(m.index+m[0].length))))continue
     const unit=denominations[m[1]||m[3]]
-    if(!unit||negative(text,m.index)||covered(m.index,m[0].length)||/[\d.,+-]$/.test(text.slice(0,m.index)))continue
+    if(!unit||negative(text,m.index)||covered(m.index,m[0].length)||!/^\s/.test(m[0])&&/[\d.,+-]$/.test(text.slice(0,m.index)))continue
+    const value=Number(m[2].replace(/[\s,]/g,'')),info=readTail(text.slice(m.index+m[0].length))
+    if(away){holiday={value,currency:unit,period:info.period};mask.fill(true,m.index,m.index+m[0].length+info.length);continue}
     if(unit!==currency){skipped.push('currency');continue}
-    if(edits.max===undefined)use(m,'max',Number(m[2].replace(/[\s,]/g,'')))
+    if(edits.max===undefined){use(m,'max',Math.round(value*perMonth[info.period||'month']));mask.fill(true,m.index,m.index+m[0].length+info.length)}
   }
   for(const match of text.matchAll(money)){
     const [whole,kind,before,integer,fraction,after]=match
     const unit=denominations[before||after]
     const end=match.index+whole.length
-    const next=text.slice(end)
-    if(!unit||before&&after||negative(text,match.index)||covered(match.index,whole.length)||foreignPeriod.test(next)||/^\s*(?:\d|[.,]\d|(?:par an|annuel|per year|annual|al ano|anual|a year|\/(?:an|year)|de loyer|de salaire|income|salary|rent|de alquiler|alquiler|de ingresos|de sueldo)\b)/.test(next))continue
+    const next=text.slice(end),info=readTail(next),rest=next.slice(info.length)
+    if(!unit||before&&after||negative(text,match.index)||covered(match.index,whole.length)||foreignPeriod.test(next)&&info.period!=='week'||/^\s*(?:\d|[.,]\d|(?:de loyer|de salaire|income|salary|rent|de alquiler|alquiler|de ingresos|de sueldo)\b)/.test(rest))continue
+    const amount=Number(integer.replace(/\s/g,'')+'.'+(fraction||'0'))
+    if(away&&!isCurrent.test(kind)){holiday={value:amount,currency:unit,period:info.period};mask.fill(true,match.index,end+info.length);continue}
     if(unit!==currency){skipped.push('currency');continue}
-    const value=Number(integer.replace(/\s/g,'')+'.'+(fraction||'0'))
+    const value=info.period&&info.period!=='month'?Math.round(amount*perMonth[info.period]):amount
     const key=isCurrent.test(kind)?'budget':'max'
     if(value>0&&value<=99999999){
       if(edits[key]!==undefined&&edits[key]!==value){delete edits[key];skipped.push('money')}
-      else if(!skipped.includes('money'))use(match,key,value)
+      else if(!skipped.includes('money')){use(match,key,value);mask.fill(true,end,end+info.length)}
     }
   }
   for(const m of text.matchAll(/\b(hiver|winter|invierno|ete|summer|verano)\s*(?:a|de|at|at least|under|max|min|maximum|minimum|>=|<=|≥|≤)?\s*(-?\d{1,2})\s*°\s*c\b/g)){
@@ -211,7 +254,8 @@ export function readLife(raw,currency='EUR',places=[]){
       if(!['lang','weight'].includes(type)&&edits[type]!==undefined){
         if((type==='goal'||type==='style')&&edits[type]!==value&&!skipped.includes(type))skipped.push(type)
         // Repeating the same wish in other words leaves nothing unanswered.
-        else if(['cold','sun','relative'].includes(type))mask.fill(true,m.index,m.index+m[0].length)
+        else if(type==='cold'&&value>edits.cold)use(m,type,value)
+        else if(['cold','hot','sun','relative'].includes(type))mask.fill(true,m.index,m.index+m[0].length)
         continue
       }
       if(type==='lang'){
@@ -223,30 +267,33 @@ export function readLife(raw,currency='EUR',places=[]){
     }
   }
   if(edits.cold>edits.hot)skipped.push('temperature')
+  if(away)for(const m of text.matchAll(new RegExp(trip.source,'g')))mask.fill(true,m.index,m.index+m[0].length)
   const leftovers=[]
   let start=0
   for(let i=0;i<=mask.length;i++){
     if(i<mask.length&&!mask[i])continue
-    const cleaned=text.slice(start,i).replace(filler,' ').replace(/[\s,.;:/+()!?]/g,'')
+    const cleaned=text.slice(start,i).replace(filler,' ').replace(/[\s,.;:/+()!?…]/g,'')
     if(cleaned){
       // Show the author the words that carry meaning, not the grammar around them.
-      const words=source.slice(start,i).split(/[\s,.;:/+()!?]+/).filter(Boolean)
+      const words=source.slice(start,i).split(/[\s,.;:/+()!?…]+/).filter(Boolean)
       const empty=w=>!fold(w).replace(filler,'').trim()
       while(words.length&&empty(words[0]))words.shift()
       while(words.length&&empty(words.at(-1)))words.pop()
       const original=words.join(' ')
-      if(original)leftovers.push(original)
+      // The head count in "famille de 4" is not an unread request.
+      if(original&&!/^\d$/.test(original))leftovers.push(original)
     }
     start=i+1
   }
-  return {income:earned,trade,venture:ventures,rent:rentWord.test(text)&&edits.relative==='less',edits,weights:[...weights],languages:[...languages],found,leftovers,skipped,clarify:[...clarify],origin,dayYen,kyoto,excludeKyoto}
+  return {income:earned,holiday,away,destination,trade,venture:ventures,rent:rentWord.test(text)&&edits.relative==='less',edits,weights:[...weights],languages:[...languages],found,leftovers,skipped,clarify:[...clarify],origin,dayYen,kyoto,excludeKyoto}
 }
 
 // A detail is not necessarily a criterion. A place name, a salary, a
 // passport, or one spending cap cannot establish a ranking on its own.
-export function queryIssue({edits,skipped,weights,languages,clarify}){
+export function queryIssue({edits,skipped,weights,languages,clarify,destination,holiday}){
   if(skipped.length)return skipped[0]
   if(weights.length||languages.length||edits.relative||edits.sun||edits.cold!=null||edits.hot!=null||edits.comfort||edits.job||edits.goal==='remote'||edits.goal==='study'||edits.budget&&edits.max)return null
+  if(destination)return 'destination'
   if(edits.budget||edits.max)return 'budget'
   if(clarify.includes('quality'))return 'quality'
   if(edits.goal==='work')return 'work'

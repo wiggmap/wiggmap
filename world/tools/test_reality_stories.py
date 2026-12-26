@@ -12,7 +12,7 @@ def test_stories():
             p.route('**/*',lambda r:r.continue_() if r.request.url.startswith(base) else r.abort())
             p.set_default_timeout(34000)
             p.goto(base+'?view=globe&id='+city+'&lang=fr&pose=photos')
-            p.locator('.atlas-cta [data-reality="'+city+'"]').click()
+            p.locator('#expedition [data-reality="'+city+'"]').click()
             p.locator('[data-air=skip]').click()
             p.wait_for_selector('#view[data-index]')
             p.click('#map')

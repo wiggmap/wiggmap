@@ -1,9 +1,9 @@
 // The first thing a city page says: rent, pay, prices, weather, what could
 // get in the way, and one next step. Every figure carries a source and a date.
 // An old WiggMap estimate is shown as such and never enters a calculation.
-import {$,t,lang,icon,esc,field,loadLegacy,parent,db} from './catalog.js'
-import {climate,latest,series,label,numeric,ref,context,language,release} from './facts.js'
-import {plan,costRatio} from './plan.js'
+import {$,t,lang,icon,esc,number,loadLegacy,parent,db} from './catalog.js'
+import {climate,latest,label,numeric,context,language,release,inEuros,dollar} from './facts.js'
+import {plan,costRatio,priceLevel} from './plan.js'
 import {essentials as bangkok} from './bangkok-facts.js'
 import {hasLiving} from './living-cities.js'
 
@@ -20,6 +20,10 @@ function pay(p,known){
   const euro=latest(p,'annual')
   if(euro)return cell('briefcase-business',name,label('annual',Math.round(euro/12)),t('Moyenne nationale par mois, brut, à temps plein.','National gross monthly average, full time.','Media nacional mensual bruta, a tiempo completo.'),from('annual'))
   const ppp=latest(p,'wage')
+  // OECD publishes this wage in international dollars. Undo the price
+  // correction, then show what lands on a payslip there, in euros.
+  const market=ppp&&priceLevel(p)
+  if(market)return cell('briefcase-business',name,'≈ '+inEuros(ppp/12*market),t('Moyenne nationale par mois, brut, à temps plein. Convertie en euros par WiggMap.','National gross monthly average, full time. Converted to euros by WiggMap.','Media nacional mensual bruta, a tiempo completo. Convertida a euros por WiggMap.'),from('wage'))
   if(ppp)return cell('briefcase-business',name,numeric(ppp/12,0)+' $',t('Moyenne nationale par mois, brut, corrigée des prix locaux.','National gross monthly average, adjusted for local prices.','Media nacional mensual bruta, ajustada a los precios locales.'),from('wage'))
   return cell('briefcase-business',name,soon,t('Aucune moyenne officielle dans nos sources. Demande un chiffre écrit pour ton métier.','No official average in our sources. Ask for a written figure for your job.','Sin media oficial en nuestras fuentes. Pide una cifra por escrito para tu oficio.'),'','open')
 }
@@ -30,7 +34,7 @@ function prices(p){
   if(!r)return cell('scale',name,soon,t('Comparaison impossible avec nos sources.','No comparison available in our sources.','Sin comparación en nuestras fuentes.'),'','open')
   const gap=Math.round((r-1)*100),there=esc(parent(home).name)
   return cell('scale',name,Math.abs(gap)<4?t('Presque pareil','About the same','Casi igual'):(gap>0?'+':'−')+Math.abs(gap)+'\u00a0%',
-    t(`Par rapport à : ${there}. Moyenne nationale, la grande ville est souvent plus chère.`,`Compared with ${there}. National average; big cities often cost more.`,`En comparación con ${there}. Media nacional; las grandes ciudades suelen ser más caras.`),from('ppp'))
+    t(`Par rapport à : ${there}. C’est l’écart entre les deux pays, pas ton économie à toi.`,`Compared with ${there}. This is the gap between the two countries, not what you would save.`,`En comparación con ${there}. Es la diferencia entre los dos países, no lo que tú ahorrarías.`),from('ppp'))
 }
 function weather(p){
   const c=climate(p),name=t('Températures','Temperatures','Temperaturas')
@@ -78,11 +82,10 @@ export function bindEssentials(node,p,archive){
   if(!box)return ()=>{}
   const show=()=>{
     if(!box.isConnected)return
-    const f=field(p,'rent'),clash=p.review.rent_studio
-    const usable=f?.value&&!clash
-    $('b',box).textContent=usable?f.value:soon
-    $('p',box).textContent=usable?t('Studio, ancienne estimation WiggMap. À confirmer avec deux annonces du quartier.','Studio, older WiggMap estimate. Check it against two local listings.','Estudio, estimación antigua de WiggMap. Confírmala con dos anuncios del barrio.'):t('Demande deux annonces récentes dans le quartier visé.','Look at two recent listings in the area you want.','Busca dos anuncios recientes en la zona que te interesa.')
-    $('footer',box).innerHTML=`<button>${t('Voir l’archive','See the archive','Ver el archivo')} · ${esc(p.updated||'2026-03')}</button>`
+    const usable=number(p,'rent')
+    $('b',box).textContent=usable?'≈ '+inEuros(usable):soon
+    $('p',box).textContent=usable?t('Studio, par mois. Ancienne estimation WiggMap en dollars, convertie. À confirmer avec deux annonces du quartier.','Studio, per month. Older WiggMap estimate in dollars, converted. Check it against two local listings.','Estudio, al mes. Estimación antigua de WiggMap en dólares, convertida. Confírmala con dos anuncios del barrio.'):t('Demande deux annonces récentes dans le quartier visé.','Look at two recent listings in the area you want.','Busca dos anuncios recientes en la zona que te interesa.')
+    $('footer',box).innerHTML=`<button>${t('Voir l’archive','See the archive','Ver el archivo')} · ${esc(p.updated||'2026-03')}</button>`+(usable?` · <a href="${dollar.href}" target="_blank" rel="noopener noreferrer">1 € = ${numeric(dollar.rate,2)} $</a>`:'')
     $('button',box).onclick=archive
   }
   if(p.fields){show();return ()=>{}}
