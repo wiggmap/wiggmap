@@ -5,7 +5,7 @@ import {sequence,activeTrip,nextStop,two,finish,scenes,withDay} from './crossing
 import {breeze,score} from './wind.js'
 import {reduce} from './planet.js'
 import {coverFor,placeQuestion,scout} from './guide-city.js'
-import {todayLabel,kyotoFit} from './kyoto-thread.js'
+import {kyotoFit} from './kyoto-thread.js'
 import {intention} from './direction.js'
 import {hasLiving,livingLabel} from './living-cities.js'
 
@@ -163,7 +163,7 @@ export function vista(p,{go,popup,notify}){
       <div class="plot-meta">${p.zone?`<button data-open="${q.id}">${esc(q.name)} ${icon('arrow-up-right',14)}</button><button id="sky-hour" hidden aria-haspopup="dialog"></button>`:`<span>${q.iso}</span><span>${coordinates(p.lat,p.lon)}</span>`}</div>
       <div class="view-headline"><h1>${esc(p.name)}</h1>${p.zone?'':seal(p,theme)}</div>
       ${fit||(lead?`<p class="verse">${esc(lead)}</p>`:'')}
-      <div class="view-actions flex">${kyoto?`<button data-today class="cta">${todayLabel()} ${icon('arrow-right',17)}</button>`:alive?`<button data-nav="living" data-id="${p.id}" class="cta">${livingLabel} ${icon('arrow-right',17)}</button>`:''}${alive?atlasCTA:visit?second+atlasCTA:atlasCTA+second}</div>
+      <div class="view-actions flex">${alive?`<button data-nav="living" data-id="${p.id}" class="cta">${livingLabel} ${icon('arrow-right',17)}</button>`:''}${kyoto?`<button data-today class="pill">${t('Un matin ici','A morning here','Una mañana aquí')}</button>`:''}${alive?atlasCTA:visit?second+atlasCTA:atlasCTA+second}</div>
     </div>
     <div class="view-tail">
       <div class="view-mods flex">${button('sound','audio-lines',sound)}${button('fx','pause',stopFX)}</div>

@@ -15,7 +15,7 @@ export const src={
 export const rate=36.267 // THB per EUR, ECB, 24 December 2026
 export const wage=19932
 export const essentials={
-  rent:{big:'12 000 – 50 000 ฿',sub:t('Une chambre, par mois. Le bas de la fourchette est en périphérie. ≈ 330 à 1 380 €.','One bedroom, per month. The low end is in outer districts. ≈ €330 to €1,380.','Un dormitorio, al mes. Lo más barato está en la periferia. ≈ 330 a 1380 €.'),source:src.rent},
-  wage:{big:'19 932 ฿',sub:t('Salaire moyen par mois, brut. ≈ 550 €.','Average gross monthly wage. ≈ €550.','Salario medio mensual bruto. ≈ 550 €.'),source:src.wage},
+  rent:{big:'330 – 1 380 €',sub:t('Une chambre, par mois : de 12 000 ฿ en périphérie à 50 000 ฿ au centre.','One bedroom, per month: from ฿12,000 in outer districts to ฿50,000 in the centre.','Un dormitorio, al mes: de 12 000 ฿ en la periferia a 50 000 ฿ en el centro.'),source:src.rent},
+  wage:{big:'≈ 550 €',sub:t('19 932 ฿ par mois en moyenne, brut.','฿19,932 a month on average, gross.','19 932 ฿ al mes de media, bruto.'),source:src.wage},
   hard:[{label:t('Rester et travailler','Staying and working','Quedarse y trabajar'),text:t('Le visa DTV des télétravailleurs demande 500 000 ฿ sur le compte. Un emploi thaïlandais suit d’autres règles.','The DTV remote-work visa requires ฿500,000 in the bank. A Thai job follows other rules.','El visado DTV de teletrabajo exige 500 000 ฿ en la cuenta. Un empleo tailandés sigue otras reglas.'),source:src.visa}]
 }

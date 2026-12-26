@@ -15,7 +15,7 @@ moved={
  'view=work':('match',None,None),
  'view=archive':('stories',None,None),
  'view=place&id=bangkok&scene=trial':('place','bangkok','living'),
- 'view=place&id=kyoto&scene=trial':('place','kyoto','today'),
+ 'view=place&id=kyoto&scene=trial':('place','kyoto','living'),
  'view=place&id=barcelona&scene=trial':('day','barcelona',None),
 }
 kept=['','view=globe','view=match','view=compare','view=stories','view=saved','view=game','view=game&challenge=frames',

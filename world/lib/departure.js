@@ -16,8 +16,8 @@ const heading=t('Une planète.<br>Mille vies.','One planet.<br>A thousand lives.
 const second=t('Laquelle est la tienne ?','Which one is yours?','¿Cuál es la tuya?')
 // The second door leads into the city shown behind it.
 const doorway={
-  kyoto:['data-today',t('Vivre un matin à Kyoto','Live a morning in Kyoto','Vivir una mañana en Kioto')],
-  rio:['data-street="rio-de-janeiro"',t('Marcher dans Rio','Walk through Rio','Pasear por Río')],
+  kyoto:['data-nav="living" data-id="kyoto"',t('Vivre un mardi à Kyoto','Live a Tuesday in Kyoto','Vivir un martes en Kioto')],
+  rio:['data-nav="living" data-id="rio-de-janeiro"',t('Vivre un mardi à Rio','Live a Tuesday in Rio','Vivir un martes en Río')],
   fjord:['data-open="norway"',t('Découvrir la Norvège','Discover Norway','Descubrir Noruega')]
 }
 const local=t('heure locale','local time','hora local')

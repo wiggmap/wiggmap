@@ -78,9 +78,10 @@ export function ending({card,p,script,picks,context,read,cite,remember,wallet,ag
     for(const [k] of fields)if(Number.isNaN(v[k]))v[k]=null
 
     const price=swap.money/swap.hours/script.rate,work=v.income>0?v.income/HOURS:null,far=picks.home==='far'
+    const [mine,other]=['near','far'].map(id=>esc(read(script.scenes[0].options.find(o=>o.id===id).short)))
     $('.lv-hourly',card).innerHTML=`<h2>${t('Le prix d’une heure','The price of an hour','El precio de una hora')}</h2>
-      <p>${far?t(`En habitant loin, tu économises ${euro(swap.money)} par mois et tu passes ${hours(swap.hours)} de plus dans les transports.`,`By living further out you save ${euro(swap.money)} a month and spend ${hours(swap.hours)} more travelling.`,`Al vivir lejos ahorras ${euro(swap.money)} al mes y pasas ${hours(swap.hours)} más en transporte.`):
-        t(`En habitant au centre, tu paies ${euro(swap.money)} de plus par mois et tu gagnes ${hours(swap.hours)} de temps.`,`By living centrally you pay ${euro(swap.money)} more a month and gain ${hours(swap.hours)}.`,`Al vivir en el centro pagas ${euro(swap.money)} más al mes y ganas ${hours(swap.hours)}.`)}</p>
+      <p>${far?t(`« ${other} » plutôt que « ${mine} » : tu économises ${euro(swap.money)} par mois et tu passes ${hours(swap.hours)} de plus dans les transports.`,`“${other}” rather than “${mine}”: you save ${euro(swap.money)} a month and spend ${hours(swap.hours)} more travelling.`,`«${other}» en vez de «${mine}»: ahorras ${euro(swap.money)} al mes y pasas ${hours(swap.hours)} más en transporte.`):
+        t(`« ${mine} » plutôt que « ${other} » : tu paies ${euro(swap.money)} de plus par mois et tu gagnes ${hours(swap.hours)} de temps.`,`“${mine}” rather than “${other}”: you pay ${euro(swap.money)} more a month and gain ${hours(swap.hours)}.`,`«${mine}» en vez de «${other}»: pagas ${euro(swap.money)} más al mes y ganas ${hours(swap.hours)}.`)}</p>
       <b class="lv-big">${eur(price)}</b><p>${far?t('C’est ce que te rapporte chaque heure de trajet.','That is what each hour of commuting pays you.','Es lo que te aporta cada hora de trayecto.'):t('C’est ce que te coûte chaque heure gagnée.','That is what each hour gained costs you.','Es lo que te cuesta cada hora ganada.')}
       ${work?t(`Ton heure de travail, elle, vaut environ ${eur(work)}.`,`An hour of your work is worth about ${eur(work)}.`,`Una hora de tu trabajo vale unos ${eur(work)}.`):''} ${t('Tu ferais l’échange ?','Would you make that trade?','¿Harías el cambio?')}</p>`
 
@@ -96,7 +97,7 @@ export function ending({card,p,script,picks,context,read,cite,remember,wallet,ag
       </tbody></table><p>${gap==null?t('Ajoute ton revenu pour voir ce qu’il te resterait.','Add your income to see what you would have left.','Añade tus ingresos para ver cuánto te quedaría.'):
         gap<0?t(`Il te manquerait ${eur(-gap)} par mois, avant même l’électricité et la santé.`,`You would be ${eur(-gap)} short each month, before electricity and healthcare.`,`Te faltarían ${eur(-gap)} al mes, sin contar electricidad ni salud.`):
         t(`Il te resterait ${eur(gap)} pour l’électricité, la santé, le visa, les sorties et les vols.`,`You would have ${eur(gap)} for electricity, healthcare, visa, going out and flights.`,`Te quedarían ${eur(gap)} para electricidad, salud, visado, ocio y vuelos.`)}
-        ${local?t(`Salaire moyen brut à Bangkok : ${cash(script.wage.value)}, soit ${eur(wage)}.`,`Average gross wage in Bangkok: ${cash(script.wage.value)}, or ${eur(wage)}.`,`Salario medio bruto en Bangkok: ${cash(script.wage.value)}, es decir, ${eur(wage)}.`):''}</p>`:''
+        ${local?t(`Salaire moyen brut${script.wage.place?` (${script.wage.place})`:` à ${p.name}`} : ${cash(script.wage.value)}, soit ${eur(wage)}.`,`Average gross wage${script.wage.place?` (${script.wage.place})`:` in ${p.name}`}: ${cash(script.wage.value)}, or ${eur(wage)}.`,`Salario medio bruto${script.wage.place?` (${script.wage.place})`:` en ${p.name}`}: ${cash(script.wage.value)}, es decir, ${eur(wage)}.`):''}</p>`:''
     wallet()
   }
   draw()

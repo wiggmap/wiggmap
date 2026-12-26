@@ -159,7 +159,7 @@ class Handler(SimpleHTTPRequestHandler):
                 path.name in {'kyoto.mp4','lisbon.mp4','bangkok.mp4'} and path.is_file()):
             return self.film(path)
         if (not path.is_relative_to(ROOT) or any(p.startswith('.') for p in path.relative_to(ROOT).parts)
-                or path.suffix.lower() not in {'.html','.js','.css','.woff2','.woff','.png','.webp','.jpg','.jpeg','.ico','.svg','.webmanifest','.json','.geojson','.rle','.xml','.txt','.pdf'}):
+                or path.suffix.lower() not in {'.mp4' if path.parent.name=='living' else '.html','.html','.js','.css','.woff2','.woff','.png','.webp','.jpg','.jpeg','.ico','.svg','.webmanifest','.json','.geojson','.rle','.xml','.txt','.pdf'}):
             self.send_error(404)
             return None
         return super().send_head()

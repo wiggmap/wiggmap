@@ -8,6 +8,7 @@ import {isReal,realityFlight,realCities} from './reality-cities.js'
 import {screenings,watch,library} from './voyage-status.js'
 import {quiet} from './wind.js'
 import {coverFor} from './guide-city.js'
+import {hasLiving,livingLabel} from './living-cities.js'
 import {reduce} from './planet.js'
 
 const previous=t('Lieu précédent','Previous place','Lugar anterior')
@@ -76,7 +77,7 @@ export function atlas({stage,earth,current,go,search,popup,repin,setLayer,metric
     jump(p)
   }
   const navigate=(type,p=place)=>{
-    if(type==='day')go('place',p.id,false,{scene:'trial'})
+    if(type==='day')go('place',p.id,false,{scene:'living'})
     if(type==='street')go('globe',p.id,false,{pose:'flyin'})
     if(type==='read')go('place',p.id)
     if(type==='map')go('globe',p.id,false,{pose:p.parent?'region':'atlas'})
@@ -102,10 +103,11 @@ export function atlas({stage,earth,current,go,search,popup,repin,setLayer,metric
     const walk=p.children.find(c=>hasStreet(c.id))
     const local=possible?p:walk
     const caption=mode==='photos'?t('Rues photographiées','Street photography','Calles fotografiadas'):possible?stop:p.parent?t('Carnet de ville','City guide','Guía de la ciudad'):n.country
-    const primary=p.id==='bangkok'?['day',n.live,'sunrise',p]:local?['street',possible?access:t('Entrer à','Enter','Entrar en')+' '+esc(local.name),'navigation',local]:
+    const alive=hasLiving(p.id)
+    const primary=alive?['day',livingLabel,'sunrise',p]:local?['street',possible?access:t('Entrer à','Enter','Entrar en')+' '+esc(local.name),'navigation',local]:
       p.children.length?['cities',allCities+' · '+p.children.length,'map-pin',p]:
       ['read',n.open,'arrow-up-right',p]
-    const secondary=primary[0]==='read'?['map',p.parent?t('Relief','Terrain','Relieve'):territory,'mountain-snow']:
+    const secondary=alive&&possible?['street',t('La rue','The street','La calle'),'navigation']:primary[0]==='read'?['map',p.parent?t('Relief','Terrain','Relieve'):territory,'mountain-snow']:
       ['read',t('Le guide','Guide','La guía'),'book-open']
     const detail=p.parent?`<button data-atlas="country">${esc(home.name)} ${icon('chevron-up',14)}</button>`:''
     const reality=mode==='photos'&&isReal(p.id)

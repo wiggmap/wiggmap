@@ -1,3 +1,4 @@
+import {covers} from './living-cities.js'
 import {$,t,icon,esc,kind,photo,parent,db,saved,cities,places,normalize,names as n} from './catalog.js'
 import {tracks} from './reality-cities.js'
 import {visits,readVisit} from './reperage.js'
@@ -28,13 +29,14 @@ const row=['lisbon','kyoto','rio-de-janeiro','montreal','barcelona','new-york','
 export function discover(){
   const shown=row.filter(id=>db[id]).slice(0,8)
   return `<section class="today-in" tabindex="-1">
-    <button class="feature" data-nav="living">
+    <button class="feature" data-nav="living" data-id="bangkok">
       <img src="./media/cinema/bangkok-night.webp" alt="" loading="lazy" decoding="async">
       <span class="feature-text"><small>${t('Une journée, cinq décisions','One day, five decisions','Un día, cinco decisiones')}</small>
         <strong>${t('Un mardi <em>à Bangkok.</em>','A Tuesday <em>in Bangkok.</em>','Un martes <em>en Bangkok.</em>')}</strong>
         <span>${t('Choisis où tu habites, ce que tu manges, qui tu retrouves le soir. À la fin, tu sais ce que cette vie coûte, et ce qui peut coincer.','Choose where you live, what you eat, who you meet at night. By the end you know what this life costs, and what could get in the way.','Elige dónde vives, qué comes y a quién ves por la noche. Al final sabrás cuánto cuesta esa vida y qué puede complicarla.')}</span>
         <b>${t('Commencer la journée','Start the day','Empezar el día')} ${icon('arrow-right',19)}</b></span>
       <small class="feature-ai">${t('Illustration IA','AI illustration','Ilustración IA')}</small></button>
+    <div class="tuesdays">${Object.entries(covers).filter(([id])=>id!=='bangkok').slice(-2).map(([id,image])=>`<button data-nav="living" data-id="${id}"><img src="./media/cinema/${image}.webp" alt="" loading="lazy" decoding="async"><span><small>${t('Vivre un mardi à','Live a Tuesday in','Vivir un martes en')}</small><b>${cityName(id)}</b></span><i>${t('Illustration IA','AI illustration','Ilustración IA')}</i></button>`).join('')}</div>
     <header><h2>${t('Pousse une <em>porte.</em>','Open a <em>door.</em>','Abre una <em>puerta.</em>')}</h2>
       <button class="text" data-action="find">${t('Toutes les villes et tous les pays','All cities and countries','Todas las ciudades y países')} ${icon('arrow-right',18)}</button></header>
     <div class="door-row">${shown.map(id=>`<button data-open="${id}">${photo(db[id])}<span><b>${cityName(id)}</b>${esc(parent(db[id]).name)}</span></button>`).join('')}</div>

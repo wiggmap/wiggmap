@@ -5,9 +5,11 @@ import {$,t,lang,icon,esc,number,loadLegacy,parent,db} from './catalog.js'
 import {climate,latest,label,numeric,context,language,release,inEuros,dollar} from './facts.js'
 import {plan,costRatio,priceLevel} from './plan.js'
 import {essentials as bangkok} from './bangkok-facts.js'
+import {essentials as kyoto} from './kyoto-facts.js'
+import {essentials as rio} from './rio-facts.js'
 import {hasLiving} from './living-cities.js'
 
-const verified={bangkok}
+const verified={bangkok,kyoto,'rio-de-janeiro':rio}
 const soon=t('Pas encore vérifié','Not verified yet','Aún sin verificar')
 const month=(m,style='long')=>new Intl.DateTimeFormat(lang,{month:style,timeZone:'UTC'}).format(Date.UTC(2020,m,1))
 const cite=s=>s?`<a href="${esc(s.href)}" target="_blank" rel="noopener noreferrer">${esc(s.name)}</a> · ${esc(s.when)}`:''

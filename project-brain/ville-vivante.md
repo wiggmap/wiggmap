@@ -20,11 +20,9 @@ Branche `wiggmap-next`. `main` n'a pas bougé, rien n'est publié.
 - **Démarrage** : WiggMatch, comparateur, lecteur, jeu et globe se chargent à la demande.
 
 ## Ajouter une ville vivante
-1. Cinq images 16:9 dans `world/media/cinema/`.
-2. Profondeur : `tools/living-depth.py` (Depth Anything V2). Résultat : rouge = distance, vert = ce qui bouge, bleu = ce qui éclaire.
-3. Un fichier `world/lib/living-<ville>.js` sur le modèle de Bangkok. Chaque prix a une `source` lue ; sinon l'interface écrit « Hypothèse du scénario ».
-4. Une ligne dans `world/lib/living-cities.js`.
-5. Remplacer une image fixe par une boucle vidéo : ajouter `clip:'./media/living/bangkok-night.mp4'` à la scène. L'image reste la solution de repli, la profondeur continue de s'appliquer.
+Tout est dans `usine-villes.md` : qui fait quoi, consignes d'images, première série de dix villes.
+Une ville = une fiche (`lib/living-<ville>.js`) passée à `sheet()` (`lib/living-kit.js`), qui fait tous les calculs. Modèles : Bangkok, Kyoto, Rio.
+Une boucle vidéo s'ajoute avec `clip:'./media/living/<ville>-<scène>.mp4'` ; l'image et son relief restent la solution de repli.
 
 ## Commandes
 - `python3 -B pilot/server.py` puis `http://127.0.0.1:3000/world/?lang=fr`

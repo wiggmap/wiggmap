@@ -2,7 +2,8 @@
 // download, silent until the visitor asks for it.
 const layers={
   room:[['low',220,.05]],birds:[['chirp',2600,.03]],water:[['low',520,.16],['band',1500,.03]],engine:[['hum',58,.05],['low',150,.12]],
-  street:[['low',310,.09],['pass',95,.05]],crowd:[['band',620,.07],['band',980,.035]],wok:[['high',4200,.05],['band',620,.04]],night:[['chirp',4100,.012],['low',210,.07]]
+  street:[['low',310,.09],['pass',95,.05]],crowd:[['band',620,.07],['band',980,.035]],wok:[['high',4200,.05],['band',620,.04]],rain:[['high',2400,.05],['low',640,.06]],sea:[['low',380,.2],['band',860,.045]],
+  night:[['chirp',4100,.012],['low',210,.07]]
 }
 export function ambience(){
   let ctx,out,live=[],on=false,timers=[]

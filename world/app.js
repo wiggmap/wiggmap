@@ -13,7 +13,7 @@ import {withDay} from './lib/crossings.js'
 import {dress} from './lib/light.js'
 import {quiet} from './lib/wind.js'
 import {dossier} from './lib/dossier.js'
-import {hasLiving} from './lib/living-cities.js'
+import {hasLiving,scripts as livingCities} from './lib/living-cities.js'
 import {checklist} from './lib/casebook.js'
 import {leave} from './lib/landing.js'
 import {prepare,latest,climate,signal,mapped,label as measure,ref} from './lib/facts.js'
@@ -186,7 +186,7 @@ function menu(){
       ['compare','scale',t('Comparer','Compare','Comparar'),t('Deux ou trois villes, mon budget','Two or three cities, my budget','Dos o tres ciudades, mi presupuesto')]
     ]],
     [t('Ressentir','Experience','Sentir'),[
-      ['living','sunrise',t('Un mardi à Bangkok','A Tuesday in Bangkok','Un martes en Bangkok'),t('Vivre une journée et faire ses choix','Live a day, make the choices','Vivir un día y decidir')],
+      ['living','sunrise',t('Un mardi ailleurs','A Tuesday elsewhere','Un martes en otro lugar'),t('Vivre une journée et faire ses choix','Live a day, make the choices','Vivir un día y decidir')],
       ['morning','coffee',t('Un matin à Kyoto','A morning in Kyoto','Una mañana en Kioto'),t('Un café, un voisin, une rue','A coffee, a neighbour, a street','Un café, un vecino, una calle')],
       ['cinema','images',t('Marcher dans les rues','Walk the streets','Pasear por las calles'),t('Kyoto et Rio, en 3D ou à 360°','Kyoto and Rio, in 3D or 360°','Kioto y Río, en 3D o 360°')],
       ['stories','book-open',storiesTitle,t('Les villes par le récit','Cities through stories','Ciudades y relatos')],
@@ -588,7 +588,12 @@ document.addEventListener('click',e=>{
   }
   if(el.dataset.read){go('reader','',false,{story:el.dataset.read});return}
   if(nav==='morning'){go('place','kyoto',false,{scene:'today'});return}
-  if(nav==='living'){go('place',hasLiving(id)?id:'bangkok',false,{scene:'living'});return}
+  if(nav==='living'){
+    const live=city=>go('place',city.id,false,{scene:'living'})
+    if(hasLiving(id))live(db[id])
+    else search(live,{pool:Object.keys(livingCities).map(k=>db[k]),title:t('Où passer ton mardi ?','Where to spend your Tuesday?','¿Dónde pasar tu martes?')})
+    return
+  }
   if(['cinema','live-day','tuesdays'].includes(nav)){
     const film=nav==='cinema',voices=nav==='tuesdays'
     const cities=film?walkable:[...walkable,'bangkok']

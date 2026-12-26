@@ -69,7 +69,14 @@ function texture(gl,unit){
   for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v)
   return x
 }
-const picture=src=>new Promise((ok,no)=>{const i=new Image();i.decoding='async';i.onload=()=>ok(i);i.onerror=no;i.src=src})
+// Read as data, so that a page kept in a frame may still use it as a texture.
+const picture=async src=>{
+  const answer=await fetch(src)
+  if(!answer.ok)throw Error(src)
+  const url=URL.createObjectURL(await answer.blob())
+  try{return await new Promise((ok,no)=>{const i=new Image();i.decoding='async';i.onload=()=>ok(i);i.onerror=no;i.src=url})}
+  finally{setTimeout(()=>URL.revokeObjectURL(url),1000)}
+}
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x))
 const ease=x=>1-(1-x)**3
 
@@ -202,7 +209,7 @@ export async function living({mount,p,go,notify,share}){
   const at=Number.isInteger(known?.step)?Math.min(known.step,limit):limit
   const home=db[plan.origin]?.zone?db[plan.origin]:db.paris
   const cash=n=>Math.round(n).toLocaleString(lang)+' '+script.sign
-  const euro=n=>(n/script.rate).toLocaleString(lang,{style:'currency',currency:'EUR',maximumFractionDigits:n/script.rate<10?2:0})
+  const euro=n=>(n/script.rate).toLocaleString(lang,{style:'currency',currency:'EUR',maximumFractionDigits:n&&n/script.rate<10?2:0,minimumFractionDigits:n&&n/script.rate<10?2:0})
   mount.innerHTML=`<div class="lv" tabindex="-1">
     <div class="lv-view" aria-hidden="true"></div><div class="lv-shade"></div>
     <div class="lv-spots"></div>
@@ -240,14 +247,16 @@ export async function living({mount,p,go,notify,share}){
   const context={p,home,cash,euro,climate:climate(p),numeric,picks,sums:total}
   const read=x=>typeof x==='function'?x(context):x
   function place(project){
-    const w=stageBox.clientWidth,h=stageBox.clientHeight,cover=card.offsetTop,barBase=bar.offsetHeight+30
+    const w=stageBox.clientWidth,h=stageBox.clientHeight,cover=card.offsetTop,edge=card.offsetLeft+card.offsetWidth,barBase=bar.offsetHeight+30
     for(const b of spots.children){
       const [x,y]=project(+b.dataset.x,+b.dataset.y,+b.dataset.d)
       const off=x<.03||x>.97||y<.02||y>.93||(w<761&&y*h>cover-20)
       b.classList.toggle('off',off)
       b.classList.toggle('flip',x*w+b.offsetWidth>w)
       // Keep the target clear of the hours at the top.
-      b.style.transform=`translate(${x*w}px,${Math.max(y*h,barBase)}px)`
+      // On a wide screen, a target behind the words steps to their right.
+      const hidden=w>760&&x*w<edge+8&&y*h>cover-34
+      b.style.transform=`translate(${hidden?edge+30:x*w}px,${Math.max(y*h,barBase)}px)`
     }
   }
   view.frame(place)

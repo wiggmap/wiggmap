@@ -94,3 +94,15 @@ html:lang(en) .departure.welcome.hero .opening h1{font-size:min(5.6vw,10cqh,128p
 }
 @media(min-width:981px){body[data-view=home]:not(.below-hero) #head nav button.active{color:#fff}}
 @media(max-width:740px) and (max-height:700px) and (orientation:portrait){.welcome.departure .local-time{display:none}}
+/* The other cities with a playable Tuesday, straight under the first one. */
+.tuesdays{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:4px}
+.tuesdays button{position:relative;display:block;width:100%;min-height:min(56svh,520px);overflow:hidden;text-align:left;color:#fff;background:#1a0f20}
+.tuesdays img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform 1.4s cubic-bezier(.2,.7,.2,1)}
+.tuesdays button:hover{color:#fff}.tuesdays button:hover img{transform:scale(1.03)}
+.tuesdays button:after{content:'';position:absolute;inset:40% 0 0;background:linear-gradient(transparent,#0b0810e0)}
+.tuesdays span{position:absolute;z-index:1;left:clamp(20px,3.4vw,60px);bottom:clamp(20px,2.6vw,44px);display:grid;gap:2px}
+.tuesdays small{font-size:16px;color:#fff}
+.tuesdays b{font:italic 400 clamp(42px,5vw,84px)/1 Instrument,serif;letter-spacing:-.02em}
+.tuesdays i{position:absolute;z-index:1;right:16px;bottom:14px;font-size:12px;font-style:normal;color:#ffffffd0}
+.tuesdays button:focus-visible{outline-offset:-6px;outline-color:#fff!important}
+@media(max-width:740px){.tuesdays{grid-template-columns:1fr}.tuesdays button{min-height:300px}}
