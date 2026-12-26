@@ -89,7 +89,6 @@ export function atlas({stage,earth,current,go,search,popup,repin,setLayer,metric
     if(i===-1)i=delta>0?-1:0
     jump(pool[(i+delta+pool.length)%pool.length],delta>0?'next':'prev')
   }
-  const attribution=t('Illustration IA','AI illustration','Ilustración IA')
   function visit(){
     const p=place,home=parent(p),possible=hasStreet(p.id)
     const walk=p.children.find(c=>hasStreet(c.id))
@@ -117,7 +116,6 @@ export function atlas({stage,earth,current,go,search,popup,repin,setLayer,metric
         ${marker('next','chevron-right',next)}
         ${mark(p)}
         ${p.children.length&&local?`<button data-atlas="cities" class="text">${allCities} · ${p.children.length}</button>`:`<button data-atlas="people" class="text">${icon('users-round',16)} Connect</button>`}
-        ${frames[p.id]?`<small>${attribution}</small>`:''}
       </div>`
   }
   function discover(){

@@ -1,6 +1,6 @@
 import {$,$$,storiesTitle,names as n,t,lang,icon,esc,parent,field,fetchJSON,photo,loadLegacy} from './catalog.js'
 import {observations,thermal,bindThermal} from './facts.js'
-import {essentials,bindEssentials} from './essentials.js'
+import {essentials,difficulties,bindEssentials} from './essentials.js'
 import {landing} from './landing.js'
 import {sets,hasStreet} from './street-places.js'
 import {vista,family} from './vista.js'
@@ -132,6 +132,7 @@ export function dossier({stage,current:p,go,popup,notify}){
   const more=`<button class="text accent" data-read="${p.lead?p.id:parent(p).id}">${p.lead?n.read:n.guide}${icon('arrow-up-right',16)}</button>`
   stage.innerHTML=`<article id="dossier">
     <header id="vista" tabindex="-1"></header>
+    ${essentials(p)}
     <section class="atlas-spread" data-atlas="${family(p)}" tabindex="-1">
       <div class="atlas-intro"><header id="atlas-head"></header>
         <div class="flex pair"><button class="pill" data-nav="compare">${icon('scale',18)}${n.compare}</button>
@@ -177,6 +178,7 @@ export function dossier({stage,current:p,go,popup,notify}){
     if(top<0||top>innerHeight*.42)$('#tabs').scrollIntoView()
   })
   placeTab()
+  stopEssentials=bindEssentials(stage,p,()=>openTab('cost'))
   landing(p,notify)
   if(scene==='move-in'){
     $('[data-tab=move]').focus({preventScroll:true})
@@ -190,7 +192,7 @@ export function dossier({stage,current:p,go,popup,notify}){
     button.click()
   }
   function placeTab(){
-    stopEvening?.();stopEssentials?.();stopEvening=stopEssentials=null
+    stopEvening?.();stopEvening=null
     $$('[data-tab]',stage).forEach(b=>b.ariaPressed=String(b.dataset.tab===tab))
     // Keep the solar control and immersive links mounted across tab changes.
     node.after(sun,gates)
@@ -198,7 +200,7 @@ export function dossier({stage,current:p,go,popup,notify}){
     if(tab==='overview'){
       const cities=near.length?`<h3>${n.cities} · ${esc(parent(p).name)}</h3><p id="city-evening" class="small"></p><div class="city-row">${near.map(k=>`<button data-open="${k.id}">${photo(k)}${esc(k.name)}<small data-light="${k.id}"></small></button>`).join('')}</div>`:''
       const national=`${observations(p)}<button class="text" id="see-data">${n.source} →</button>`
-      node.innerHTML=`${essentials(p)}
+      node.innerHTML=`${difficulties(p)}
         <h3 id="visit-here">${t('Y être','Be there','Estar allí')}</h3>
         ${p.zone?'<section class="local-guidebook"></section>':cities||national}
         <div class="local-questions"><label for="local-topic">${call}</label>
@@ -212,7 +214,6 @@ export function dossier({stage,current:p,go,popup,notify}){
         ${p.zone?thermal(p):''}
         ${p.zone||cities?national:''}
         <div id="afterwork"></div></details>`
-      stopEssentials=bindEssentials(node,p,()=>openTab('cost'))
       $('#visit-here').after(gates)
       $('#afterwork').after(sun)
       stopEvening=evenings($('#afterwork'),p,popup,go,eveningState)

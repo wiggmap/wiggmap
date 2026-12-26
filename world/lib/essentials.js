@@ -53,20 +53,24 @@ function obstacles(p,known){
   if(homicide>=8)list.push([t('La sécurité','Safety','La seguridad'),t(`${numeric(homicide)} homicides pour 100 000 habitants dans le pays. Les écarts entre quartiers sont énormes.`,`${numeric(homicide)} homicides per 100,000 people nationwide. Neighbourhoods differ hugely.`,`${numeric(homicide)} homicidios por cada 100 000 habitantes en el país. Hay enormes diferencias entre barrios.`),from('homicide')])
   return list.slice(0,4)
 }
+// The figures, full width, in the colours of the place.
 export function essentials(p){
-  const known=verified[p.id],hard=obstacles(p,known)
+  const known=verified[p.id]
   const rent=known?.rent?cell('house',t('Loyer','Rent','Alquiler'),known.rent.big,known.rent.sub,cite(known.rent.source)):
     `<div class="es-cell open" data-rent><small>${icon('house',17)}${t('Loyer','Rent','Alquiler')}</small><b>…</b><p></p><footer></footer></div>`
   const [glyph,action,line]=hasLiving(p.id)?['sunrise',`data-nav="living" data-id="${p.id}"`,t('Vivre un mardi ici','Live a Tuesday here','Vivir un martes aquí')]:
     p.id==='kyoto'?['sunrise','data-today',t('Vivre un matin ici','Live a morning here','Vivir una mañana aquí')]:
     p.zone?['map-pinned',`data-nav="reperage" data-id="${p.id}"`,t('Préparer mon repérage','Plan my scouting trip','Preparar mi visita')]:
     ['scale','data-nav="compare"',t('Comparer avec une autre destination','Compare with another place','Comparar con otro destino')]
-  return `<section class="essentials" aria-labelledby="es-title"><h3 id="es-title">${t('L’essentiel','The essentials','Lo esencial')}</h3>
+  return `<section class="essentials" aria-labelledby="es-title" tabindex="-1"><h2 id="es-title">${t('Vivre ici, en chiffres','Living here, in figures','Vivir aquí, en cifras')}</h2>
     <div class="es-grid">${rent}${pay(p,known)}${prices(p)}${weather(p)}</div>
-    ${hard.length?`<h3>${t('Ce qui peut coincer','What could get in the way','Lo que puede complicarlo')}</h3>
-      <ul class="es-hard">${hard.map(([title,text,source])=>`<li><b>${title}</b><span>${text}</span><small>${source}</small></li>`).join('')}</ul>`:''}
     <div class="es-next"><button class="cta" ${action}>${icon(glyph,19)}${line}</button>
       <button class="pill" data-nav="community" data-id="${p.id}">${icon('messages-square',18)}${t('Demander à quelqu’un sur place','Ask someone who lives there','Preguntar a alguien de allí')}</button></div></section>`
+}
+export function difficulties(p){
+  const hard=obstacles(p,verified[p.id])
+  return hard.length?`<h3>${t('Ce qui peut coincer','What could get in the way','Lo que puede complicarlo')}</h3>
+      <ul class="es-hard">${hard.map(([title,text,source])=>`<li><b>${title}</b><span>${text}</span><small>${source}</small></li>`).join('')}</ul>`:''
 }
 // The legacy tables are heavy. Read them only once this block is on screen.
 export function bindEssentials(node,p,archive){

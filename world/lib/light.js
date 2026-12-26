@@ -1,3 +1,4 @@
+import {palettes} from './palettes.js'
 // The light over a place right now, from the sun's position there.
 import {sunlight,elevation} from './rhythm.js'
 export function lightAt(p,now=Date.now()){
@@ -5,8 +6,10 @@ export function lightAt(p,now=Date.now()){
   const high=elevation(sun,minute),rising=elevation(sun,minute+4)>high
   return high>12?'day':high<-7?'night':rising?'dawn':'dusk'
 }
-// Without a place, the page follows the visitor's own part of the world.
+// Every place brings its own colours, read from its cover picture.
 export function dress(p){
-  const lon=-new Date().getTimezoneOffset()/4
-  document.documentElement.dataset.sky=lightAt(p?.lat==null?{lat:45,lon}:p)
+  const root=document.documentElement,own=palettes[p?.id]
+  root.toggleAttribute('data-place',!!own)
+  if(own)['--h','--c','--h2'].forEach((k,i)=>root.style.setProperty(k,own[i]))
+  if(p?.lat!=null)root.dataset.sky=lightAt(p);else delete root.dataset.sky
 }

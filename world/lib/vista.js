@@ -192,7 +192,7 @@ export function vista(p,{go,popup,notify}){
   $('#sun-slot').innerHTML=info.html
   $('#next-view').onclick=()=>next?go('place',next,false,explicit?withDay(route.params):{}):go('globe')
   $('#to-atlas').onclick=()=>{
-    const target=$('.atlas-spread')
+    const target=$('.essentials')
     target.focus({preventScroll:true})
     target.scrollIntoView({block:'start',behavior:node.classList.contains('still')||reduce.matches?'instant':'smooth'})
   }
