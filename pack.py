@@ -1,6 +1,6 @@
 """Reproducible, fail-closed static release of the three WiggMap journeys."""
 from pathlib import Path
-import hashlib, json, os, re, subprocess as sp, sys, tempfile
+import base64, hashlib, json, os, re, subprocess as sp, sys, tempfile
 
 SOURCE = "414cc314e7f9146740dd1b05d708775a74aa67df"
 ORIGIN = "https://github.com/wiggmap/wiggmap.git"
@@ -47,6 +47,25 @@ def replace(file,pattern,value,expect=1):
     edited,n=re.subn(pattern,lambda m:value,file.read_text())
     check(n==expect,str(file)+': '+pattern+' matched '+str(n))
     file.write_text(edited)
+def migrate_home(output):
+    worker=(HERE/'refresh-worker.js').read_text()
+    script=re.search(r'<script>(.*?)</script>',worker,re.S).group(1).encode()
+    sha=base64.b64encode(hashlib.sha256(script).digest()).decode()
+    check(worker.count('RETRY_HASH')==1,'Offline script hash')
+    (output/'sw.js').write_text(worker.replace('RETRY_HASH',sha))
+    (output/'refresh-home.js').write_bytes((HERE/'refresh-home.js').read_bytes())
+    replace(output/'world/index.html','<script type="module" src="./app.js"></script>',
+            '<script defer src="/refresh-home.js"></script>\n  <script type="module" src="./app.js"></script>')
+    headers=output/'_headers'
+    replace(headers,r'/sw\.js\n  Cache-Control: [^\n]+','/sw.js\n  Cache-Control: no-store')
+    entries=['/', '/index.html', '/refresh-home.js']
+    for lang in ['fr','es','en','world']:
+        entries.extend('/'+lang+suffix for suffix in ['','/','/index.html','.html'])
+    with headers.open('a') as f:
+        f.write('\n# Revalidate the application shell on every visit. Leave media caching intact.\n')
+        for path in entries:
+            f.write(path+'\n  Cache-Control: no-cache, max-age=0, must-revalidate\n')
+
 def variant(output,repo,review):
     w=output/'world'
     lib=w/'lib'
@@ -83,6 +102,7 @@ def variant(output,repo,review):
     replace(w/'app.js',r"url.searchParams.set\('lang',locale\)", """if(/^\\/(en|fr|es)\\/(index\\.html)?$/.test(url.pathname))url.pathname='/'+locale+'/'
     url.searchParams.set('lang',locale)""")
     # Keep the existing language negotiation and each localized URL, including deep links.
+    migrate_home(output)
     shell=(w/'index.html').read_text()
     for lang in ['fr','en','es']:
         file=output/lang/'index.html'
