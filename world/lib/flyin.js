@@ -13,7 +13,7 @@ const chapters=[
   [.49,.595,t('Ville','City','Ciudad')],
   [.715,.92,t('Horizon','Horizon','Horizonte')]
 ]
-const duration=12400
+const duration=7800
 const play=t('Lire la descente','Play descent','Reproducir descenso')
 const pause=t('Mettre en pause','Pause','Pausar')
 const next=t('Étape suivante','Next step','Siguiente paso')
@@ -22,8 +22,6 @@ const chapter=t('Étape de la descente','Stage of the descent','Etapa del descen
 const scale=t('Échelle au centre','Scale at centre','Escala en el centro')
 const earthTitle=t('La Terre','Earth','La Tierra')
 const approximate=t('Relief accentué','Exaggerated relief','Relieve exagerado')
-const dawn=t('À l’aube','At dawn','Al amanecer')
-const dusk=t('Au couchant','At sunset','Al atardecer')
 const composed=t('Panorama calculé · lumière illustrative','Computed panorama · illustrative lighting','Panorama calculado · luz ilustrativa')
 const pos=p=>Math.abs(p.lat).toFixed(2)+'° '+(p.lat<0?'S':'N')+'   '+Math.abs(p.lon).toFixed(2)+'° '+(p.lon<0?t('O','W','O'):'E')
 const chapterAt=t=>chapters.findLastIndex(([start])=>start<=t)
@@ -74,14 +72,14 @@ export async function flyin({scene,current:p,earth,enter,reality=false}){
   const sun=light.times[rio?light.lastRay:light.firstRay]||light.times[0]
   const angle=wrap(sun.az)
   const [u0,v0]=mapPoint(p,country,data.km)
-  const names=[earthTitle,country.name,p.name,rio?dusk:dawn]
+  const names=[earthTitle,country.name,p.name,p.name]
   const captions=[
     t('En orbite vers','In orbit toward','En órbita hacia')+' '+p.name,
     'Natural Earth · '+country.iso,
     'Mapzen Terrarium · 80 × 80 km',
     composed
   ]
-  scene.dataset.port=rio?'rio':'kyoto'
+  scene.dataset.port=p.id
   scene.insertAdjacentHTML('afterbegin',`<canvas class="air-atlas" aria-hidden="true"></canvas>
     <div class="air-heights" aria-hidden="true"></div>
     <canvas class="air-mesh" aria-hidden="true"></canvas>

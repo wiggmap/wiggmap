@@ -7,7 +7,6 @@ import {plan,costRatio,priceLevel} from './plan.js'
 import {essentials as bangkok} from './bangkok-facts.js'
 import {essentials as kyoto} from './kyoto-facts.js'
 import {essentials as rio} from './rio-facts.js'
-import {hasLiving} from './living-cities.js'
 
 const verified={bangkok,kyoto,'rio-de-janeiro':rio}
 const soon=t('Pas encore vérifié','Not verified yet','Aún sin verificar')
@@ -64,10 +63,7 @@ export function essentials(p){
   const known=verified[p.id]
   const rent=known?.rent?cell('house',t('Loyer','Rent','Alquiler'),known.rent.big,known.rent.sub,cite(known.rent.source)):
     `<div class="es-cell open" data-rent><small>${icon('house',17)}${t('Loyer','Rent','Alquiler')}</small><b>…</b><p></p><footer></footer></div>`
-  const [glyph,action,line]=hasLiving(p.id)?['sunrise',`data-nav="living" data-id="${p.id}"`,t('Vivre un mardi ici','Live a Tuesday here','Vivir un martes aquí')]:
-    p.id==='kyoto'?['sunrise','data-today',t('Vivre un matin ici','Live a morning here','Vivir una mañana aquí')]:
-    p.zone?['map-pinned',`data-nav="reperage" data-id="${p.id}"`,t('Préparer mon repérage','Plan my scouting trip','Preparar mi visita')]:
-    ['scale','data-nav="compare"',t('Comparer avec une autre destination','Compare with another place','Comparar con otro destino')]
+  const [glyph,action,line]=['scale','data-nav="compare"',t('Comparer avec une autre destination','Compare with another place','Comparar con otro destino')]
   return `<section class="essentials" aria-labelledby="es-title" tabindex="-1"><h2 id="es-title">${t('Vivre ici, en chiffres','Living here, in figures','Vivir aquí, en cifras')}</h2>
     <div class="es-grid">${rent}${pay(p,known)}${prices(p)}${weather(p)}</div>
     <div class="es-next"><button class="cta" ${action}>${icon(glyph,19)}${line}</button>

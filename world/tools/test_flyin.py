@@ -1,10 +1,16 @@
-"""Run with the local pilot on :3000. Optional first argument is local axe-core."""
+"""Test the geographic descent, including its landing on the city guide.
+
+Run against the local pilot on :3000, or set WIGGMAP_TEST_URL to a packed
+preview served locally. Optional first argument is a local axe-core file.
+Illustrated street routes have their own tests; no Reality or film is needed.
+"""
 from pathlib import Path
 from shutil import which
+import os
 import sys
 from playwright.sync_api import sync_playwright
 
-base='http://localhost:3000/world/'
+base=os.environ.get('WIGGMAP_TEST_URL','http://localhost:3000/world/')
 errors=[]
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=which('chromium'),args=['--enable-unsafe-swiftshader'])
@@ -30,15 +36,14 @@ with sync_playwright() as pw:
         p.goto(base+'?view=globe&'+query)
         if len(sys.argv)>1:p.add_script_tag(url=base+'axe-test.js')
 
-    for lang,w,h,city in [('fr',1366,800,'kyoto'),('es',360,742,'rio-de-janeiro')]:
+    for lang,w,h,city in [('fr',1366,800,'kyoto'),('es',360,742,'rio-de-janeiro'),('en',768,1024,'lisbon')]:
         p.set_viewport_size(dict(width=w,height=h))
         open_globe('id='+city+'&lang='+lang)
         p.wait_for_selector('.street-entry')
         p.evaluate('document.fonts.ready')
         inspect(lang+' globe')
         p.click('.street-entry')
-        inspect(lang+' choices')
-        p.click('[data-flyin='+city+']')
+        # A selected city needs no secondary chooser to start the flight.
         p.wait_for_selector('#flyin[data-leg="0"][data-playing=false]')
         for k in (1,2,3):
             p.click('[data-air=play]')
@@ -61,28 +66,28 @@ with sync_playwright() as pw:
     p.click('[data-air=play]')
     p.wait_for_selector('#flyin[data-playing=false]')
     p.click('[data-air=play]')
-    p.wait_for_selector('#street[data-render=cinema] .cinema[data-at=beach]')
-    assert 'id=rio-de-janeiro' in p.url and 'scene=street' in p.url
-    assert p.locator('.cn-scape img').last.evaluate('img=>img.complete && img.naturalWidth>1000')
-    p.go_back()
-    p.wait_for_selector('#flyin[data-playing=false][data-leg="3"]')
+    p.wait_for_selector('#dossier #to-city-flight')
+    assert 'id=rio-de-janeiro' in p.url and 'view=place' in p.url and 'scene=street' not in p.url
+    inspect('automatic landing')
+    p.emulate_media(reduced_motion='reduce')
+    p.click('#to-city-flight')
+    p.wait_for_selector('#flyin[data-playing=false]')
     p.click('[data-air=skip]')
-    p.wait_for_selector('#street[data-render=cinema] .cinema[data-at=beach]')
+    p.wait_for_selector('#dossier #to-city-flight')
+    assert 'view=place' in p.url and 'scene=' not in p.url
     for pose in ['atlas','region','horizon']:
         place='japan' if pose=='atlas' else 'kyoto'
         open_globe('lang=en&lite&pose='+pose+'&id='+place)
         p.click('.street-entry')
-        assert p.locator('.street-choice').count()==1
-        p.click('[data-walk=kyoto]')
-        p.click('[data-k=menu]')
-        p.click('[data-prints]')
-        p.wait_for_selector('#street[data-render=cinema] .cinema[data-at=lane]')
-        assert 'id=kyoto' in p.url and 'scene=street' in p.url
-        assert p.locator('[data-stand]').count()>=5
-        p.click('[data-point=tea]')
-        p.wait_for_selector('.cinema[data-at=tea]')
-        assert 'stand=1' in p.url
-        assert not p.evaluate("performance.getEntriesByType('resource').some(i=>i.name.endsWith('/flyin.js'))")
+        if pose=='atlas':
+            p.wait_for_selector('.landing-choice [data-flyin=kyoto]')
+            p.click('.landing-choice [data-flyin=kyoto]')
+        p.wait_for_selector('#flyin[data-playing=false]')
+        p.click('[data-air=skip]')
+        p.wait_for_selector('#dossier #to-city-flight')
+        assert 'id=kyoto' in p.url and 'view=place' in p.url and 'scene=' not in p.url
+        # The old illustrated walk still has its own explicit separate entry.
+        assert p.locator('#dossier [data-street=kyoto]').count()==1
     assert not errors,errors
-    print('Flight, skip, back, direct and reduced-motion routes passed.')
+    print('Geographic flight, city landing, skip, direct and reduced-motion routes passed.')
     b.close()

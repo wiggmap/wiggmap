@@ -27,6 +27,42 @@ class Compare(unittest.TestCase):
         self.page.close()
         self.assertEqual(self.err,[])
 
+    def test_quick_summary(self):
+        p=self.page
+        for lang,w,h,old in (
+            ('fr',1366,800,'~$1 100/mois'),
+            ('en',768,1024,'~$1,100/mo'),
+            ('es',360,740,'~$1.100/mes'),
+        ):
+            p.set_viewport_size(dict(width=w,height=h))
+            p.goto(BASE+'?view=compare&lang='+lang+'&lite')
+            p.wait_for_selector('.quick-table')
+            p.wait_for_function(
+                "(value)=>document.querySelector('[data-quick-rent=lisbon]')?.innerText.includes(value)",arg=old
+            )
+            self.assertEqual(p.locator('.quick-place').count(),3)
+            self.assertEqual(p.locator('.quick-table tbody tr').count(),6)
+            self.assertEqual(p.evaluate('document.body.scrollWidth'),w)
+            self.assertGreaterEqual(p.locator('.quick-table a').count(),2)
+            self.assertEqual(p.locator('#quick-summary').get_attribute('role'),'region')
+            p.click('[data-quick-swap=lisbon]')
+            p.fill('#search','Bangkok')
+            p.click('#results [data-open=bangkok]')
+            self.assertEqual(p.locator('[data-quick-swap=bangkok]').count(),1)
+            self.assertEqual(p.locator(':focus').get_attribute('data-quick-swap'),'bangkok')
+            p.click('[data-quick-remove=bangkok]')
+            self.assertEqual(p.locator('.quick-place').count(),2)
+            self.assertIn(p.locator(':focus').get_attribute('data-quick-remove'),('kyoto','rio-de-janeiro'))
+            p.click('#quick-add')
+            p.fill('#search','Bangkok')
+            p.click('#results [data-open=bangkok]')
+            self.assertEqual(p.locator('.quick-place').count(),3)
+            self.assertEqual(p.locator(':focus').get_attribute('data-quick-swap'),'bangkok')
+            p.click('#quick-budget')
+            self.assertEqual(p.locator(':focus').get_attribute('id'),'calculator')
+            self.assertTrue(p.locator('#pay').is_visible())
+            self.assertEqual(p.evaluate('document.body.scrollWidth'),w)
+
     def test_forecast(self):
         p=self.page
         p.goto(BASE+PAIR+'&lang=fr')

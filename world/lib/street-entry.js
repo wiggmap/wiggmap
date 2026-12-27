@@ -11,41 +11,33 @@ export function photoFlights(){
 import {sets,walkable as ids,hasStreet} from './street-places.js'
 export const supported=p=>hasStreet(p?.id)
 export const walk=(go,p)=>go('place',p.id,false,{scene:'street'},true)
-export const skipLabel=t('Aller dans la rue','Go to street','Ir a la calle')
-const flightLabel=t('Du ciel à la rue','From sky to street','Del cielo a la calle')
-const walkLabel=t('Visiter','Explore','Visitar')
+export const canFly=p=>!!(p?.parent&&p.zone)
+export const skipLabel=t('Voir la fiche de la ville','Open the city guide','Ver la ficha de la ciudad')
+const flightLabel=t('Survoler depuis le globe','Fly in from the globe','Sobrevolar desde el globo')
+const walkLabel=t('Survoler','Fly in','Sobrevolar')
 
-// A separate route lets the visitor skip the descent entirely. The country
-// and 80 km views offer only their own city. The globe offers both.
+// The geographic flight is separate from the illustrated walks and uses
+// the existing terrain grid. It leads directly to the destination guide.
 export function streetEntry(container,p,popup,go,global=false){
-  const local=supported(p)?p:ids.map(id=>db[id]).find(city=>city.parent===p?.id)
-  if(!global&&!local)return
+  const local=canFly(p)?[p]:(p?.children||[]).filter(canFly)
+  if(!global&&!local.length)return
+  const choices=local.length?local:ids.map(id=>db[id]).filter(canFly)
+  if(!choices.length)return
   const button=document.createElement('button')
   button.className='pill street-entry'
   button.title=flightLabel
-  button.setAttribute('aria-label',walkLabel+' · '+flightLabel)
+  button.setAttribute('aria-label',flightLabel)
   button.innerHTML=icon('navigation',17)+`<b>${walkLabel}</b>`
   container.append(button)
+  const fly=city=>go('globe',city.id,false,{pose:'flyin'},true)
   button.onclick=()=>{
-    const choices=global?ids.map(id=>db[id]).sort((a,b)=>a===local?-1:b===local?1:0):[local]
-    popup(flightLabel,`<div class="stack landing-choice">
-      <p>${t('Descends depuis l’espace ou commence dans la rue. Les scènes illustrées par IA et les archives sont signalées séparément.',
-      'Descend from space or start in the street. AI illustrations and archival material are labelled separately.',
-      'Desciende desde el espacio o empieza en la calle. Las ilustraciones de IA y los archivos se identifican por separado.')}</p>
-      ${global?photoFlights():''}
-      ${choices.map(city=>`<section class="street-choice">
-        <img alt="" src="media/cinema/${sets[city.id].cover}.webp">
-        <div><small>${esc(parent(city).name)}</small><h3>${esc(city.name)}</h3></div>
-        <div class="flex">
-          <button class="pill" data-flyin="${city.id}">${icon('play',16)}${t('Descente','Fly in','Descenso')}</button>
-          <button class="cta" data-walk="${city.id}">${walkLabel}${icon('arrow-right',16)}</button>
-        </div></section>`).join('')}
-    </div>`)
+    if(choices.length===1){fly(choices[0]);return}
+    popup(flightLabel,`<div class="stack landing-choice"><p>${t('Choisis une ville. La descente utilise les cartes et reliefs de WiggMap, puis ouvre sa fiche.','Choose a city. The flight uses WiggMap maps and terrain, then opens its guide.','Elige una ciudad. El descenso utiliza los mapas y relieves de WiggMap y luego abre su ficha.')}</p>
+      ${choices.map(city=>`<button class="pill" data-flyin="${city.id}">${icon('map-pin',17)} ${esc(city.name)} ${icon('arrow-right',16)}</button>`).join('')}</div>`)
     $('.landing-choice').onclick=e=>{
-      const target=e.target.closest('button')?.dataset
-      if(!target)return
-      if(ids.includes(target.walk))walk(go,db[target.walk])
-      if(ids.includes(target.flyin))go('globe',target.flyin,false,{pose:'flyin'},true)
+      const id=e.target.closest('button')?.dataset.flyin
+      const choice=choices.find(city=>city.id===id)
+      if(choice)fly(choice)
     }
   }
 }
@@ -71,8 +63,7 @@ export function approach({stage,current,earth,go,reality=false}){
   const enter=()=>{
     if(ended)return
     if(reality){location.replace(realityURL(current.id,lang,new URL(location.href).searchParams.get('walk')));return}
-    history.replaceState({...history.state,landed:current.id},'',location.href)
-    walk(go,current)
+    go('place',current.id,true,{},true)
   }
   $('[data-air=skip]',scene).onclick=enter
   $('[data-air=return]',scene).onclick=()=>go('globe',current.id,true)

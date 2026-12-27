@@ -16,8 +16,8 @@ const heading=t('Une planète.<br>Mille vies.','One planet.<br>A thousand lives.
 const second=t('Laquelle est la tienne ?','Which one is yours?','¿Cuál es la tuya?')
 // The second door leads into the city shown behind it.
 const doorway={
-  kyoto:['data-nav="living" data-id="kyoto"',t('Vivre un mardi à Kyoto','Live a Tuesday in Kyoto','Vivir un martes en Kioto')],
-  rio:['data-nav="living" data-id="rio-de-janeiro"',t('Vivre un mardi à Rio','Live a Tuesday in Rio','Vivir un martes en Río')],
+  kyoto:['data-open="kyoto"',t('Découvrir Kyoto','Explore Kyoto','Descubrir Kioto')],
+  rio:['data-open="rio-de-janeiro"',t('Découvrir Rio','Explore Rio','Descubrir Río')],
   fjord:['data-open="norway"',t('Découvrir la Norvège','Discover Norway','Descubrir Noruega')]
 }
 const local=t('heure locale','local time','hora local')
@@ -89,7 +89,7 @@ export function departure({stage,earth,go,notify,popup,search,share,match}){
     <div class="opening">
       <div class="edition-label">${icon('compass',19)}${t('Explorer le monde','Explore the world','Explora el mundo')} <i></i> ${countries.length} ${t('pays','countries','países')}</div>
       <h1 id="life-title" aria-live="polite" aria-atomic="true"></h1>
-      <p id="promise">${t('Décris la vie que tu cherches. Entre dans la ville. Vois ce qu’elle coûte vraiment.','Describe the life you want. Step into the city. See what it really costs.','Describe la vida que buscas. Entra en la ciudad. Mira cuánto cuesta de verdad.')}</p>
+      <p id="promise">${t('Explore '+countries.length+' pays et '+cities.length+' villes. Compare les salaires, les prix et les conditions de vie.','Explore '+countries.length+' countries and '+cities.length+' cities. Compare salaries, prices and living conditions.','Explora '+countries.length+' países y '+cities.length+' ciudades. Compara los salarios, los precios y las condiciones de vida.')}</p>
       ${startHere()}
     </div>
     <div class="local-time"><button id="entry-local"></button><div class="ticker"><span></span><time></time>
@@ -199,7 +199,7 @@ export function departure({stage,earth,go,notify,popup,search,share,match}){
     const own=palettes[id]
     if(own)here.style.setProperty('--h',own[0])
     const [route,label]=doorway[scenes[active][0]]
-    $('#doorway').innerHTML=`<button ${route}>${icon('sunrise',21)}<span>${label}</span></button>`
+    $('#doorway').innerHTML=`<button ${route}>${icon('map-pin',21)}<span>${label}</span></button>`
     const entry=$('#entry-local')
     entry.innerHTML=`<i aria-hidden="true"></i>${esc(placeName(p))}<span>, ${esc(parent(p).name)}</span> ${icon('arrow-up-right',18)}`
     entry.onclick=()=>go('place',id)

@@ -145,7 +145,8 @@ export function dossier({stage,current:p,go,popup,notify}){
         <div class="atlas-gates">
         ${isReal(p.id)?`<a class="pill" data-reality="${p.id}" href="${esc(realityURL(p.id,lang))}">${icon('images',17)} ${t('Voir la vraie rue','See the real street','Ver la calle real')}</a>`:''}
         ${kept?`<a class="text frame-return" href="${esc(frameURL(kept))}">${icon('bookmark-check',17)}${t('Retrouver ma vue','Return to my view','Volver a mi vista')} · ${esc(tracks[kept.track].area)}</a>`:''}
-        ${hasStreet(p.id)?`<button class="pill street-entry" data-street="${p.id}">${icon('navigation',17)} ${t('Entrer dans','Step into','Entrar en')} ${sets[p.id].name}</button>`:''}
+         ${p.zone?`<button class="pill" data-nav="reperage" data-id="${p.id}">${icon('map-pinned',17)} ${scout}</button>`:''}
+         ${hasStreet(p.id)?`<button class="pill street-entry" data-street="${p.id}">${icon('navigation',17)} ${t('Promenade illustrée','Illustrated walk','Paseo ilustrado')} · ${sets[p.id].name}</button>`:''}
         <div id="atlas-day"></div>
         </div></div>
     </section></article>`

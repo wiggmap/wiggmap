@@ -1,8 +1,11 @@
 import {comparisons} from './benchmarks.js'
 import {plans,casebook} from './casebook.js'
-import {$, $$, names as n,t,lang,icon,esc,button,kind,db,places,countries,saved,store,photo,parent} from './catalog.js'
-import {latest,signal,mapped,label,ref,citation,money,numeric} from './facts.js'
-import {plan as s,profiles,homeTypes,fields,expenses,budget,mobility,homeTrials} from './plan.js'
+import {$, $$, names as n,t,lang,icon,esc,button,kind,db,places,countries,saved,store,photo,parent,fetchJSON,source} from './catalog.js'
+import {latest,signal,mapped,label,ref,citation,money,numeric,climate,release} from './facts.js'
+import {plan as s,profiles,homeTypes,fields,expenses,budget,mobility,homeTrials,costRatio} from './plan.js'
+import {essentials as bangkokFacts} from './bangkok-facts.js'
+import {essentials as kyotoFacts} from './kyoto-facts.js'
+import {essentials as rioFacts} from './rio-facts.js'
 import {seasonalPlan} from './seasons.js'
 import {runwayControls,drawRunway} from './runway.js'
 import {clearMatchBudget} from './compass.js'
@@ -51,8 +54,18 @@ export function life({stage,current,search,notify,popup,go}){
   if(season)selection=[...bases]
   else if(selection.length===1)selection.push(selection[0]==='lisbon'?'kyoto':'lisbon')
   stage.innerHTML=`<section class="page-heading spread decisions-heading">
-    <div><div class="eyebrow">WiggLife</div><h1>${t('Et si je','What if I','¿Y si')} <em>${t('partais ?','moved?','me fuera?')}</em></h1></div>
+    <div><h1>${t('Comparer des','Compare','Comparar')} <em>${t('destinations','destinations','destinos')}</em></h1>
+      <p class="compare-intro">${t('Choisis les villes ou pays qui t’intéressent et compare les conditions de vie.','Choose the cities or countries you are considering and compare living conditions.','Elige las ciudades o países que te interesan y compara sus condiciones de vida.')}</p></div>
     <div class="wrap"><button class="pill" id="casebook">${icon('file-text',17)}${casebook}</button><button class="pill" data-nav="match">${icon('sparkles',18)}WiggMatch</button><button class="cta" id="keep">${icon('bookmark',17)}${save}</button></div></section>
+    <section class="quick-compare surface" aria-labelledby="quick-title">
+      <div class="spread wrap"><h2 id="quick-title">${t('L’essentiel côte à côte','The essentials, side by side','Lo esencial, lado a lado')}</h2><button class="pill" id="quick-add">${icon('plus',17)}${t('Ajouter une destination','Add a destination','Añadir un destino')}</button></div>
+      <p class="small quick-caution">${t('Les logements et revenus n’ont pas tous la même devise, période, taille ou définition : ce sont des repères documentaires, pas un classement direct.','Homes and incomes do not all share the same currency, period, size or definition: these are documented reference points, not a direct ranking.','Los alojamientos e ingresos no tienen todos la misma moneda, período, tamaño o definición: son referencias documentadas, no una clasificación directa.')}</p>
+      <p class="small quick-hint">${t('Fais défiler le tableau pour voir les autres destinations.','Scroll the table to see the other destinations.','Desplaza la tabla para ver los demás destinos.')}</p>
+      <div class="quick-scroll" id="quick-summary" tabindex="0" role="region" aria-label="${t('Tableau comparatif','Comparison table','Tabla comparativa')}"></div>
+      <div class="quick-foot"><small>${t('Les données nationales ne décrivent pas chaque ville. Les estimations historiques ne sont pas des prix actuels. Aucun budget n’est déduit des chiffres manquants.','Country-level data does not describe each city. Historical estimates are not current prices. Missing data is never used to infer a budget.','Los datos nacionales no describen cada ciudad. Las estimaciones históricas no son precios actuales. No se deduce un presupuesto de los datos ausentes.')}</small></div>
+    </section>
+    <div class="compare-next wrap"><button class="cta" id="quick-budget">${t('Simuler mon budget','Test my budget','Simular mi presupuesto')} ↓</button><button class="pill" id="quick-detail">${t('Voir les comparaisons détaillées','See detailed comparisons','Ver comparaciones detalladas')} ↓</button></div>
+    <h2 class="compare-section-title" id="detail-title" tabindex="-1">${t('Comparaisons détaillées','Detailed comparisons','Comparaciones detalladas')}</h2>
     <section class="bench" aria-label="${t('Les lieux en regard','Side by side','Comparación directa')}">
       <div class="bench-toolbar"><div id="bench-menu"></div><button id="add" class="text">${icon('plus',18)}${n.add}</button></div>
       <div id="glance">
@@ -64,6 +77,7 @@ export function life({stage,current,search,notify,popup,go}){
         </div>
       </div>
     </section>
+    <h2 class="compare-section-title">${t('Simuler un départ','Test a move','Simular una mudanza')}</h2>
     <div class="life-layout scenarios">
     <aside class="surface stack" id="calculator" tabindex="-1"></aside>
     <div class="stack life-right">
@@ -84,6 +98,88 @@ export function life({stage,current,search,notify,popup,go}){
   const between=$('#between')
   const jump=el=>{el.focus({preventScroll:true});el.scrollIntoView({block:'start'})}
   const benchmarks=comparisons(customize,jump)
+  $('#quick-budget').onclick=()=>jump($('#calculator'))
+  $('#quick-detail').onclick=()=>jump($('#detail-title'))
+  const quickRoot=$('#quick-summary')
+  const known={bangkok:bangkokFacts,kyoto:kyotoFacts,'rio-de-janeiro':rioFacts}
+  const unavailable=t('Non disponible','Unavailable','No disponible')
+  const cell=(value,note='',source='')=>value==null?`<span class="quick-missing">${unavailable}</span>`:
+    `<strong>${esc(value)}</strong>${note?`<small>${esc(note)}</small>`:''}${source}`
+  const sourced=(key,value,note)=>cell(value,note,`<a href="${esc(release.sources[key].href)}" target="_blank" rel="noopener noreferrer">${esc(ref(key))}</a>`)
+  const local=(data)=>cell(data.big,data.sub,`<a href="${esc(data.source.href)}" target="_blank" rel="noopener noreferrer">${esc(data.source.name)}</a><small>${esc(data.source.when)}</small>`)
+  let cityArchive=null,countryArchive=null
+  const oldRent=p=>{
+    if(known[p.id]?.rent)return local(known[p.id].rent)
+    if(p.review?.rent_studio)return cell(null)
+    const archive=(p.parent?cityArchive:countryArchive)?.[p.id]
+    // Keep the historical value in its original currency, scope and date.
+    // Do not turn old, heterogeneous figures into a current price or rank.
+    const old=archive?.fields?.[p.parent?'studio':'rent_studio']
+    if(!old?.value)return cell(null)
+    return cell(old.value,(old.hint?old.hint+' · ':'')+t('Estimation historique WiggMap, à vérifier','Historical WiggMap estimate, needs checking','Estimación histórica de WiggMap, por verificar')+' · '+(archive.updated||p.updated||t('date non précisée','date not specified','fecha no indicada')))
+  }
+  const pay=p=>{
+    if(known[p.id]?.wage)return local(known[p.id].wage)
+    const annual=latest(p,'annual')
+    return annual==null?cell(null):sourced('annual',money(annual/12,'EUR'),t('Moyenne nationale brute par mois, temps plein','National gross monthly average, full time','Media nacional bruta mensual, jornada completa'))
+  }
+  function quickSummary(){
+    if(!quickRoot.isConnected)return
+    const selectedPlaces=selection.map(id=>db[id])
+    $('#quick-add').hidden=selection.length>=4
+    if(!selectedPlaces.length){
+      quickRoot.innerHTML=`<p>${t('Ajoute deux destinations pour commencer.','Add two destinations to start.','Añade dos destinos para empezar.')}</p>`
+      return
+    }
+    const base=parent(selectedPlaces[0])
+    const ratio=p=>{
+      if(release.sources.ppp.basis!==release.sources.fx.basis)return cell(null)
+      const r=costRatio(base,p)
+      if(r===null)return cell(null)
+      const gap=Math.round((r-1)*100)
+      const value=gap===0?t('Identiques','Same level','Igual nivel'):(gap>0?'+':'−')+Math.abs(gap)+' %'
+      return cell(value,t('Niveau national · premier pays : ','Country level · first country: ','Nivel nacional · primer país: ')+base.name,
+        `<small>${t('Calcul : PPA ÷ taux de change, rapport au premier pays.','Calculation: PPP ÷ exchange rate, relative to the first country.','Cálculo: PPA ÷ tipo de cambio, respecto al primer país.')}</small><a href="${esc(release.sources.ppp.href)}" target="_blank" rel="noopener noreferrer">${esc(ref('ppp'))} · ${t('PPA','PPP','PPA')}</a><a href="${esc(release.sources.fx.href)}" target="_blank" rel="noopener noreferrer">${esc(ref('fx'))} · ${t('Taux de change','Exchange rate','Tipo de cambio')}</a>`)
+    }
+    const temperature=p=>{
+      const c=climate(p)
+      return c?sourced('climate',numeric(Math.min(...c.months),0)+' – '+numeric(Math.max(...c.months),0)+' °C',t('Moyennes mensuelles, jour et nuit','Monthly means, day and night','Medias mensuales, día y noche')):cell(null)
+    }
+    const metricRow=(k,p)=>{
+      const v=latest(p,k)
+      return v==null?cell(null):sourced(k,label(k,v),t('Niveau national','Country level','Ámbito nacional'))
+    }
+    const rows=[
+      [t('Loyer mensuel','Monthly rent','Alquiler mensual'),oldRent,'rent'],
+      [t('Revenu / salaire mensuel de référence','Monthly income / reference pay','Ingreso / salario mensual de referencia'),pay,''],
+      [t('Niveau des prix national','National price level','Nivel nacional de precios'),ratio,''],
+      [t('Températures','Temperatures','Temperaturas'),temperature,''],
+      [t('Chômage','Unemployment','Desempleo'),p=>metricRow('jobless',p),''],
+      [t('Homicides / 100 000','Homicides / 100,000','Homicidios / 100 000'),p=>metricRow('homicide',p),'']
+    ]
+    quickRoot.innerHTML=`<table class="quick-table" style="--places:${selectedPlaces.length}"><thead><tr><th scope="col">${t('Critères','Criteria','Criterios')}</th>${selectedPlaces.map(p=>`<th scope="col"><div class="quick-place"><button class="text" data-open="${p.id}">${esc(p.name)} ↗</button><small>${esc(kind(p))}</small><div class="quick-actions"><button class="text" data-quick-swap="${p.id}" aria-label="${esc(t('Changer','Change','Cambiar')+' '+p.name)}">${t('Changer','Change','Cambiar')}</button><button class="text" data-quick-remove="${p.id}" aria-label="${esc(t('Retirer','Remove','Quitar')+' '+p.name)}">${icon('x',15)}</button></div></div></th>`).join('')}</tr></thead><tbody>${rows.map(([title,read,type])=>`<tr><th scope="row">${title}</th>${selectedPlaces.map(p=>`<td ${type==='rent'?`data-quick-rent="${p.id}"`:''}>${read(p)}</td>`).join('')}</tr>`).join('')}</tbody></table>`
+    $$('[data-quick-swap]',quickRoot).forEach(b=>b.onclick=()=>pick(b.dataset.quickSwap,true))
+    $$('[data-quick-remove]',quickRoot).forEach(b=>b.onclick=()=>{
+      const index=selection.indexOf(b.dataset.quickRemove)
+      selection=selection.filter(id=>id!==b.dataset.quickRemove)
+      overview()
+      const next=selection[Math.min(index,selection.length-1)]
+      const target=next?$$('[data-quick-remove]',quickRoot).find(el=>el.dataset.quickRemove===next):$('#quick-add')
+      target?.focus({preventScroll:true})
+    })
+  }
+  // The legacy files are only used for explicitly dated, unverified references.
+  // A failure in either archive must not erase the other table or its official data.
+  const refreshRent=()=>{if(quickRoot.isConnected)$$('[data-quick-rent]',quickRoot).forEach(el=>{el.innerHTML=oldRent(db[el.dataset.quickRent])})}
+  fetchJSON('./lib/cities-'+lang+'.json').then(data=>{cityArchive=data;refreshRent()}).catch(()=>{})
+  fetchJSON(source).then(data=>{countryArchive=data;refreshRent()}).catch(()=>{})
+  const pick=(id,fromQuick=false)=>search(p=>{
+    if(id)selection[selection.indexOf(id)]=p.id
+    else selection.push(p.id)
+    overview()
+    if(fromQuick)$$('[data-quick-swap]',quickRoot).find(el=>el.dataset.quickSwap===p.id)?.focus({preventScroll:true})
+  },{pool:places.filter(p=>!selection.includes(p.id))})
+  $('#quick-add').onclick=()=>pick(undefined,true)
   $$('[data-stress]').forEach(b=>b.onclick=()=>{
     s.delay=+b.dataset.wait
     s.shock=+b.dataset.stress
@@ -191,17 +287,12 @@ export function life({stage,current,search,notify,popup,go}){
     benchmarks(selection)
     $('#keep').disabled=!selection.length
     $$('[data-city-edit]').forEach(b=>b.onclick=()=>customize(b.dataset.cityEdit))
-    const pick=id=>search(p=>{
-      if(id)selection[selection.indexOf(id)]=p.id
-      else selection.push(p.id)
-      overview()
-    },{pool:places.filter(p=>!selection.includes(p.id))})
     if($('#add'))$('#add').onclick=()=>pick()
     $$('[data-key]').forEach(b=>b.onclick=()=>{
       if(b.dataset.action==='drop'){selection=selection.filter(k=>k!==b.dataset.key);overview()}
       else pick(b.dataset.key)
     })
-    update();compare()
+    quickSummary();update();compare()
   }
   function constraints(r){
     if(r.ceiling==null)return ''

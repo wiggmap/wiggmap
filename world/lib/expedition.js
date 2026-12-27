@@ -1,5 +1,5 @@
 import {$,t,icon,esc,photo,names as n,lang,db,parent,cities,fmt,byValue} from './catalog.js'
-import {approach,streetEntry,supported} from './street-entry.js'
+import {approach,streetEntry,canFly} from './street-entry.js'
 import {isReal} from './reality-cities.js'
 import {atlas} from './atlas.js'
 import {climate,citation,numeric} from './facts.js'
@@ -258,7 +258,7 @@ export function expedition({stage,earth,current,target,search,popup,go,share,rep
   if(isReal(current?.id)&&!target&&new URLSearchParams(location.search).get('pose')==='reality'){
     return approach({stage,current,earth,go,reality:true})
   }
-  if(supported(current)&&!target&&new URLSearchParams(location.search).get('pose')==='flyin'){
+  if(canFly(current)&&!target&&new URLSearchParams(location.search).get('pose')==='flyin'){
     return approach({stage,current,earth,go})
   }
   const draw=earth.actions.draw
