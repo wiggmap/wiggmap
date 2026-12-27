@@ -46,12 +46,17 @@ def extract(repo,output):
 # Reviewed release-local UX overrides. Keep the original data source pinned and
 # apply only these tracked text files, before all existing safety/SEO transforms.
 REVIEWED_OVERLAYS = (
+    'world/app.js','world/dossier.css','world/lib/atlas.js','world/lib/guide-city.js',
+    'world/lib/move-in.js','world/lib/trial.js','world/lib/life-search.js',
     'world/compare.css', 'world/home.css', 'world/expedition.css',
     'world/lib/departure.js', 'world/lib/dossier.js', 'world/lib/essentials.js',
     'world/lib/expedition.js', 'world/lib/first-step.js', 'world/lib/flyin.js',
     'world/lib/life.js', 'world/lib/street-entry.js', 'world/lib/vista.js',
 )
 def reviewed_overlays(output):
+    for name in ('world/lib/spotlights.js','world/lib/short-film.js'):
+        check(allowed(name) and not (output/name).exists() and (HERE/name).is_file(), name)
+        (output/name).write_bytes((HERE/name).read_bytes())
     for name in REVIEWED_OVERLAYS:
         check(allowed(name) and (output/name).is_file() and (HERE/name).is_file(), name)
         (output/name).write_bytes((HERE/name).read_bytes())

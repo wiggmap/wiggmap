@@ -39,10 +39,10 @@ with sync_playwright() as pw:
     for lang,w,h,city in [('fr',1366,800,'kyoto'),('es',360,742,'rio-de-janeiro'),('en',768,1024,'lisbon')]:
         p.set_viewport_size(dict(width=w,height=h))
         open_globe('id='+city+'&lang='+lang)
-        p.wait_for_selector('.street-entry')
+        p.wait_for_selector('[data-atlas=street]')
         p.evaluate('document.fonts.ready')
         inspect(lang+' globe')
-        p.click('.street-entry')
+        p.click('[data-atlas=street]')
         # A selected city needs no secondary chooser to start the flight.
         p.wait_for_selector('#flyin[data-leg="0"][data-playing=false]')
         for k in (1,2,3):
@@ -56,7 +56,7 @@ with sync_playwright() as pw:
         p.locator('.fly-rail input').press('Home')
         p.wait_for_selector('#flyin[data-leg="0"]')
         p.click('[data-air=return]')
-        p.wait_for_selector('.street-entry')
+        p.wait_for_selector('[data-atlas=street]')
         assert not p.locator('#system').evaluate('el=>el.inert')
 
     p.set_viewport_size(dict(width=768,height=1024))
@@ -86,8 +86,8 @@ with sync_playwright() as pw:
         p.click('[data-air=skip]')
         p.wait_for_selector('#dossier #to-city-flight')
         assert 'id=kyoto' in p.url and 'view=place' in p.url and 'scene=' not in p.url
-        # The old illustrated walk still has its own explicit separate entry.
-        assert p.locator('#dossier [data-street=kyoto]').count()==1
+        # Keep historic URLs, without a game link on the guide.
+        assert p.locator('#dossier [data-street=kyoto]').count()==0
     assert not errors,errors
     print('Geographic flight, city landing, skip, direct and reduced-motion routes passed.')
     b.close()

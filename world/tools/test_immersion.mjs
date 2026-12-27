@@ -54,9 +54,9 @@ try {
   assert.deepEqual(events.pop(),['globe','lisbon',false,{pose:'flyin'},true])
   assert(skipLabel.includes('fiche'))
   const home=discover()
-  assert(home.indexOf('class="door-row"')<home.indexOf('class="home-simulations"'))
+  assert(home.includes('class="door-row story-row"'))
   assert(home.includes('data-open="lisbon"'))
-  assert(home.includes('Simulation interactive'))
+  assert(!home.includes('data-nav="living"'))
   console.log('PASS home ordering/option scope, flyin direct and multi-city routing, legacy illustrated route distinction')
 }finally{
   await rm(temporary,{recursive:true,force:true})

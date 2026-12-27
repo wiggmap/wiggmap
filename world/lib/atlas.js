@@ -1,3 +1,4 @@
+import {filmButton} from './short-film.js'
 // The planet and its place caption share a selection. The distribution
 // displays a country-level observation, never a proxy value for a city.
 import {$,t,icon,esc,names as n,db,cities,countries,parent,saved,mark,byValue,lang} from './catalog.js'
@@ -8,7 +9,7 @@ import {isReal,realityFlight,realCities} from './reality-cities.js'
 import {screenings,watch,library} from './voyage-status.js'
 import {quiet} from './wind.js'
 import {coverFor} from './guide-city.js'
-import {hasLiving,livingLabel} from './living-cities.js'
+import {spotlights} from './spotlights.js'
 import {reduce} from './planet.js'
 
 const previous=t('Lieu précédent','Previous place','Lugar anterior')
@@ -16,11 +17,10 @@ const next=t('Lieu suivant','Next place','Lugar siguiente')
 const overview=t('Explorer le monde','Explore the world','Explorar el mundo')
 const stop=t('Visite immersive','Immersive visit','Visita inmersiva')
 const choose=t('Choisir un pays','Choose a country','Elegir un país')
-const access=t('Entrer dans la ville','Enter the city','Entrar en la ciudad')
 const allCities=t('Voir les villes','View cities','Ver ciudades')
 const territory=t('Carte du pays','Country map','Mapa del país')
 const tips={
-  bangkok:t('Compose ta journée entre marché, trajet sur le fleuve et soirée en ville.','Shape a day around the market, a river crossing and an evening in town.','Planea tu día entre el mercado, el cruce del río y una noche en la ciudad.'),
+  bangkok:t('Des stands de Yaowarat aux bateaux du Chao Phraya.','From the stalls on Yaowarat to the boats on the Chao Phraya.','De los puestos de Yaowarat a los barcos del Chao Phraya.'),
   kyoto:t('Des façades en bois de Higashiyama aux rives de la Kamo.','From the timber façades of Higashiyama to the banks of the Kamo.','De las fachadas de madera de Higashiyama a las orillas del Kamo.'),
   'rio-de-janeiro':t('Quitte le sable d’Ipanema pour les rues du quartier.','Step off the sand at Ipanema and into the neighbourhood.','Deja atrás la arena de Ipanema y entra en las calles del barrio.')
 }
@@ -77,12 +77,12 @@ export function atlas({stage,earth,current,go,search,popup,repin,setLayer,metric
     jump(p)
   }
   const navigate=(type,p=place)=>{
-    if(type==='day')go('place',p.id,false,{scene:'living'})
+    if(type==='compare')go('compare',p.id)
     if(type==='street')go('globe',p.id,false,{pose:'flyin'})
     if(type==='read')go('place',p.id)
     if(type==='map')go('globe',p.id,false,{pose:p.parent?'region':'atlas'})
     if(type==='people')go('community',p.id)
-    if(type==='cities')search(selectPlace,{title:p.name,pool:[...p.children].sort((a,b)=>+hasStreet(b.id)-+hasStreet(a.id))})
+    if(type==='cities')search(city=>navigate('read',city),{title:p.name,pool:[...p.children].sort((a,b)=>+hasStreet(b.id)-+hasStreet(a.id))})
     if(type==='picker')search(p=>jump(p),{title:choose,pool:countries})
     if(type==='source')popup(signal[k],`<div class="stack">
       <h3>${esc(place.name)} · ${latest(place,k)==null?notRanked:label(k,latest(place,k))}</h3>
@@ -100,32 +100,27 @@ export function atlas({stage,earth,current,go,search,popup,repin,setLayer,metric
   }
   function visit(){
     const p=place,home=parent(p),possible=hasStreet(p.id)
-    const walk=p.children.find(c=>hasStreet(c.id))
-    const local=possible?p:walk
     const caption=mode==='photos'?t('Rues photographiées','Street photography','Calles fotografiadas'):possible?stop:p.parent?t('Carnet de ville','City guide','Guía de la ciudad'):n.country
-    const alive=hasLiving(p.id)
-    const primary=alive?['day',livingLabel,'sunrise',p]:local?['street',possible?access:t('Entrer à','Enter','Entrar en')+' '+esc(local.name),'navigation',local]:
-      p.children.length?['cities',allCities+' · '+p.children.length,'map-pin',p]:
-      ['read',n.open,'arrow-up-right',p]
-    const secondary=alive&&possible?['street',t('La rue','The street','La calle'),'navigation']:primary[0]==='read'?['map',p.parent?t('Relief','Terrain','Relieve'):territory,'mountain-snow']:
-      ['read',t('Le guide','Guide','La guía'),'book-open']
+    const primary=['read',p.zone?t('Voir la ville','City guide','Ver la ciudad'):t('Voir le pays','Country guide','Ver el país'),'arrow-up-right',p]
+    const secondary=p.zone?['street',t('Survol sur carte','Map flyover','Vuelo en mapa'),'navigation']:
+      p.children.length?['cities',allCities+' · '+p.children.length,'map-pin']:['map',territory,'mountain-snow']
     const detail=p.parent?`<button data-atlas="country">${esc(home.name)} ${icon('chevron-up',14)}</button>`:''
     const reality=mode==='photos'&&isReal(p.id)
     return `<div class="atlas-copy" aria-live="polite">
       <div class="atlas-kicker">${detail||`<span>${caption}</span>`}</div>
       <h1><button data-open="${p.id}" style="--letters:${nameSize(p)}">${esc(p.name)}${icon('arrow-up-right',25)}</button></h1>
-      ${reality?`<p>${esc(realCities[p.id].area)} · ${realCities[p.id].count} ${t('vues','views','vistas')}</p>`:tips[p.id]?`<p>${tips[p.id]}</p>`:''}
+      ${reality?`<p>${esc(realCities[p.id].area)} · ${realCities[p.id].count} ${t('vues','views','vistas')}</p>`:spotlights[p.id]?`<p>${esc(spotlights[p.id].title)}</p>`:tips[p.id]?`<p>${tips[p.id]}</p>`:''}
       </div>
       <div class="atlas-cta">
         ${reality?`<a class="cta" data-reality="${p.id}" href="${esc(realityFlight(p.id,lang))}">Reality 360°</a>`:''}
         <button class="${reality?'pill':'cta'}" data-atlas="${primary[0]}" data-dest="${primary[3].id}">${icon(primary[2],17)}${primary[1]}</button>
-        ${reality?'':`<button class="pill" data-atlas="${secondary[0]}">${icon(secondary[2],17)}${secondary[1]}</button>`}
+        ${reality?'':filmButton(p.id)||`<button class="pill" data-atlas="${secondary[0]}">${icon(secondary[2],17)}${secondary[1]}</button>`}
       </div>
       <div class="atlas-browse">
         ${marker('prev','chevron-left',previous)}
         ${marker('next','chevron-right',next)}
         ${mark(p)}
-        ${isReal(p.id)&&!reality?`<a class="text" data-reality="${p.id}" href="${esc(realityFlight(p.id,lang))}">${icon('eye',16)} ${t('Rues à 360°','360° streets','Calles en 360°')}</a>`:p.children.length&&local?`<button data-atlas="cities" class="text">${allCities} · ${p.children.length}</button>`:`<button data-atlas="people" class="text">${icon('users-round',16)} Connect</button>`}
+        ${isReal(p.id)&&!reality?`<a class="text" data-reality="${p.id}" href="${esc(realityFlight(p.id,lang))}">${icon('eye',16)} ${t('Rues à 360°','360° streets','Calles en 360°')}</a>`:`<button data-atlas="compare" class="text">${icon('scale',16)} ${n.compare}</button>`}
       </div>`
   }
   function discover(){
@@ -217,6 +212,7 @@ export function atlas({stage,earth,current,go,search,popup,repin,setLayer,metric
     e.stopPropagation()
     const p=db[button.dataset.open]
     if(canTravel(p.id))go('voyage',p.id,false,{via:'globe'},true)
+    else if(!k&&p.zone)navigate('read',p)
     else if(p===place)navigate('read')
     else jump(p)
   }

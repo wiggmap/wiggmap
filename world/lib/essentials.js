@@ -9,6 +9,7 @@ import {essentials as kyoto} from './kyoto-facts.js'
 import {essentials as rio} from './rio-facts.js'
 
 const verified={bangkok,kyoto,'rio-de-janeiro':rio}
+export const rentReference=p=>verified[p.id]?.rent
 const soon=t('Pas encore vérifié','Not verified yet','Aún sin verificar')
 const month=(m,style='long')=>new Intl.DateTimeFormat(lang,{month:style,timeZone:'UTC'}).format(Date.UTC(2020,m,1))
 const cite=s=>s?`<a href="${esc(s.href)}" target="_blank" rel="noopener noreferrer">${esc(s.name)}</a> · ${esc(s.when)}`:''
@@ -67,7 +68,7 @@ export function essentials(p){
   return `<section class="essentials" aria-labelledby="es-title" tabindex="-1"><h2 id="es-title">${t('Vivre ici, en chiffres','Living here, in figures','Vivir aquí, en cifras')}</h2>
     <div class="es-grid">${rent}${pay(p,known)}${prices(p)}${weather(p)}</div>
     <div class="es-next"><button class="cta" ${action}>${icon(glyph,19)}${line}</button>
-      <button class="pill" data-nav="community" data-id="${p.id}">${icon('messages-square',18)}${t('Demander à quelqu’un sur place','Ask someone who lives there','Preguntar a alguien de allí')}</button></div></section>`
+      <button class="pill" data-nav="community" data-id="${p.id}">${icon('messages-square',18)}${t('Préparer une question','Draft a question','Preparar una pregunta')}</button></div></section>`
 }
 export function difficulties(p){
   const hard=obstacles(p,verified[p.id])

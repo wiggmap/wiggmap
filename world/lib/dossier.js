@@ -2,14 +2,11 @@ import {$,$$,storiesTitle,names as n,t,lang,icon,esc,parent,field,fetchJSON,phot
 import {observations,thermal,bindThermal} from './facts.js'
 import {essentials,difficulties,bindEssentials} from './essentials.js'
 import {landing} from './landing.js'
-import {sets,hasStreet} from './street-places.js'
 import {vista,family} from './vista.js'
-import {localGuide,scout,placeQuestion} from './guide-city.js'
-import {intention} from './direction.js'
+import {localGuide,scout} from './guide-city.js'
 import {withDay} from './crossings.js'
 import {moveIn,arrivalTitle} from './move-in.js'
 import {evenings} from './after-work.js'
-import {studies,studioURL} from './cinema-catalog.js'
 import {isReal,realityURL,tracks} from './reality-cities.js'
 import {frames,frameURL} from './reality-journal.js'
 const chartLabels={
@@ -34,7 +31,7 @@ function metricsHTML(p,keys){
   }).join('')
 }
 
-const call=t('Ce qu’il faut vérifier sur place','What to check locally','Qué comprobar sobre el terreno')
+const call=t('Questions pratiques','Practical questions','Preguntas prácticas')
 const ask=t('Préparer ma question','Draft my question','Preparar mi pregunta')
 const archive=t('Archives','Archive','Archivo')
 const gaps=t('Les prix ci-dessous viennent des anciennes fiches. Leurs dates, définitions et sources varient. Ne les utilise pas pour bâtir ton budget.',
@@ -87,18 +84,11 @@ function questions(node,p,go,guide){
     selector.onchange()
   }
   choose(guide.angle)
-  localGuide(node,p,guide.angle,angle=>{
-    // Keep this guide in sync without changing the visitor’s global intention.
-    guide.angle=angle
-    $('#vista .verse').textContent=placeQuestion(p,angle)
-    for(const b of $$('[data-nav=reperage]',stageNode()))b.dataset.mode=angle==='visit'?'holiday':'move'
-    choose(angle)
-  })
 }
 const tabs={
-  overview:t('Ici','Here','Aquí'),
-  move:t('Installation','Moving in','Mudanza'),
-  data:t('Données','Data','Datos'),
+  overview:t('Guide','Guide','Guía'),
+  move:t('Budget','Budget','Presupuesto'),
+  data:t('Chiffres','Figures','Cifras'),
   read:t('Récit','Story','Relato'),
   cost:archive
 }
@@ -124,7 +114,7 @@ export function dossier({stage,current:p,go,popup,notify}){
     return ()=>{document.body.classList.remove('in-trial');dispose?.()}
   }
   let tab=scene==='move-in'?'move':'overview',stopEvening,stopEssentials
-  const eveningState={},guide={angle:intention()}
+  const eveningState={},guide={angle:'curious'}
   const near=parent(p).children.filter(k=>k!==p)
   const localFrames=isReal(p.id)?frames().filter(f=>tracks[f.track].city===p.id):[]
   const kept=localFrames.find(f=>f.track===params.get('walk')&&String(f.at)===params.get('at'))||localFrames[0]
@@ -132,6 +122,7 @@ export function dossier({stage,current:p,go,popup,notify}){
   const more=`<button class="text accent" data-read="${p.lead?p.id:parent(p).id}">${p.lead?n.read:n.guide}${icon('arrow-up-right',16)}</button>`
   stage.innerHTML=`<article id="dossier">
     <header id="vista" tabindex="-1"></header>
+    ${p.zone?`<section class="local-guidebook city-lead" tabindex="-1"></section>`:''}
     ${essentials(p)}
     <section class="atlas-spread" data-atlas="${family(p)}" tabindex="-1">
       <div class="atlas-intro"><header id="atlas-head"></header>
@@ -145,24 +136,11 @@ export function dossier({stage,current:p,go,popup,notify}){
         <div class="atlas-gates">
         ${isReal(p.id)?`<a class="pill" data-reality="${p.id}" href="${esc(realityURL(p.id,lang))}">${icon('images',17)} ${t('Voir la vraie rue','See the real street','Ver la calle real')}</a>`:''}
         ${kept?`<a class="text frame-return" href="${esc(frameURL(kept))}">${icon('bookmark-check',17)}${t('Retrouver ma vue','Return to my view','Volver a mi vista')} · ${esc(tracks[kept.track].area)}</a>`:''}
-         ${p.zone?`<button class="pill" data-nav="reperage" data-id="${p.id}">${icon('map-pinned',17)} ${scout}</button>`:''}
-         ${hasStreet(p.id)?`<button class="pill street-entry" data-street="${p.id}">${icon('navigation',17)} ${t('Promenade illustrée','Illustrated walk','Paseo ilustrado')} · ${sets[p.id].name}</button>`:''}
-        <div id="atlas-day"></div>
+         ${p.zone?`<button class="pill" data-nav="reperage" data-id="${p.id}">${icon('map-pinned',17)} ${t('Quartier, trajets et dépenses','Neighbourhood, travel and costs','Barrio, trayectos y gastos')}</button>`:''}
         </div></div>
     </section></article>`
   $('.atlas-spread').append($('#system'))
-  if(p.zone&&!hasStreet(p.id)){
-    const gates=$('.atlas-gates',stage)
-    studies().then(items=>{
-      const row=items.find(n=>n.id===p.id)
-      if(!row||!gates?.isConnected)return
-      const visit=document.createElement('a')
-      visit.className='pill street-entry'
-      visit.href=studioURL(row.id,lang)
-      visit.innerHTML=icon('navigation',17)+esc(t('Balade 3D','3D walk','Paseo 3D')+' · '+row.title[lang])
-      gates.prepend(visit)
-    })
-  }
+  if(p.zone)localGuide(stage,p,guide.angle)
   // Preserve the selected date for both the regional map and city strip.
   $('.atlas-spread').onclick=e=>{
     const city=e.target.closest('button[data-open]')
@@ -202,8 +180,8 @@ export function dossier({stage,current:p,go,popup,notify}){
       const cities=near.length?`<h3>${n.cities} · ${esc(parent(p).name)}</h3><p id="city-evening" class="small"></p><div class="city-row">${near.map(k=>`<button data-open="${k.id}">${photo(k)}${esc(k.name)}<small data-light="${k.id}"></small></button>`).join('')}</div>`:''
       const national=`${observations(p)}<button class="text" id="see-data">${n.source} →</button>`
       node.innerHTML=`${difficulties(p)}
-        <h3 id="visit-here">${t('Y être','Be there','Estar allí')}</h3>
-        ${p.zone?'<section class="local-guidebook"></section>':cities||national}
+        <h3 id="visit-here">${p.zone?t('Préparer une visite','Plan a visit','Preparar una visita'):t('Découvrir le pays','Explore the country','Descubrir el país')}</h3>
+        ${p.zone?'':cities||national}
         <div class="local-questions"><label for="local-topic">${call}</label>
           <select id="local-topic">${Object.entries(topics).map(([k,[v]])=>`<option value="${k}">${v}</option>`).join('')}</select>
           <div class="local-check"></div></div>

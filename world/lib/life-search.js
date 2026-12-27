@@ -3,7 +3,6 @@ import {profiles,plan} from './plan.js'
 import {money,language,signal} from './facts.js'
 import {readLife,queryIssue} from './life-query.js'
 import {tellIncome} from './my-life.js'
-import {hasLiving} from './living-cities.js'
 
 const samples=[
   [t('Mer et télétravail','Coastal remote work','Teletrabajo y mar'),t('Je télétravaille au bord de la mer, je parle espagnol.','Remote work near the sea, I speak Spanish.','Teletrabajo cerca del mar, hablo español.')],
@@ -133,8 +132,7 @@ export function attachSearch({s,criterion,labels,purposes,sync,adjust,relativeOp
     const p=db[result.destination],who=esc(p.name)
     report.innerHTML=`<section class="match-clarify match-arrive"><h2>${t(`Tu sais déjà où : ${who}.`,`You already know where: ${who}.`,`Ya sabes dónde: ${who}.`)}</h2>
       <p>${result.income?esc(incomeLabel(result.income))+'. ':result.edits.max?t('Budget','Budget','Presupuesto')+' · '+money(result.edits.max,plan.currency)+' '+every.month+'. ':''}${t('Regarde ce que ta vie y donnerait, ou compare avec des villes proches de tes envies.','See what your life there would look like, or compare it with other cities.','Mira cómo sería tu vida allí o compárala con otras ciudades.')}</p>
-      <div class="wrap">${hasLiving(p.id)?`<button class="cta" data-nav="living" data-id="${p.id}">${t('Vivre un mardi à','Live a Tuesday in','Vivir un martes en')} ${who} ${icon('arrow-right',17)}</button>`:''}
-        <button class="${hasLiving(p.id)?'pill':'cta'}" data-open="${p.id}">${t('Voir ce que ça coûte','See what it costs','Ver cuánto cuesta')}</button>
+      <div class="wrap"><button class="cta" data-open="${p.id}">${t('Voir ce que ça coûte','See what it costs','Ver cuánto cuesta')}</button>
         <button class="pill" data-nav="compare" data-id="${p.id}">${t('Comparer','Compare','Comparar')}</button></div>
       <div class="wrap"><small>${t('Ou cherche une ville qui a…','Or look for a city with…','O busca una ciudad con…')}</small>${Object.entries(wishes).map(([k,name])=>`<button class="chip" data-clarify="${k}">${name}</button>`).join('')}</div>
       <button id="undo-query" class="text">${reset}</button></section>`

@@ -1,4 +1,3 @@
-import {covers} from './living-cities.js'
 import {$,t,icon,esc,kind,photo,parent,db,saved,cities,places,normalize,names as n} from './catalog.js'
 import {tracks} from './reality-cities.js'
 import {visits,readVisit} from './reperage.js'
@@ -32,19 +31,14 @@ export function discover(){
     <header><h2>${t('Découvrir les <em>villes.</em>','Explore the <em>cities.</em>','Descubre las <em>ciudades.</em>')}</h2>
       <button class="text" data-action="find">${t('Toutes les villes et tous les pays','All cities and countries','Todas las ciudades y países')} ${icon('arrow-right',18)}</button></header>
     <div class="door-row">${shown.map(id=>`<button data-open="${id}">${photo(db[id])}<span><b>${cityName(id)}</b>${esc(parent(db[id]).name)}</span></button>`).join('')}</div>
-    <header class="simulation-heading"><div><h2>${t('Essayer le quotidien','Try daily life','Prueba la vida cotidiana')}</h2><p>${t('Des scénarios illustrés pour faire des choix et explorer leurs conséquences.','Illustrated scenarios to explore the consequences of your choices.','Escenarios ilustrados para explorar las consecuencias de tus decisiones.')}</p></div></header>
-    <div class="home-simulations">
-    <button class="feature" data-nav="living" data-id="bangkok">
-      <img src="./media/cinema/bangkok-night.webp" alt="" loading="lazy" decoding="async">
-      <span class="feature-text"><small>${t('Simulation interactive','Interactive simulation','Simulación interactiva')}</small>
-        <strong>${t('Un mardi <em>à Bangkok.</em>','A Tuesday <em>in Bangkok.</em>','Un martes <em>en Bangkok.</em>')}</strong>
-        <span>${t('Choisis où tu habites, ce que tu manges, qui tu retrouves le soir. À la fin, tu sais ce que cette vie coûte, et ce qui peut coincer.','Choose where you live, what you eat, who you meet at night. By the end you know what this life costs, and what could get in the way.','Elige dónde vives, qué comes y a quién ves por la noche. Al final sabrás cuánto cuesta esa vida y qué puede complicarla.')}</span>
-        <b>${t('Essayer le scénario','Try the scenario','Probar el escenario')} ${icon('arrow-right',19)}</b></span>
-      <small class="feature-ai">${t('Illustration IA','AI illustration','Ilustración IA')}</small></button>
-    <div class="tuesdays">${Object.entries(covers).filter(([id])=>id!=='bangkok').slice(-2).map(([id,image])=>`<button data-nav="living" data-id="${id}"><img src="./media/cinema/${image}.webp" alt="" loading="lazy" decoding="async"><span><small>${t('Simuler une journée à','Simulate a day in','Simular un día en')}</small><b>${cityName(id)}</b></span><i>${t('Illustration IA','AI illustration','Ilustración IA')}</i></button>`).join('')}</div>
-    </div>
-    <div class="ask-line"><p>${t('Une question que personne ne t’a encore éclaircie ?','A question no one has cleared up for you yet?','¿Una duda que nadie te ha resuelto todavía?')}</p>
-      <button class="pill" data-nav="community">${icon('messages-square',18)}${t('Demander à quelqu’un sur place','Ask someone who lives there','Preguntar a alguien de allí')}</button></div>
+    <header><h2>${t('Les <em>chroniques.</em>','City <em>stories.</em>','Las <em>crónicas.</em>')}</h2>
+      <button class="text" data-nav="stories">${t('Toutes les chroniques','All stories','Todas las crónicas')} ${icon('arrow-right',18)}</button></header>
+    <div class="door-row story-row">${[
+      ['kyoto',t('La pagode ou le sanctuaire de Yasaka ?','Yasaka, the pagoda or the shrine?','¿La pagoda o el santuario de Yasaka?')],
+      ['bangkok',t('Deux bateaux, un même quai','Two boats, one pier','Dos barcos, un mismo muelle')],
+      ['rio-de-janeiro',t('La bonne sortie pour Ipanema','The right exit for Ipanema','La salida hacia Ipanema')],
+      ['lisbon',t('Une soirée au Bairro Alto','An evening in Bairro Alto','Una noche en Bairro Alto')]
+    ].map(([id,title])=>`<button data-read="${id}">${photo(db[id])}<span>${cityName(id)}<b>${title}</b></span></button>`).join('')}</div>
   </section>`
 }
 
@@ -80,7 +74,7 @@ export function invite({go,search,match}){
     const more=()=>search(null,{term:input.value.trim(),photos:street})
     if(street)rows.push(['map','Reality 360°',t('Rues','Streets','Calles'),more])
     if(term)rows.push(['sparkles',tryWords,'',()=>match(input.value.trim())])
-    if(!street)rows.push(['search',term?t('Chercher aussi dans les rues','Include streets in search','Buscar también en las calles'):t('Tous les lieux','All places','Todos los lugares'),'',more])
+    if(!street)rows.push(['search',term?t('Voir tous les résultats','See all results','Ver todos los resultados'):t('Tous les lieux','All places','Todos los lugares'),'',more])
     list.hidden=false
     input.ariaExpanded='true'
     list.innerHTML=rows.map(([glyph,label,sub],i)=>`<div role="option" id="waypoint-${i}">${icon(glyph,17)} <b>${esc(label)}</b> <span>${esc(sub)}</span>${icon('arrow-up-right',16)}</div>`).join('')

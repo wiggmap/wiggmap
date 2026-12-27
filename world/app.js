@@ -1,3 +1,4 @@
+import {showFilm} from './lib/short-film.js'
 import {screenings,filmLink,series} from './lib/voyage-status.js'
 import {frames,photoJournal} from './lib/reality-journal.js'
 import {intention} from './lib/direction.js'
@@ -180,22 +181,15 @@ function loadDay(){
 }
 function menu(){
   const pages=[
-    [t('Trouver','Find','Encontrar'),[
-      ['match','sparkles','WiggMatch',t('Décrire ma vie, trouver ma ville','Describe my life, find my city','Describir mi vida, encontrar mi ciudad')],
-      ['globe','earth',n.globe,t('Explorer sans plan','Explore without a plan','Explorar sin plan')],
-      ['compare','scale',t('Comparer','Compare','Comparar'),t('Deux ou trois villes, mon budget','Two or three cities, my budget','Dos o tres ciudades, mi presupuesto')]
+    [t('Découvrir','Discover','Descubrir'),[
+      ['destinations','search',t('Villes et pays','Cities and countries','Ciudades y países'),t('Ouvrir une fiche','Open a guide','Abrir una guía')],
+      ['stories','book-open',storiesTitle,t('Récits de villes et guides','City stories and guides','Crónicas y guías')],
+      ['globe','earth',n.globe,t('Choisir un lieu sur la carte','Pick a place on the map','Elegir un lugar en el mapa')]
     ]],
-    [t('Ressentir','Experience','Sentir'),[
-      ['living','sunrise',t('Un mardi ailleurs','A Tuesday elsewhere','Un martes en otro lugar'),t('Vivre une journée et faire ses choix','Live a day, make the choices','Vivir un día y decidir')],
-      ['morning','coffee',t('Un matin à Kyoto','A morning in Kyoto','Una mañana en Kioto'),t('Un café, un voisin, une rue','A coffee, a neighbour, a street','Un café, un vecino, una calle')],
-      ['cinema','images',t('Marcher dans les rues','Walk the streets','Pasear por las calles'),t('Kyoto et Rio, en 3D ou à 360°','Kyoto and Rio, in 3D or 360°','Kioto y Río, en 3D o 360°')],
-      ['stories','book-open',storiesTitle,t('Les villes par le récit','Cities through stories','Ciudades y relatos')],
-      ['game','gamepad-2',t('Jouer','Play','Jugar'),n.day]
-    ]],
-    [t('Avancer','Move forward','Avanzar'),[
-      ['reperage','map-pinned',t('Mon repérage','My scouting trip','Mi visita'),t('Tester une ville en trois étapes','Try a city in three steps','Probar una ciudad en tres pasos')],
-      ['community','messages-square',t('Demander à quelqu’un sur place','Ask someone who lives there','Preguntar a alguien de allí'),t('Une question pour la ville','A question for the city','Una pregunta para la ciudad')],
-      ['saved','bookmark',t('Mon monde','My world','Mi mundo'),t('Mes villes et mes notes','My cities and notes','Mis ciudades y notas')]
+    [t('Préparer un départ','Plan a move','Preparar la mudanza'),[
+      ['arrival','house',t('Budget d’installation','Moving budget','Presupuesto inicial'),t('Calculer la somme à prévoir avant la première paie','Work out how much to bring before payday','Calcular cuánto llevar antes del primer sueldo')],
+      ['reperage','map-pinned',t('Préparer une visite','Plan a visit','Preparar una visita'),t('Quartier, dépenses et rencontres','Neighbourhood, costs and people','Barrio, gastos y contactos')],
+      ['saved','bookmark',t('Mes favoris et mes notes','Saved places and notes','Favoritos y notas'),t('Sur cet appareil','On this device','En este dispositivo')]
     ]]
   ]
   popup('WiggMap',`<div class="page-menu departure-menu">${pages.map(([section,items])=>`
@@ -206,7 +200,7 @@ function menu(){
 }
 function heading(){
   const sections={globe:n.home,match:'WiggMatch',compare:t('Comparer','Compare','Comparar'),connect:t('Échanger','Connect','Conectar')}
-  const myWorld=t('Mon monde','My world','Mi mundo')
+  const myWorld=t('Mon carnet','My notebook','Mi cuaderno')
   head.innerHTML=`<button class="brand" data-nav="home"><img src="media/brand.svg" alt="">WiggMap</button>
     <nav aria-label="WiggMap">${[['globe','compass'],['match','sparkles'],['compare','scale'],['connect','users-round']].map(([key,glyph])=>{
       const active=key===view||key==='connect'&&view==='community'||key==='globe'&&['place','home'].includes(view)
@@ -576,6 +570,15 @@ document.addEventListener('click',e=>{
   const el=e.target.closest('button')
   if(!el||el.disabled)return
   const {nav,action,open,id,lang:locale}=el.dataset
+  if(el.dataset.shortFilm){showFilm(db[el.dataset.shortFilm],popup);return}
+  if(nav==='destinations'){search();return}
+  if(nav==='arrival'){
+    const city=view==='globe'?endExpedition?.atlas?.here():current
+    const start=p=>go('place',p.id,false,{scene:'move-in'})
+    if(city?.zone&&['globe','place','reperage'].includes(view))start(city)
+    else search(start,{pool:cities,title:t('Pour quelle ville ?','Which city?','¿Para qué ciudad?')})
+    return
+  }
   if(el.hasAttribute('data-today')){go('place','kyoto',false,{scene:'today'});return}
   if(el.dataset.street){
     go('place',el.dataset.street,false,{scene:'street',...(el.dataset.stop?{at:el.dataset.stop}:{})});return
@@ -652,7 +655,7 @@ document.addEventListener('click',e=>{
   }
   if(nav){
     const focus=front&&!document.body.classList.contains('below-hero')?db[front.scene()]:
-      view==='day'?db[new URL(location.href).searchParams.get('id')]:current
+      view==='day'?db[new URL(location.href).searchParams.get('id')]:view==='globe'?endExpedition?.atlas?.here()||current:current
     // A landing illustration does not imply the visitor has picked its city.
     const contextual=['day','community','connect','compare','globe']
     const inherit=contextual.includes(nav)&&(!front||!['community','connect','compare'].includes(nav))
@@ -756,7 +759,7 @@ function globe(){
     const key=pose.slice(5)
     filter=[...mapped,'minimum','travel','food','fun','health','school'].includes(key)?key:''
   }
-  stage.innerHTML=`<div class="mapbar flex">${button('exit','arrow-left',n.back)}<button class="pill" data-action="find" aria-label="${n.search}">${icon('search')}${n.search}</button><button class="pill" data-action="layers">${icon('layers')}<span>${n.layers}</span></button></div>
+  stage.innerHTML=`<div class="mapbar flex">${button('exit','arrow-left',n.back)}<button class="pill" data-action="find" aria-label="${n.search}">${icon('search')}${n.search}</button><button class="pill" data-action="layers">${icon('layers')}<span>${t('Cartes','Maps','Mapas')}</span></button></div>
     <div id="legend"></div><button hidden id="approach" class="cta flight"></button>
     ${flight.length?`<button class="flight pill" id="pairing">${esc(current.name)}${icon('move-right')}${esc(target.name)} · ${fmt(distance(current,target))} km</button>`:''}
     <div class="mapfoot">${filmLink(screenings.includes(current?.id)?current.id:screenings[0])}<div class="flex"><button data-action="about" class="text">${icon('info',16)}${n.source}</button><small id="coords"></small></div>

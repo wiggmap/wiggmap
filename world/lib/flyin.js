@@ -13,7 +13,7 @@ const chapters=[
   [.49,.595,t('Ville','City','Ciudad')],
   [.715,.92,t('Horizon','Horizon','Horizonte')]
 ]
-const duration=7800
+const duration=5400
 const play=t('Lire la descente','Play descent','Reproducir descenso')
 const pause=t('Mettre en pause','Pause','Pausar')
 const next=t('Étape suivante','Next step','Siguiente paso')
@@ -216,7 +216,7 @@ export async function flyin({scene,current:p,earth,enter,reality=false}){
     const elapsed=now-prev
     if(elapsed>=timing){
       prev=now
-      draw(progress+Math.min(elapsed,160)/(reality?6500:duration),false,now)
+      draw(progress+Math.min(elapsed,1100)/(reality?6500:duration),false,now)
       if(progress>=1){stop();enter();return}
     }
     frame=requestAnimationFrame(tick)

@@ -1,3 +1,4 @@
+import {rentReference} from './essentials.js'
 import {$,$$,t,esc,icon,names as n} from './catalog.js'
 import {money} from './facts.js'
 import {plan,budget,spending,int} from './plan.js'
@@ -6,7 +7,7 @@ import {trialFor,estimateTrial,trialUnits} from './trial-model.js'
 
 // Drafts last only for this open document. Never persist financial data.
 const drafts=new Map()
-export const arrivalTitle=t('Tes 60 premiers jours','Your first 60 days','Tus primeros 60 días')
+export const arrivalTitle=t('Budget d’installation','Moving budget','Presupuesto inicial')
 const first=t('Jour du premier revenu','First payday','Día del primer cobro')
 const start=t('Réserve au départ','Starting cash','Reserva inicial')
 const keys={
@@ -14,7 +15,7 @@ const keys={
   move:t('Installation et voyage','Moving and travel','Mudanza y viaje'),
   deposit:t('Dépôt de garantie','Security deposit','Fianza'),
   rent:t('Loyer sur 30 jours','Rent for 30 days','Alquiler por 30 días'),
-  living:t('Autres frais sur 30 jours','Other costs for 30 days','Otros gastos por 30 días'),
+  living:t('Dépenses hors loyer sur 30 jours','Other living costs for 30 days','Gastos sin alquiler en 30 días'),
   income:t('Revenu net tous les 30 jours','Net pay every 30 days','Ingresos netos cada 30 días')
 }
 const repay=t('Le dépôt reste immobilisé.','The deposit stays locked up.','La fianza queda inmovilizada.')
@@ -30,7 +31,10 @@ const details=t('Règles de calcul','How it works','Cómo se calcula')
 const rules=t('Les frais de départ et la caution sont déduits le jour 1. Le loyer est versé les jours 1 et 31. Les autres dépenses sont réparties sur chaque période de 30 jours. Chaque jour, tout est payé avant de recevoir les revenus. Les variations de prix, de change, les intérêts et les délais bancaires sont exclus.',
  'Moving expenses and deposit are taken on day 1. Rent falls due on days 1 and 31. Other costs are spread across each 30-day period. Each day all costs are paid before income arrives. Price and exchange rate changes, interest and bank delays are excluded.',
  'Los gastos de instalación y la fianza se pagan el día 1. El alquiler se paga los días 1 y 31. Los demás gastos se reparten en periodos de 30 días. Cada día se paga todo antes de cobrar. Se excluyen cambios de precios o divisas, intereses y plazos bancarios.')
-const intro=t('Et si le premier salaire arrivait après le deuxième loyer ?','What if your second rent payment came before your first paycheck?','¿Y si el primer sueldo llegara después del segundo alquiler?')
+const intro=t('Combien prévoir avant le premier salaire ?','How much will you need before payday?','¿Cuánto necesitas antes del primer sueldo?')
+const setup=t('Commence par le loyer et les dépenses courantes. Si tu es payé le 31ᵉ jour, deux loyers seront déjà passés dans cette simulation.',
+  'Start with rent and living expenses. If payday is day 31, this simulation counts two rent payments before you get paid.',
+  'Empieza por el alquiler y los gastos habituales. Si cobras el día 31, la simulación ya cuenta dos alquileres.')
 const reset=t('Effacer les montants','Clear amounts','Borrar importes')
 const take=t('Reprendre mon budget WiggLife','Use my WiggLife budget','Usar mi presupuesto WiggLife')
 const safe=t('Réserve suffisante pour ces hypothèses.','The reserve covers this scenario.','La reserva cubre este escenario.')
@@ -42,12 +46,17 @@ const prior=t('Avant encaissement','Before pay arrives','Antes de cobrar')
 const paid=t('Entrée','In','Entrada')
 const cost=t('Sortie','Out','Salida')
 const zero=t('Ligne zéro','Zero balance','Saldo cero')
-const prompt=t('À confirmer auprès du bailleur','Ask the landlord','Preguntar al propietario')
+const prompt=t('Préparer mes questions sur le bail','Prepare questions about the lease','Preparar preguntas sobre el contrato')
 const notes=t('Tes propres hypothèses dans une seule devise. Elles restent en mémoire jusqu’au rechargement. Changer de devise conserve les chiffres sans conversion.',
  'Use your own figures in one currency. They stay in memory until reload. Switching currency does not convert your entries.',
  'Tus hipótesis en una sola divisa. Se guardan en memoria hasta recargar. Cambiar la divisa conserva los importes sin convertirlos.')
-const advanced=t('Vérifier mon budget complet','Check my full budget','Revisar mi presupuesto completo')
-const oneWay=t('WiggLife reprend ses propres hypothèses, sans ces modifications.','WiggLife keeps its own inputs independently of these changes.','WiggLife conserva sus importes independientemente de estos cambios.')
+const summary=t('Ajouter la caution et les frais de départ','Add deposit and moving costs','Añadir fianza y gastos de mudanza')
+const timeline=t('Vérifier mon solde sur 60 jours','Check my balance over 60 days','Ver mi saldo durante 60 días')
+const until=t('À avancer avant la première paie','Due before payday','Total antes del primer cobro')
+export function subtotal({rent,living,move,deposit,first}){
+  if(![rent,living].every(v=>Number.isSafeInteger(v)&&v>=0)||!Number.isInteger(first)||first<1||first>60)return null
+  return rent*(first>30?2:1)+Math.round(first*living/30)+(move??0)+(deposit??0)
+}
 const empty=()=>({unit:plan.currency,first:30})
 export function moveIn(node,p,go){
   let draft=drafts.get(p.id)||empty()
@@ -59,20 +68,25 @@ export function moveIn(node,p,go){
   const supplied=k=>int(plan.changes[p.id]?.[k])||int(plan[k])
   const canCopyCosts=!b.missing.length&&spending.every(supplied)
   const carries=['cash','move','rent'].some(supplied)||b.incomeKnown||canCopyCosts
-  const form=Object.entries(keys).map(([k,v])=>`<label>${v}<input type="number" step=".01" min="0" max="99999999.99" inputmode="decimal" autocomplete="off" placeholder="—" data-arrival="${k}"></label>`).join('')
+  const form=(...fields)=>`<div class="arrival-fields">${fields.map(k=>`<label>${keys[k]}<input type="number" step=".01" min="0" max="99999999.99" inputmode="decimal" autocomplete="off" placeholder="—" data-arrival="${k}"></label>`).join('')}</div>`
+  const rent=rentReference(p)
   node.innerHTML=`<section class="arrival">
     <div class="eyebrow">${arrivalTitle} · ${esc(p.name)}</div>
-    <h3>${intro}</h3>
+    <h3>${intro}</h3><p>${setup}</p>
+    ${rent?`<div class="arrival-ref"><b>${esc(p.name)} · ${esc(rent.big)}</b><p>${esc(rent.sub)}</p><a target="_blank" rel="noopener noreferrer" href="${esc(rent.source.href)}">${esc(rent.source.name)} ↗</a> · ${esc(rent.source.when)}</div>`:''}
     <div class="spread wrap"><select id="arrival-unit" aria-label="${n.budget}">${trialUnits.map(k=>`<option>${k}</option>`).join('')}</select>
     ${carries?`<button id="arrival-fill" class="text">${icon('arrow-down',15)}${take}</button>`:''}
     <button id="arrival-reset" class="text">${reset}</button></div>
     ${useLease?`<button id="trial-lease" class="text">${icon('key-round',15)}${reuse} · ${visit.unit}</button>
       <p id="lease-mismatch" class="small" hidden>${mismatch}</p>`:''}
     <p id="arrival-hint" class="small" hidden>${copied}</p>
-    <div class="arrival-fields">${form}</div>
-    <p class="small">${notes}</p>
+    ${form('rent','living')}
+    <details id="extras"><summary>${summary}</summary>${form('move','deposit')}</details>
     <div id="pay-window"><label for="arrival-first">${first}<output></output></label>
     <input type="range" min="1" max="60" id="arrival-first"></div>
+    <div id="advance" role="status"></div>
+    <p class="small">${notes}</p>
+    <details id="full-plan"><summary>${timeline}</summary>${form('cash','income')}
     <div id="arrival-msg" role="status"></div>
     <div id="bank" hidden>
       <div id="balances"></div>
@@ -81,10 +95,9 @@ export function moveIn(node,p,go){
       <div class="spread ends"><span>${label} 1</span><span>${zero} · · ·</span><span>${label} 60</span></div>
       <div id="payday"></div>
     </div>
+    </details>
     <details><summary>${details}</summary><p>${rules} ${repay}</p></details>
-    <div class="spread wrap"><button class="text" id="ask-rent">${icon('users-round',16)}${prompt}</button>
-    <button class="text accent" data-nav="compare">${advanced} ${icon('arrow-right',16)}</button></div>
-    <p class="small">${oneWay}</p>
+    <button class="text" id="ask-rent">${icon('users-round',16)}${prompt}</button>
   </section>`
   const currency=$('#arrival-unit'),firstDay=$('#arrival-first')
   const rows=$$('[data-arrival]',node)
@@ -105,6 +118,15 @@ export function moveIn(node,p,go){
       draft[k]=input.value
       values[k]=input.validity.valid&&input.value!==''?Math.round(input.valueAsNumber*100):null
     }
+    const quick=$('#advance',node)
+    const result=subtotal({...values,first:draft.first})
+    const absent=['move','deposit'].filter(k=>values[k]===null).map(k=>keys[k].toLowerCase())
+    const excluded=absent.length?t('Hors ','Excludes ','Sin ')+absent.join(', '):''
+    const rents=draft.first>30?t('2 loyers','2 rents','2 alquileres'):t('1 loyer','1 rent','1 alquiler')
+    const invalidQuick=rows.some(i=>!['cash','income'].includes(i.dataset.arrival)&&!i.validity.valid)
+    if(invalidQuick)quick.textContent=invalid
+    else if(result==null)quick.textContent=t('Renseigne le loyer et les dépenses courantes pour voir le total.','Enter rent and living expenses to see the total.','Indica el alquiler y los gastos habituales para ver el total.')
+    else quick.innerHTML=`<span>${until}</span><b>${amount(result)}</b><small>${rents} · ${label} ${draft.first}${excluded?' · '+esc(excluded):''}</small>`
     const model=simulate({...values,first:draft.first})
     bank.hidden=!model
     if(!model){msg.textContent=rows.some(i=>!i.validity.valid)?invalid:missing;return}
@@ -140,6 +162,8 @@ export function moveIn(node,p,go){
     $('#arrival-hint').hidden=!draft.imported
     currency.value=draft.unit
     firstDay.value=draft.first
+    if(int(draft.move)||int(draft.deposit))$('#extras').open=true
+    if(int(draft.cash)||int(draft.income))$('#full-plan').open=true
     for(const r of rows)r.value=draft[r.dataset.arrival]??''
     read()
   }

@@ -201,7 +201,7 @@ function surfaceGate({stage,earth,current,target,search,popup,go,share,here}){
   near.title=t('Du pays au panorama à 360°','From country to 360° panorama','Del país al panorama de 360°')
   near.setAttribute('aria-label',near.title)
   $('.mapbar',stage).append(near)
-  if(!active)streetEntry($('.mapbar',stage),current,popup,go,true)
+  if(!active&&pair)streetEntry($('.mapbar',stage),target||current,popup,go,true)
   const previous=earth.actions.draw
   let timer,close,stopped=false
   const destination=()=>{

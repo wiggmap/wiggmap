@@ -1,3 +1,4 @@
+import {spotlights} from './spotlights.js'
 import { $, t, lang, icon, esc, fetchJSON } from './catalog.js'
 import { climate, numeric, citation } from './facts.js'
 
@@ -17,13 +18,7 @@ const openings={
   'new-york':['new-york-deli','new-york-map','new-york-ferry'],
   'rio-de-janeiro':['rio-wall','rio-sunday','rio-metro']
 }
-const tours=['paris','lyon']
-const angles={
-  curious:t('Par curiosité','Just curious','Por curiosidad'),
-  visit:t('En vacances','On holiday','De vacaciones'),
-  move:t('Pour m’installer','Moving here','Para instalarme')
-}
-export const scout=t('Séjour de repérage','Scouting trip','Viaje de exploración')
+export const scout=t('Préparer une visite','Plan a visit','Preparar una visita')
 // A question on the cover opens directly onto a sourced observation below.
 const position={curious:0,visit:1,move:2}
 const prompts={
@@ -47,39 +42,22 @@ const prompts={
     t('Où se retrouver à Urca en fin de journée ?','Where would you meet friends in Urca at dusk?','¿Dónde quedar con amigos en Urca al atardecer?'),
     t('Le dimanche, comment longer Ipanema à vélo ?','How would you cycle along Ipanema on a Sunday?','¿Cómo recorrer Ipanema en bici un domingo?'),
     t('Quelle sortie de métro pour rentrer chez toi ?','Which subway exit takes you home?','¿Qué salida del metro te lleva a casa?')],
-  paris:[
-    t('Où entendrais-tu jouer sous les arcades ?','Where might you hear music under the arches?','¿Dónde podrías oír música bajo los soportales?'),
-    t('Une pause au square, place des Vosges ?','A break in the garden at Place des Vosges?','¿Un descanso en el jardín de la plaza de los Vosgos?'),
-    t('Trois stations ou un long retour en RER ?','Three stops or a long ride home on the RER?','¿Tres paradas o un largo regreso en RER?')],
-  lyon:[
-    t('Quel roi a pris la place d’un autre ?','Which king took another’s place?','¿Qué rey ocupó el lugar de otro?'),
-    t('Où s’arrêter à l’ombre près des Terreaux ?','Where could you find shade near Place des Terreaux?','¿Dónde descansar a la sombra cerca de Les Terreaux?'),
-    t('Un aller-retour en métro avec un seul ticket ?','A round trip on a single metro ticket?','¿Ida y vuelta en metro con un solo billete?')]
 }
 export function placeQuestion(p,intent,verse){
-  return prompts[p.id]?.[position[intent]]||{
-    curious:verse||t('Qu’est-ce qui te ferait rester un jour de plus ?','What would make you stay one more day?','¿Qué te haría quedarte un día más?'),
-    visit:t('Où poser tes valises pour tout faire à pied ?','Where could you stay and walk everywhere?','¿Dónde alojarte para ir a pie a todas partes?'),
-    move:t('À quoi ressemblerait un mardi ordinaire ici ?','What would an ordinary Tuesday look like here?','¿Cómo sería aquí un martes cualquiera?')
-  }[intent]
+  return spotlights[p.id]?.title||prompts[p.id]?.[position[intent]]||verse||''
 }
 
 let fieldNotes
-async function stories(id){
-  if(tours.includes(id)){
-    const notes=await fetchJSON('./references/tracks/'+id+'.json')
-    return ['culture','daily','transit'].map(kind=>{
-      const note=notes.find(x=>x.kind===kind)
-      return note&&{...note,source:{name:note.source,url:note.url,consulted:note.checked}}
-    })
-  }
+export async function localStops(id){
+  if(Object.hasOwn(spotlights,id))return [spotlights[id]]
   if(!Object.hasOwn(openings,id))return []
   if(!fieldNotes)fieldNotes=fetchJSON('./references/local-life.json').catch(error=>{
     fieldNotes=null
     throw error
   })
-  const notes=(await fieldNotes)[id]
-  return openings[id].map(key=>notes.find(note=>note.id===key))
+  const notes=(await fieldNotes)[id]||[]
+  return notes.filter(n=>n?.title?.[lang]&&n.text?.[lang]&&n.source?.name&&/^https:\/\//.test(n.source.url)&&n.source.consulted)
+    .map(n=>({id:n.id,title:n.title[lang],text:n.text[lang],source:n.source}))
 }
 
 function climateLead(p){
@@ -97,32 +75,21 @@ function climateLead(p){
 }
 
 const consulted=t('Consulté le','Accessed','Consultado el')
-export async function localGuide(node,p,angle,onAngle){
+export async function localGuide(node,p,angle){
   const host=$('.local-guidebook',node)
   if(!p.zone||!host)return
-  const fallback=()=>{host.innerHTML=climateLead(p)}
-  let notes
-  try{notes=await stories(p.id)}catch{fallback();return}
+  const notes=await localStops(p.id).catch(()=>[])
   if(!host.isConnected)return
-  // A local note is optional. Only publish excerpts with an attributable source.
-  if(notes.length!==3||!notes.every(n=>n?.title?.[lang]&&n.text?.[lang]&&n.source?.name&&/^https:\/\//.test(n.source.url)&&n.source.consulted)){
-    fallback()
+  const chosen=openings[p.id]?.[position[angle]]
+  notes.sort((a,b)=>Number(b.id===chosen)-Number(a.id===chosen))
+  const copy=({text,source})=>`<p>${esc(text)}</p>
+    <footer><a href="${esc(source.url)}" target="_blank" rel="noopener noreferrer">${esc(source.name)} ${icon('arrow-up-right',14)}</a>
+      <small>${consulted} <time datetime="${esc(source.consulted)}">${esc(source.consulted)}</time></small></footer>`
+  if(!notes.length){
+    host.innerHTML=climateLead(p)
     return
   }
-  host.innerHTML=`<div class="guide-angles">${Object.entries(angles).map(([key,title])=>
-    `<button data-angle="${key}" aria-controls="street-note">${title}</button>`).join('')}</div>
-    <div id="street-note" aria-live="polite" aria-atomic="true"></div>`
-  const controls=Array.from(host.querySelectorAll('[data-angle]'))
-  const read=angle=>{
-    const {source,title,text}=notes[position[angle]]
-    controls.forEach(b=>b.ariaPressed=String(b.dataset.angle===angle))
-    $('#street-note',host).innerHTML=`<h3>${esc(title[lang])}</h3><p>${esc(text[lang])}</p>
-      <footer><a href="${esc(source.url)}" target="_blank" rel="noopener noreferrer">${esc(source.name)} ${icon('arrow-up-right',14)}</a>
-      <small>${consulted} <time datetime="${esc(source.consulted)}">${esc(source.consulted)}</time></small></footer>`
-  }
-  controls.forEach(b=>b.onclick=()=>{
-    read(b.dataset.angle)
-    onAngle(b.dataset.angle)
-  })
-  read(angle)
+  const [first,...rest]=notes
+  host.innerHTML=`<div id="street-note"><h3>${esc(first.title)}</h3>${copy(first)}
+    ${rest.map(note=>`<details><summary>${esc(note.title)}</summary>${copy(note)}</details>`).join('')}</div>`
 }
