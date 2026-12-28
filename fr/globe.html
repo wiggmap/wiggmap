@@ -449,6 +449,8 @@
     }
     .wm-skip:focus{left:0;outline:2px solid #fff;outline-offset:-4px;}
   </style>
+<link rel="stylesheet" href="/atlas/globe.css">
+<script src="/atlas/globe.js"></script>
 </head>
 <body>
   <a class="wm-skip" href="#wm-main">Skip to content</a>
@@ -675,12 +677,14 @@ Array.from(colorBySel.options).forEach(opt => {
 
 // ── URL state helpers (deep-link ?focus= and ?color=) ─────────────
 const params = new URLSearchParams(location.search);
+const atlasDock = params.get("atlas")==="1" ? mountAtlasDock(UI_LANG) : null;
 let initialFocusSlug = (params.get("focus") || "").trim().toLowerCase() || null;
 let initialColor = (params.get("color") || "").trim().toLowerCase() || "wigg";
 if (!["wigg","avg_salary","rent_studio","sun","happiness","income_tax"].includes(initialColor)) initialColor = "wigg";
 
 function updateUrl(){
   const q = new URLSearchParams();
+  if(atlasDock) q.set("atlas","1");
   if (currentFocusSlug) q.set("focus", currentFocusSlug);
   if (currentColorBy && currentColorBy !== "wigg") q.set("color", currentColorBy);
   const qs = q.toString();
@@ -695,6 +699,7 @@ document.querySelectorAll("[data-lang-link]").forEach(link => {
   link.addEventListener("click", (e) => {
     e.preventDefault();
     const q = new URLSearchParams();
+    if(atlasDock) q.set("atlas","1");
     if (currentFocusSlug) q.set("focus", currentFocusSlug);
     if (currentColorBy && currentColorBy !== "wigg") q.set("color", currentColorBy);
     localStorage.setItem("wigg_lang", lang);
@@ -1227,6 +1232,7 @@ async function focusCountryOnGlobe(globe, slug, opts){
   updateUrl();
 
   const displayName = getCountryName(slug);
+  if(atlasDock){ globe.controls().autoRotate=false; hideTooltip(); atlasDock.select(slug); setStatus(displayName); return; }
   const d = await loadDetails(slug);
 
   if(TOUCH_UI){
@@ -1497,6 +1503,10 @@ async function init(){
       if(!data) return;
       const slug = data.slug;
       const displayName = getCountryName(slug);
+      if(atlasDock){
+        if(!Object.hasOwn(COUNTRIES_DB,slug)){ setStatus(t("noData")); return; }
+        return focusCountryOnGlobe(globe,slug,{altitude:1.15,duration:REDUCED?0:1050});
+      }
       currentFocusSlug = slug;
       updateUrl();
 
@@ -1521,7 +1531,7 @@ async function init(){
   window.__globe = globe;
 
   // Slow autorotate (paused when tour is on, since tour drives camera)
-  globe.controls().autoRotate = true;
+  globe.controls().autoRotate = !atlasDock || !REDUCED;
   globe.controls().autoRotateSpeed = 0.22;
 
   // Set initial camera far, then settle in
@@ -1554,7 +1564,7 @@ async function init(){
     ctrls.classList.add("in");
 
     // Camera settle
-    if (!REDUCED){
+    if (!REDUCED && !(atlasDock && featureBySlug[initialFocusSlug])){
       globe.pointOfView({ lat: 24, lng: 14, altitude: settleAltitude }, 1400);
     }
   });
@@ -1569,10 +1579,11 @@ async function init(){
   document.getElementById("globe").addEventListener("wheel", stopAutoRotate, { once: true, passive: true });
   tourBtn.addEventListener("click", stopAutoRotate, { once: true });
 
+  if(atlasDock && initialFocusSlug && !featureBySlug[initialFocusSlug]) atlasDock.select(initialFocusSlug);
   // ── Honour ?focus=<slug> from URL ─────
   if (initialFocusSlug && featureBySlug[initialFocusSlug]){
     // Wait a beat so the entrance lands first
-    setTimeout(() => focusCountryOnGlobe(globe, initialFocusSlug, { altitude: 1.7, duration: 1500 }), 700);
+    setTimeout(() => focusCountryOnGlobe(globe, initialFocusSlug, { altitude: 1.7, duration: atlasDock && REDUCED ? 0 : 1500 }), atlasDock && REDUCED ? 0 : 700);
   }
 
   // ── Tour start ─────
@@ -1583,6 +1594,7 @@ async function init(){
 }
 
 init().catch(err => {
+  atlasDock?.fallback();
   console.error(err);
   setStatus(t("error", err.message));
   splashLabel.textContent = t("error", err.message);

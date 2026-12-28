@@ -1,0 +1,20 @@
+#atlasDock{position:fixed;bottom:20px;right:20px;display:grid;grid-template-columns:auto auto;align-items:center;gap:6px 16px;padding:10px 18px 10px 10px;background:#0a1a1bee;border:1px solid #ffffff44;border-radius:20px;z-index:1100;max-width:95vw}
+#atlasDock img{width:100px;height:90px;object-fit:cover;grid-row:span 3;border-radius:12px}
+#atlasDock a{font:14px Arial;color:white;text-decoration:none;padding:3px}
+#atlasDock a:first-of-type{font:bold 18px Georgia;color:#cefa83}
+#atlasDock a:hover{text-decoration:underline}
+@media(max-width:720px){
+ #atlasDock{right:2.5vw;bottom:8px;max-width:95vw}
+ #atlasDock img{width:70px}
+}
+@media(max-width:1100px){
+ body:has(#atlasDock) .ctrls{top:auto;bottom:10px;left:12px;right:12px;justify-content:flex-start}
+ #atlasDock{bottom:112px;right:12px}
+ body:has(#atlasDock) .legend{top:138px;bottom:auto}
+ body:has(#atlasDock) .hud{max-width:calc(100vw - 28px)}
+}
+@media(max-height:540px){
+ #atlasDock img{display:none}
+ #atlasDock{bottom:80px;grid-template-columns:1fr;padding:6px;gap:0}
+ #atlasDock a{font-size:12px}
+}

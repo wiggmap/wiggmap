@@ -1,0 +1,38 @@
+# Le Marais à hauteur de rue
+
+Huit repères éditoriaux en français, anglais et espagnol alimentent [marais.json](../world/references/marais.json). Les sources ont été consultées le **22 décembre 2026**. Le champ `checked` date cette vérification. La date de prise de vue appartient à chaque photographie. Les anecdotes donnent du contexte à proximité. Ni la visibilité depuis un panorama, ni la possibilité d’emprunter une porte dans Reality, ni les conditions d’ouverture en temps réel ne sont garanties.
+
+## De la place des Vosges à Rambuteau
+
+| Repère | Où se situe l’ancrage | Ce que confirme la source |
+|---|---|---|
+| `hugo` | 6 place des Vosges · BAN `75104_9917_00006` | [Maison de Victor Hugo, reconstitution de l’appartement](https://www.maisonsvictorhugo.paris.fr/paris/musee/visitez-lappartement-au-temps-de-victor-hugo), section sur les insurgés de juin 1848. Hugo évoque la table haute et la pétition des marins dans un récit publié en 1876. La note du musée identifie le manuscrit des *Misérables*. |
+| `birague` | Rue de Birague · BAN `75104_0978` | Point de rue, sans numéro d’immeuble. Le calcul ci-dessous compare deux secteurs administratifs. |
+| `sully` | 62 rue Saint-Antoine · BAN `75104_8490_00062` | Le Centre des monuments nationaux décrit le [cadran solaire et la porte du pavillon de droite](https://www.hotel-de-sully.fr/decouvrir/un-passage-secret-vers-la-place-des-vosges) depuis le jardin. Les [conditions d’accès](https://www.hotel-de-sully.fr/visiter/informations-pratiques) distinguent la traversée de la cour et du jardin de la visite des intérieurs. |
+| `carnavalet` | 23 rue Madame de Sévigné · BAN `75103_8953_00023` | [Notice du Chat noir](https://www.carnavalet.paris.fr/collections/chat-noir-enseigne-du-cabaret-eponyme-successivement-situe-84-rue-de-rochechouart-12) et [parcours de Carnavalet](https://www.carnavalet.paris.fr/le-nouveau-parcours). Le prix de 1902 concernait plusieurs enseignes de Willette. La présence de cette pièce en salle aujourd’hui reste à confirmer. |
+| `lamoignon` | 25 rue des Francs-Bourgeois · BAN `75104_3820_00025` | [Ville de Paris, jardin de l’Hôtel Lamoignon – Mark Ashton](https://www.paris.fr/lieux/jardin-de-l-hotel-lamoignon-mark-ashton-1210). Le nouveau nom date du 1er décembre 2018. La notice rapporte le soutien organisé par Ashton et Mike Jackson aux mineurs en grève. |
+| `migneret` | 37 rue des Francs-Bourgeois · BAN `75104_3820_00037` | La [fiche municipale du jardin](https://www.paris.fr/lieux/jardin-des-rosiers-joseph-migneret-2828) donne le 10 rue des Rosiers et décrit aussi l’accès par le hall de l’hôtel de Coulanges. L’[inventaire municipal](https://opendata.paris.fr/api/explore/v2.1/catalog/datasets/espaces_verts/records?where=search(nom_ev%2C%27MIGNERET%27)) confirme le 37 pour le jardin, côté rue des Francs-Bourgeois. |
+| `archives` | 60 rue des Francs-Bourgeois · BAN `75103_3820_00060` | L’[adresse publique des Archives nationales](https://www.archives-nationales.culture.gouv.fr/infos-pratiques/le-musee-des-archives-nationales-lhotel-de-soubise) sert de repère pour les [jardins du site](https://www.archives-nationales.culture.gouv.fr/les-jardins-un-havre-de-verdure). Le ruisseau de l’hôtel d’Assy, à l’intérieur de l’ensemble, est artificiel et date de 1848. |
+| `rambuteau` | Arrêt du bus 75 · IDFM `24799` | [Île-de-France Mobilités, Arrêts et lignes associées](https://data.iledefrance-mobilites.fr/explore/dataset/arrets-lignes/table/?q=Rambuteau), édition du 21 décembre 2026. La [requête sur Rambuteau](https://data.iledefrance-mobilites.fr/api/explore/v2.1/catalog/datasets/arrets-lignes/records?where=search(stop_name%2C%27Rambuteau%27)&limit=50) distingue le 29 (`29433`), le 75 (`24799`) et la ligne 11 (`21992`, `462945`). Les Archives citent aussi ces lignes. |
+
+## D’où viennent les 32 € d’écart ?
+
+L’exemple fixe le **mois de juillet 2026** et un logement fictif de **40 m² habitables, vide, deux pièces principales, dans un immeuble construit avant 1946**. La rue de Birague et le jardin Lamoignon servent uniquement à situer les secteurs. Aucune location dans ces immeubles n’est alléguée.
+
+1. Croiser les points géocodés et les limites des quartiers administratifs de la Ville de Paris. Les réponses donnent [Arsenal, quartier 15](https://opendata.paris.fr/api/explore/v2.1/catalog/datasets/quartier_paris/records?where=intersects(geom%2Cgeom%27POINT(2.365055%2048.854391)%27)&select=c_qu,l_qu) et [Saint-Gervais, quartier 14](https://opendata.paris.fr/api/explore/v2.1/catalog/datasets/quartier_paris/records?where=intersects(geom%2Cgeom%27POINT(2.362102%2048.857083)%27)&select=c_qu,l_qu).
+2. Lire l’[arrêté IDF-2026-06-12-00003 du 12 juin 2026](https://www.drihl.ile-de-france.developpement-durable.gouv.fr/IMG/pdf/arrete_no_2026-06-12-00003_fixant_les_loyers_de_reference_les_loyers_de_reference_majores_et_les_loyers_de_reference_minores_pour_de_la_ville_de_paris_du_1er_jullet_2026_au_24_novembre_2026_.pdf), publié le 15 juin. L’annexe 1 donne le secteur. Dans l’annexe 2, lire la colonne centrale « Loyer de référence » du groupe « Locations vides ».
+3. Multiplier le montant par la surface. Les montants mensuels excluent charges et complément éventuel.
+
+| Quartier et secteur | Référence mensuelle par m² | Calcul mensuel |
+|---|---:|---:|
+| Arsenal · 2 | 31,90 € | 31,90 × 40 = 1 276 € |
+| Saint-Gervais · 4 | 31,10 € | 31,10 × 40 = 1 244 € |
+
+L’écart s’élève à 32 € par mois dans cette simulation. Le loyer de référence désigne une valeur réglementaire de secteur. Pour une annonce, distinguer le prix demandé, le loyer de référence et le loyer de référence majoré. La [Ville de Paris](https://www.paris.fr/encadrementloyers) explique les règles applicables. L’[arrêté du 23 novembre 2026](https://www.drihl.ile-de-france.developpement-durable.gouv.fr/IMG/pdf/prolongation_arrete_paris.pdf) a supprimé la date de fin initiale du 24 novembre 2026. Pour changer la période de l’exemple, consulter les [arrêtés applicables](https://www.drihl.ile-de-france.developpement-durable.gouv.fr/arretes-fixant-les-loyers-de-reference-les-loyers-a291.html) et refaire les deux calculs dans les trois langues.
+
+## Coordonnées, droits et mise à jour
+
+- Les six adresses et la rue proviennent de la [Base Adresse Nationale](https://www.data.gouv.fr/datasets/base-adresse-nationale), millésime consulté le 22 décembre 2026, Licence Ouverte 2.0. Pour reproduire le géocodage, interroger le [service Géoplateforme](https://data.geopf.fr/geocodage/search?q=23%20rue%20Madame%20de%20S%C3%A9vign%C3%A9%2075003%20Paris&limit=1) avec l’adresse, le code postal et Paris. Vérifier le libellé et l’identifiant ci-dessus. L’API renvoie longitude puis latitude, WGS84.
+- La Ville de Paris fournit les [quartiers administratifs](https://opendata.paris.fr/explore/dataset/quartier_paris/information/) et les [espaces verts](https://opendata.paris.fr/explore/dataset/espaces_verts/information/) sous [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Le point d’arrêt arrondi à six décimales vient d’Île-de-France Mobilités, [ODbL](https://doc.transport.data.gouv.fr/le-point-d-acces-national/cadre-juridique/conditions-dutilisation-des-donnees/licence-odbl). Conserver les crédits et les liens de licence avec ces données.
+- Les notices reformulent les renseignements institutionnels. Aucune image de ces pages n’est reproduite. Les licences et contrôles de confidentialité des panoramas restent indépendants.
+- En cas d’extension, contrôler à nouveau les accès, les arrêts, les sources et l’association au panorama le plus pertinent. Une faible distance indique la proximité géographique. Elle ne permet pas de conclure qu’un chemin est praticable ou qu’un détail se voit depuis la rue.

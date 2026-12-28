@@ -1,5 +1,7 @@
 # WiggMap — Règles absolues & Architecture technique
 
+> Lire d’abord [la boussole produit](./boussole.md) avant toute décision de conception ou de priorité. La [vision](vision.md) indique la direction de long terme. Pour la mission en cours, lire [Kyoto](kyoto-fil.md).
+
 ## Stack
 - HTML / CSS / JS vanilla — zéro framework, zéro npm, zéro build step
 - Netlify — fichiers servis as-is

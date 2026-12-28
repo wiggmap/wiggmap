@@ -4,14 +4,16 @@
 
 ---
 
-## 1. LIENS DE TRACKING — SOURCE OF TRUTH
+## 1. Adresses historiques · contrôle du 20 décembre 2026
+
+L’adhésion aux quatre programmes et le paiement des commissions restent à confirmer. Les coches de la matrice ci-dessous indiquent des placements historiques. Elles ne prouvent aucun contrat. Avant de créer de nouveaux placements, vérifier le tableau de bord du partenaire. Voir le [contrôle technique et la procédure de reprise](affiliations-2026-12.md).
 
 | Partenaire | Lien de tracking | Statut |
 |-----------|-----------------|--------|
-| **Wise** | `https://wise.prf.hn/click/camref:1100l5IbJr` | ✅ Actif |
-| **SafetyWing** | `https://safetywing.com/?referenceID=26499930&utm_source=26499930&utm_medium=Ambassador` | ✅ Actif |
-| **NordVPN** | `https://go.nordvpn.net/aff_c?offer_id=15&aff_id=144301&url_id=902` | ✅ Actif |
-| **Airalo** | `https://airalo.pxf.io/3kkEDk` | ✅ Actif |
+| **Wise** | `https://wise.prf.hn/click/camref:1100l5IbJr` | Redirection attribuée à WiggMap, contrôle bloqué à l’arrivée |
+| **SafetyWing** | `https://safetywing.com/?referenceID=26499930&utm_source=26499930&utm_medium=Ambassador` | Page accessible, attribution indéterminée |
+| **NordVPN** | `https://go.nordvpn.net/aff_c?offer_id=15&aff_id=144301&url_id=902` | Redirections avec paramètres d’affiliation |
+| **Airalo** | `https://airalo.pxf.io/3kkEDk` | Redirections avec identifiant de clic et campagne WiggMap |
 
 Partenaires en attente (Foyer Global Health, iVisa, Genki, HousingAnywhere, Uniplaces) :
 ne pas créer de liens placeholder. Mettre à jour cette section dès que les liens sont disponibles.

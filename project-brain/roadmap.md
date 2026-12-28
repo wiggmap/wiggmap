@@ -1,5 +1,7 @@
 # WiggMap — Roadmap & État du projet
 
+> Lire d’abord [la boussole produit](./boussole.md) avant toute décision de conception ou de priorité.
+
 ## Vision et objectif
 
 WiggMap est une plateforme éducative, récréative et attractive sur les pays du monde.
